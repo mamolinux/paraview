@@ -31,14 +31,26 @@
 #include <vtkm/cont/ArrayHandleVirtual.h>
 #endif //VTKM_NO_DEPRECATED_VIRTUAL
 
-// This is a deprecated class. Don't warn about deprecation while implementing
-// deprecated functionality.
-VTKM_DEPRECATED_SUPPRESS_BEGIN
-
 namespace vtkm
 {
 namespace cont
 {
+
+struct VTKM_DEPRECATED(1.8, "Use UnknownCellSet.h or UncertainCellSet.h.")
+  VariantArrayHandle_h_header_is_deprecated
+{
+  int x;
+};
+
+inline void EmitVariantArrayHandleHDeprecationWarning()
+{
+  static VariantArrayHandle_h_header_is_deprecated x;
+  ++x.x;
+}
+
+// This is a deprecated class. Don't warn about deprecation while implementing
+// deprecated functionality.
+VTKM_DEPRECATED_SUPPRESS_BEGIN
 
 #ifndef VTKM_NO_DEPRECATED_VIRTUAL
 namespace internal
@@ -352,7 +364,7 @@ public:
     return VariantArrayHandleBase<NewTypeList>(*this);
   }
 
-  //@{
+  ///@{
   /// \brief Call a functor using the underlying array type.
   ///
   /// `CastAndCall` attempts to cast the held array to a specific value type,
@@ -386,7 +398,7 @@ public:
   {
     this->CastAndCallImpl(std::false_type(), std::forward<Functor>(f));
   }
-  //@}
+  ///@}
 
   /// \brief Create a new array of the same type as this array.
   ///

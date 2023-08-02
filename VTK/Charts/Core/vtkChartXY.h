@@ -35,6 +35,7 @@
 
 #include <vector> // for std::vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAxis;
 class vtkChartLegend;
 class vtkIdTypeArray;
@@ -45,8 +46,10 @@ class vtkTooltipItem;
 
 class vtkChartXYPrivate; // Private class to keep my STL vector in...
 
+VTK_ABI_NAMESPACE_END
 #include <map> // for std::map
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCHARTSCORE_EXPORT vtkChartXY : public vtkChart
 {
 public:
@@ -288,6 +291,16 @@ public:
   vtkSetMacro(ZoomWithMouseWheel, bool);
   vtkGetMacro(ZoomWithMouseWheel, bool);
   vtkBooleanMacro(ZoomWithMouseWheel, bool);
+  ///@}
+
+  ///@{
+  /**
+   * Set the behavior of the mouse wheel for individual axes. ZoomWithMouseWheel
+   * must be enabled to allow zooming; individual axes can be set to ignore zoom.
+   * The default value for all axes is true.
+   */
+  void SetAxisZoom(int index, bool v);
+  bool GetAxisZoom(int index);
   ///@}
 
   ///@{
@@ -548,6 +561,12 @@ protected:
   bool ZoomWithMouseWheel;
 
   /**
+   * Property to enable zooming of individual axes with the mouse wheel.
+   * True by default.
+   */
+  bool AxisZoom[4];
+
+  /**
    * Property to adjust the minimum of a logarithmic axis to be greater than 0,
    * regardless of the minimum data value.
    */
@@ -622,4 +641,5 @@ struct vtkChartPlotData
 };
 ///@}
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkChartXY_h

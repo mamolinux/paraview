@@ -66,6 +66,7 @@
 #include "vtkDataArraySelection.h"
 #include "vtkDirectory.h"
 #include "vtkDoubleArray.h"
+#include "vtkDummyController.h"
 #include "vtkFieldData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
@@ -74,7 +75,6 @@
 #include "vtkMultiProcessController.h"
 #include "vtkObjectFactory.h"
 #include "vtkSortDataArray.h"
-#include "vtkStdString.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStringArray.h"
 
@@ -83,6 +83,7 @@
 
 //------------------------------------------------------------------------------
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPOpenFOAMReader);
 vtkCxxSetObjectMacro(vtkPOpenFOAMReader, Controller, vtkMultiProcessController);
 
@@ -350,6 +351,7 @@ vtkPOpenFOAMReader::vtkPOpenFOAMReader()
   this->SetController(vtkMultiProcessController::GetGlobalController());
   if (this->Controller == nullptr)
   {
+    this->SetController(vtkDummyController::New());
     this->NumProcesses = 1;
     this->ProcessId = 0;
   }
@@ -458,7 +460,7 @@ int vtkPOpenFOAMReader::RequestInformation(
       this->Superclass::PatchDataArraySelection->RemoveAllArrays();
     }
 
-    *this->Superclass::FileNameOld = vtkStdString(this->FileName);
+    *this->Superclass::FileNameOld = this->FileName;
     this->Superclass::Readers->RemoveAllItems();
     this->Superclass::NumberOfReaders = 0;
 
@@ -673,7 +675,7 @@ int vtkPOpenFOAMReader::RequestData(
       // reader->RequestInformation() and RequestData() are called
       // for all reader instances without setting UPDATE_TIME_STEPS
       append->Update();
-      output->ShallowCopy(append->GetOutput());
+      output->CompositeShallowCopy(append->GetOutput());
     }
     append->Delete();
 
@@ -866,3 +868,4 @@ void vtkPOpenFOAMReader::AllGather(vtkDataArraySelection* s)
   }
   delete[] allContents;
 }
+VTK_ABI_NAMESPACE_END

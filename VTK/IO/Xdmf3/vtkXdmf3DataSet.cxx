@@ -64,6 +64,7 @@
 #include <array>
 
 //==============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 bool vtkXdmf3DataSet_ReadIfNeeded(XdmfArray* array, bool dbg = false)
 {
   if (!array->isInitialized())
@@ -364,7 +365,6 @@ bool vtkXdmf3DataSet::VTKToXdmfArray(
     case VTK_UNSIGNED_LONG_LONG:
     case VTK_VARIANT:
     case VTK_OBJECT:
-    case VTK_UNICODE_STRING:
       return false;
     default:
       cerr << "Unrecognized vtk_type";
@@ -2804,3 +2804,4 @@ void vtkXdmf3DataSet::ParseFiniteElementFunction(vtkDataObject* dObject,
   new_array->Delete();
   array->Delete();
 }
+VTK_ABI_NAMESPACE_END

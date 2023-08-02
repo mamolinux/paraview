@@ -29,6 +29,7 @@
 /**
  * Hold mouse action key-mappings and other action related resources.
  */
+VTK_ABI_NAMESPACE_BEGIN
 class vtkInteractiveArea::MouseActions
 {
 public:
@@ -111,13 +112,8 @@ bool vtkInteractiveArea::Hit(const vtkContextMouseEvent& mouse)
   vtkVector2i const bottomLeft = this->DrawAreaGeometry.GetBottomLeft();
   vtkVector2i const topRight = this->DrawAreaGeometry.GetTopRight();
 
-  if (pos[0] > bottomLeft[0] && pos[0] < topRight[0] && pos[1] > bottomLeft[1] &&
-    pos[1] < topRight[1])
-  {
-    return true;
-  }
-
-  return false;
+  return pos[0] > bottomLeft[0] && pos[0] < topRight[0] && pos[1] > bottomLeft[1] &&
+    pos[1] < topRight[1];
 }
 
 //------------------------------------------------------------------------------
@@ -271,3 +267,4 @@ void vtkInteractiveArea::ComputeZoom(
     }
   }
 }
+VTK_ABI_NAMESPACE_END

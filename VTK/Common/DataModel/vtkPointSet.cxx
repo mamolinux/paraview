@@ -30,8 +30,7 @@
 
 #include "vtkSmartPointer.h"
 
-#define VTK_CREATE(type, name) vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPointSet);
 vtkStandardExtendedNewMacro(vtkPointSet);
 
@@ -46,7 +45,7 @@ vtkPointSet::vtkPointSet()
   this->Points = nullptr;
   this->PointLocator = nullptr;
   this->CellLocator = nullptr;
-  this->EmptyCell = vtkEmptyCell::New();
+  this->EmptyCell = nullptr;
 }
 
 //------------------------------------------------------------------------------
@@ -176,7 +175,6 @@ void vtkPointSet::BuildPointLocator()
   }
   else if (this->Points->GetMTime() > this->PointLocator->GetMTime())
   {
-    cout << "Building supplied point locator\n";
     this->PointLocator->SetDataSet(this);
   }
 
@@ -202,8 +200,6 @@ void vtkPointSet::BuildCellLocator()
     {
       this->CellLocator = vtkStaticCellLocator::New();
     }
-    this->CellLocator->Register(this);
-    this->CellLocator->Delete();
     this->CellLocator->SetDataSet(this);
   }
   else if (this->Points->GetMTime() > this->CellLocator->GetMTime())
@@ -246,7 +242,7 @@ vtkIdType vtkPointSet::FindPoint(double x[3])
 vtkIdType vtkPointSet::FindCell(double x[3], vtkCell* cell, vtkGenericCell* gencell,
   vtkIdType cellId, double tol2, int& subId, double pcoords[3], double* weights)
 {
-  VTK_CREATE(vtkClosestPointStrategy, strategy);
+  vtkNew<vtkClosestPointStrategy> strategy;
   strategy->Initialize(this);
   return strategy->FindCell(x, cell, gencell, cellId, tol2, subId, pcoords, weights);
 }
@@ -256,6 +252,16 @@ vtkIdType vtkPointSet::FindCell(double x[3], vtkCell* cell, vtkIdType cellId, do
   int& subId, double pcoords[3], double* weights)
 {
   return this->FindCell(x, cell, nullptr, cellId, tol2, subId, pcoords, weights);
+}
+
+//------------------------------------------------------------------------------
+vtkCell* vtkPointSet::GetCell(vtkIdType)
+{
+  if (!this->EmptyCell)
+  {
+    this->EmptyCell = vtkEmptyCell::New();
+  }
+  return this->EmptyCell;
 }
 
 //------------------------------------------------------------------------------
@@ -361,15 +367,4 @@ void vtkPointSet::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "PointLocator: " << this->PointLocator << "\n";
   os << indent << "CellLocator: " << this->CellLocator << "\n";
 }
-
-//------------------------------------------------------------------------------
-void vtkPointSet::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
-void vtkPointSet::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
+VTK_ABI_NAMESPACE_END

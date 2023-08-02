@@ -38,6 +38,7 @@
 #include "vtkRenderingVolumeModule.h" // For export macro
 #include "vtkThreads.h"               // for VTK_MAX_THREADS
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 class vtkDirectionEncoder;
 class vtkMultiThreader;
@@ -94,12 +95,12 @@ public:
   /**
    * Recompute the encoded normals and gradient magnitudes.
    */
-  void Update(void);
+  void Update();
 
   /**
    * Get the encoded normals.
    */
-  unsigned short* GetEncodedNormals(void);
+  unsigned short* GetEncodedNormals();
 
   ///@{
   /**
@@ -112,7 +113,7 @@ public:
   /**
    * Get the gradient magnitudes
    */
-  unsigned char* GetGradientMagnitudes(void);
+  unsigned char* GetGradientMagnitudes();
 
   ///@{
   /**
@@ -223,7 +224,7 @@ protected:
 
   vtkDirectionEncoder* DirectionEncoder;
 
-  virtual void UpdateNormals(void) = 0;
+  virtual void UpdateNormals() = 0;
 
   float GradientMagnitudeScale;
   float GradientMagnitudeBias;
@@ -254,4 +255,5 @@ private:
   void operator=(const vtkEncodedGradientEstimator&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

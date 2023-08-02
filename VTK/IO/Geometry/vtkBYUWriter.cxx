@@ -30,6 +30,7 @@
 
 #include <string>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBYUWriter);
 
 // Create object so that it writes displacement, scalar, and texture files
@@ -120,7 +121,7 @@ void vtkBYUWriter::WriteData()
     }
     unlink(this->ScalarFileName);
     errorMessage += this->ScalarFileName;
-    vtkErrorMacro(<< errorMessage.c_str());
+    vtkErrorMacro(<< errorMessage);
     return;
   }
   this->WriteTextureFile(numPts);
@@ -146,7 +147,7 @@ void vtkBYUWriter::WriteData()
     }
     unlink(this->TextureFileName);
     errorMessage += this->TextureFileName;
-    vtkErrorMacro(<< errorMessage.c_str());
+    vtkErrorMacro(<< errorMessage);
     return;
   }
 
@@ -429,3 +430,4 @@ int vtkBYUWriter::FillInputPortInformation(int, vtkInformation* info)
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkPolyData");
   return 1;
 }
+VTK_ABI_NAMESPACE_END

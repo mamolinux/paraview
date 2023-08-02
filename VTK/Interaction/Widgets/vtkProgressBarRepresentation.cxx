@@ -28,6 +28,7 @@
 #include "vtkTransformPolyDataFilter.h"
 #include "vtkUnsignedCharArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkProgressBarRepresentation);
 
 vtkProgressBarRepresentation::vtkProgressBarRepresentation()
@@ -50,7 +51,7 @@ vtkProgressBarRepresentation::vtkProgressBarRepresentation()
   this->Position2Coordinate->SetValue(0.48 * size[0], 0.08 * size[1]);
   this->ProportionalResizeOff();
   this->Moving = 1;
-  this->SetShowBorder(vtkBorderRepresentation::BORDER_ACTIVE);
+  this->SetShowBorderToActive();
 
   // Create the geometry in canonical coordinates
   this->Points = vtkPoints::New();
@@ -295,3 +296,4 @@ void vtkProgressBarRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "BackgroundColor: " << this->BackgroundColor[0] << " " << this->BackgroundColor[1]
      << " " << this->BackgroundColor[2] << "\n";
 }
+VTK_ABI_NAMESPACE_END

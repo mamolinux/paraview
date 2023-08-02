@@ -1,3 +1,17 @@
+/*=========================================================================
+
+  Program:   Visualization Toolkit
+  Module:    vtkNetCDFCFWriter.cxx
+
+  Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
+  All rights reserved.
+  See Copyright.txt or http://www.kitware.com/Copyright.htm for details.
+
+     This software is distributed WITHOUT ANY WARRANTY; without even
+     the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+     PURPOSE.  See the above copyright notice for more information.
+
+=========================================================================*/
 #include "vtkNetCDFCFWriter.h"
 
 #include "vtkArrayDispatch.h"
@@ -34,6 +48,7 @@
 #include "vtk_libproj.h"
 #include "vtk_netcdf.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 std::array<std::string, 3> COORD_NAME = { { "x", "y", "z" } };
@@ -71,7 +86,7 @@ nc_type VTKTypeToNetCDFType(int type)
   switch (type)
   {
       // we use BYTE for char and signed char because NC_CHAR is an ascii character.
-      // and NetCDF reports an error if you store somthing else.
+      // and NetCDF reports an error if you store something else.
     case VTK_CHAR:
     case VTK_SIGNED_CHAR:
     case VTK_UNSIGNED_CHAR:
@@ -99,7 +114,7 @@ void SaveCoords(int ncid, int attributeType, const std::array<int, 3>& coordid,
   int status;
   for (int i = 0; i < 3; ++i)
   {
-    if ((status = nc_put_var_double(ncid, coordid[i], &coord[i][0])))
+    if ((status = nc_put_var_double(ncid, coordid[i], coord[i].data())))
     {
       std::ostringstream ostr;
       ostr << "Error nc_put_var_double " << COORD_NAME[attributeType][i] << ": "
@@ -111,7 +126,7 @@ void SaveCoords(int ncid, int attributeType, const std::array<int, 3>& coordid,
   {
     for (int i = 0; i < 3; ++i)
     {
-      if ((status = nc_put_var_double(ncid, boundsid[i], &bounds[i][0][0])))
+      if ((status = nc_put_var_double(ncid, boundsid[i], bounds[i][0].data())))
       {
         std::ostringstream ostr;
         ostr << "Error nc_put_var_double " << BOUNDS_NAME[attributeType][i] << ": "
@@ -607,7 +622,7 @@ void vtkNetCDFCFWriter::WriteData()
     vtkImageData* id = vtkImageData::SafeDownCast(dataset);
     if (!id)
     {
-      throw std::runtime_error("Writer expectes an input of type vtkImageData");
+      throw std::runtime_error("Writer expects an input of type vtkImageData");
     }
     vtkDataSetAttributes* attributes = dataset->GetAttributes(this->AttributeType);
     if (!attributes || !attributes->GetNumberOfArrays())
@@ -770,3 +785,4 @@ void vtkNetCDFCFWriter::AddGridMappingAttribute(const char* name, double value)
   }
   this->Impl->DoubleAttributes[name] = value;
 }
+VTK_ABI_NAMESPACE_END

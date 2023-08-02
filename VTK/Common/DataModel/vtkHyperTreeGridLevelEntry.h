@@ -36,11 +36,10 @@
 #ifndef vtkHyperTreeGridLevelEntry_h
 #define vtkHyperTreeGridLevelEntry_h
 
-#ifndef __VTK_WRAP__
-
 #include "vtkObject.h"
 #include "vtkSmartPointer.h" // Used internally
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHyperTree;
 class vtkHyperTreeGrid;
 class vtkHyperTreeGridNonOrientedCursor;
@@ -239,7 +238,6 @@ protected:
   vtkIdType Index;
 };
 
-#endif // __VTK_WRAP__
-
+VTK_ABI_NAMESPACE_END
 #endif // vtkHyperTreeGridLevelEntry_h
 // VTK-HeaderTest-Exclude: vtkHyperTreeGridLevelEntry.h

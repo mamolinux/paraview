@@ -522,9 +522,9 @@ int vtkParse_NextToken(StringTokenizer* tokens)
       static const char* op_str_array[32] = { "compl", 0, 0, 0, 0, "bitor", "or", 0, 0, 0, 0,
         "not_eq", 0, "and_eq", 0, 0, 0, 0, 0, "xor_eq", 0, 0, "not", "bitand", "and", 0, 0, "or_eq",
         0, 0, "xor", 0 };
-      static unsigned char op_len_array[32] = { 5, 0, 0, 0, 0, 5, 2, 0, 0, 0, 0, 6, 0, 6, 0, 0, 0,
-        0, 0, 6, 0, 0, 3, 6, 3, 0, 0, 5, 0, 0, 3, 0 };
-      static int op_tok_array[32] = { '~', 0, 0, 0, 0, '|', TOK_OR, 0, 0, 0, 0, TOK_NE, 0,
+      static const unsigned char op_len_array[32] = { 5, 0, 0, 0, 0, 5, 2, 0, 0, 0, 0, 6, 0, 6, 0,
+        0, 0, 0, 0, 6, 0, 0, 3, 6, 3, 0, 0, 5, 0, 0, 3, 0 };
+      static const int op_tok_array[32] = { '~', 0, 0, 0, 0, '|', TOK_OR, 0, 0, 0, 0, TOK_NE, 0,
         TOK_AND_EQ, 0, 0, 0, 0, 0, TOK_XOR_EQ, 0, 0, '!', '&', TOK_AND, 0, 0, TOK_OR_EQ, 0, 0, '^',
         0 };
 
@@ -849,6 +849,46 @@ char* vtkParse_NewString(StringCache* cache, size_t n)
   cache->Position = nextPosition;
 
   return cp;
+}
+
+/* merge "other" into "cache", leaving "other" empty */
+void vtkParse_MergeStringCache(StringCache* cache, StringCache* other)
+{
+  if (cache->NumberOfChunks == 0)
+  {
+    cache->NumberOfChunks = other->NumberOfChunks;
+    cache->Chunks = other->Chunks;
+    cache->ChunkSize = other->ChunkSize;
+    cache->Position = other->Position;
+  }
+  else if (other->NumberOfChunks > 0)
+  {
+    unsigned long i;
+    unsigned long n = cache->NumberOfChunks + other->NumberOfChunks;
+
+    /* round up to a power of two, see NewString for reason */
+    n -= 1;
+    for (i = 1; i <= sizeof(unsigned long) * 4; i *= 2)
+    {
+      n |= n >> i;
+    }
+    n += 1;
+
+    cache->Chunks = (char**)realloc(cache->Chunks, n * sizeof(char*));
+
+    for (i = 0; i < other->NumberOfChunks; i++)
+    {
+      cache->Chunks[cache->NumberOfChunks++] = other->Chunks[i];
+    }
+
+    cache->ChunkSize = other->ChunkSize;
+    cache->Position = other->Position;
+
+    free(other->Chunks);
+  }
+
+  other->NumberOfChunks = 0;
+  other->Chunks = NULL;
 }
 
 /* free all allocated strings */

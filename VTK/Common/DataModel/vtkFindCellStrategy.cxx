@@ -18,9 +18,12 @@
 #include "vtkPointSet.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkFindCellStrategy::vtkFindCellStrategy()
 {
   this->PointSet = nullptr;
+  this->OwnsLocator = false;
+  this->IsACopy = false;
 }
 
 //------------------------------------------------------------------------------
@@ -44,9 +47,18 @@ int vtkFindCellStrategy::Initialize(vtkPointSet* ps)
 }
 
 //------------------------------------------------------------------------------
+void vtkFindCellStrategy::CopyParameters(vtkFindCellStrategy* from)
+{
+  this->PointSet = from->PointSet;
+  std::copy_n(from->Bounds, 6, this->Bounds);
+  this->IsACopy = true;
+}
+
+//------------------------------------------------------------------------------
 void vtkFindCellStrategy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 
   os << indent << "vtkPointSet: " << this->PointSet << "\n";
 }
+VTK_ABI_NAMESPACE_END

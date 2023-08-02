@@ -22,6 +22,7 @@
 
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTemporalSnapToTimeStep);
 
 //------------------------------------------------------------------------------
@@ -68,7 +69,7 @@ int vtkTemporalSnapToTimeStep::RequestInformation(vtkInformation* vtkNotUsed(req
   {
     int numTimes = inInfo->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
     this->InputTimeValues.resize(numTimes);
-    inInfo->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->InputTimeValues[0]);
+    inInfo->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->InputTimeValues.data());
     this->HasDiscrete = 1;
   }
 
@@ -108,6 +109,8 @@ int vtkTemporalSnapToTimeStep::RequestData(vtkInformation* vtkNotUsed(request),
       outData->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(), outTime);
     }
   }
+
+  this->CheckAbort();
 
   return 1;
 }
@@ -189,3 +192,4 @@ void vtkTemporalSnapToTimeStep::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "SnapMode: " << this->SnapMode << endl;
 }
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_END

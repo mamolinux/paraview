@@ -27,10 +27,9 @@
 #include "vtkmlib/DataSetConverters.h"
 #include "vtkmlib/UnstructuredGridConverter.h"
 
-#include "vtkmFilterPolicy.h"
+#include <vtkm/filter/clean_grid/CleanGrid.h>
 
-#include <vtkm/filter/CleanGrid.h>
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmCleanGrid);
 
 //------------------------------------------------------------------------------
@@ -74,7 +73,7 @@ int vtkmCleanGrid::RequestData(vtkInformation* vtkNotUsed(request),
     vtkm::cont::DataSet in = tovtkm::Convert(input, fieldsFlag);
 
     // apply the filter
-    vtkm::filter::CleanGrid filter;
+    vtkm::filter::clean_grid::CleanGrid filter;
     filter.SetCompactPointFields(this->CompactPoints);
     auto result = filter.Execute(in);
 
@@ -100,3 +99,4 @@ int vtkmCleanGrid::RequestData(vtkInformation* vtkNotUsed(request),
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

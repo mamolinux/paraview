@@ -28,6 +28,7 @@
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDecimatePolylineFilter);
 
 //------------------------------------------------------------------------------
@@ -58,7 +59,7 @@ public:
     }
     Vertices[0].removable = Vertices[size - 1].removable = false;
     // Some polylines close in on themselves
-    this->IsLoop = (Vertices[0].id == Vertices[size - 1].id ? true : false);
+    this->IsLoop = Vertices[0].id == Vertices[size - 1].id;
   }
 
   ~Polyline()
@@ -183,6 +184,10 @@ int vtkDecimatePolylineFilter::RequestData(vtkInformation* vtkNotUsed(request),
   for (lineIter->GoToFirstCell(); !lineIter->IsDoneWithTraversal();
        lineIter->GoToNextCell(), firstVertexIndex += polylineSize)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     lineIter->GetCurrentCell(polylineSize, polyLineVerts);
 
     // construct a polyline as a doubly linked list
@@ -208,8 +213,7 @@ int vtkDecimatePolylineFilter::RequestData(vtkInformation* vtkNotUsed(request),
     vtkIdType currentNumPts = polylineSize;
     while (1.0 - (static_cast<double>(currentNumPts) / static_cast<double>(polylineSize)) <
         this->TargetReduction &&
-      ((polyline->IsLoop == false && currentNumPts > 2) ||
-        (polyline->IsLoop == true && currentNumPts > 3)))
+      ((!polyline->IsLoop && currentNumPts > 2) || (polyline->IsLoop && currentNumPts > 3)))
     {
       vtkIdType poppedIdx = this->PriorityQueue->Pop();
       if (poppedIdx < 0)
@@ -293,3 +297,4 @@ void vtkDecimatePolylineFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Maximum Error: " << this->MaximumError << "\n";
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
+VTK_ABI_NAMESPACE_END

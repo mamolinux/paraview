@@ -31,6 +31,7 @@
 
 //------------------------------------------------------------------------------
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkVisibilitySort, Camera, vtkCamera);
 vtkCxxSetObjectMacro(vtkVisibilitySort, Input, vtkDataSet);
 
@@ -63,16 +64,6 @@ vtkVisibilitySort::~vtkVisibilitySort()
 }
 
 //------------------------------------------------------------------------------
-
-void vtkVisibilitySort::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-void vtkVisibilitySort::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
 
 void vtkVisibilitySort::ReportReferences(vtkGarbageCollector* collector)
 {
@@ -131,3 +122,4 @@ void vtkVisibilitySort::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Camera: (" << this->Camera << ")" << endl;
 }
+VTK_ABI_NAMESPACE_END

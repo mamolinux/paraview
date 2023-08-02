@@ -35,6 +35,7 @@
 #include "vtkFiltersParallelMPIModule.h" // For export macro
 
 // Forward Declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkInformation;
 class vtkInformationVector;
 class vtkMPIController;
@@ -55,6 +56,7 @@ protected:
   int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
   int RequestUpdateExtent(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
+  void SetController(vtkMPIController*);
   vtkMPIController* Controller;
 
 private:
@@ -62,4 +64,5 @@ private:
   void operator=(const vtkPExtractVOI&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

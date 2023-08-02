@@ -68,6 +68,7 @@
 #define epsilon (1e-10)
 
 //----------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkVectorFieldTopology);
 
 //----------------------------------------------------------------------------
@@ -79,6 +80,8 @@ vtkVectorFieldTopology::vtkVectorFieldTopology()
   // by default process active point vectors
   this->SetInputArrayToProcess(
     0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, vtkDataSetAttributes::VECTORS);
+
+  this->StreamSurface->SetContainerAlgorithm(this);
 }
 
 //----------------------------------------------------------------------------
@@ -94,6 +97,7 @@ void vtkVectorFieldTopology::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "UseIterativeSeeding =  " << this->UseIterativeSeeding << "\n";
   os << indent << "InterpolatorType = " << this->InterpolatorType << "\n";
   os << indent << "ComputeSurfaces =  " << this->ComputeSurfaces << "\n";
+  os << indent << "EpsilonCriticalPoint = " << this->EpsilonCriticalPoint << "\n";
   os << indent << "vtkStreamSurface: \n";
   this->StreamSurface->PrintSelf(os, indent.GetNextIndent());
 }
@@ -333,6 +337,10 @@ int vtkVectorFieldTopology::ComputeCriticalPoints2D(
 {
   for (int cellId = 0; cellId < tridataset->GetNumberOfCells(); cellId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     auto cell = tridataset->GetCell(cellId);
     if (cell->GetCellType() != VTK_TRIANGLE)
     {
@@ -371,7 +379,7 @@ int vtkVectorFieldTopology::ComputeCriticalPoints2D(
     {
       valueMatrix->Invert();
 
-      // barycentric corrdinates of the zero: lambda = f(T)^-1 (-values[0])
+      // barycentric coordinates of the zero: lambda = f(T)^-1 (-values[0])
       double lambda[3] = { -values[0][0], -values[0][1], -values[0][2] };
       valueMatrix->MultiplyPoint(lambda, lambda);
 
@@ -426,6 +434,10 @@ int vtkVectorFieldTopology::ComputeCriticalPoints3D(
 {
   for (int cellId = 0; cellId < tridataset->GetNumberOfCells(); cellId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     auto cell = tridataset->GetCell(cellId);
     if (cell->GetCellType() != VTK_TETRA)
     {
@@ -549,10 +561,12 @@ int vtkVectorFieldTopology::ComputeBoundarySwitchPoints(
 
   vtkNew<vtkGeometryFilter> geometry;
   geometry->SetInputData(tridataset);
+  geometry->SetContainerAlgorithm(this);
   geometry->Update();
 
   vtkNew<vtkFeatureEdges> surface;
   surface->SetInputData(geometry->GetOutput());
+  surface->SetContainerAlgorithm(this);
   surface->Update();
 
   vtkNew<vtkCellLocator> cellLocator;
@@ -565,7 +579,10 @@ int vtkVectorFieldTopology::ComputeBoundarySwitchPoints(
   // main loop
   for (int i = 0; i < surface->GetOutput()->GetNumberOfCells(); i++)
   {
-
+    if (this->CheckAbort())
+    {
+      break;
+    }
     // compute tangent and line normal of the line in the ith cell
     vtkCell* cell = surface->GetOutput()->GetCell(i);
 
@@ -586,7 +603,7 @@ int vtkVectorFieldTopology::ComputeBoundarySwitchPoints(
     tangent[1] = p1[1] - p0[1];
     tangent[2] = 0;
 
-    // makse sure that the line normal points inward
+    // makes sure that the line normal points inward
     double offset[3], shiftedPoint[3];
     vtkMath::Assign(normal, offset);
     vtkMath::MultiplyScalar(offset, 0.1);
@@ -634,14 +651,14 @@ int vtkVectorFieldTopology::ComputeBoundarySwitchPoints(
 
     x = vn0 / y;
 
-    // if the location is inbwteen the two end points of the line
+    // if the location is in between the two end points of the line
     if (x > 0 && x < 1)
     {
       InterpolateVector(0, 1, x, vector0, vector1, vector);
 
       double vectorNorm = vtkMath::Norm(vector);
 
-      // if the verctor at the boundary switch point is not a zero vector
+      // if the vector at the boundary switch point is not a zero vector
       if (vectorNorm > 1e-16)
       {
         vtkMath::MultiplyScalar(vector, 1 / vectorNorm);
@@ -704,6 +721,7 @@ int vtkVectorFieldTopology::ComputeSurface(int numberOfSeparatingSurfaces, bool 
   circle->SetRadius(dist);
   circle->SetCenter(zeroPos);
   circle->SetNormal(normal);
+  circle->SetContainerAlgorithm(this);
   circle->Update();
 
   // close circle exactly with a point instead of an edge to correctly treat points exiting the
@@ -711,13 +729,14 @@ int vtkVectorFieldTopology::ComputeSurface(int numberOfSeparatingSurfaces, bool 
   circle->GetOutput()->GetPoints()->InsertNextPoint(circle->GetOutput()->GetPoint(0));
   vtkNew<vtkPolyData> currentCircle;
   currentCircle->SetPoints(circle->GetOutput()->GetPoints());
-  // vtkNew<vtkDoubleArray> integrationTimeArray;
-  // integrationTimeArray->SetName("IntegrationTime");
-  // currentCircle->GetPointData()->AddArray(integrationTimeArray);
-  // for (int i = 0; i < currentCircle->GetNumberOfPoints(); ++i)
-  // {
-  //   integrationTimeArray->InsertNextTuple1(0);
-  // }
+  vtkNew<vtkDoubleArray> integrationTimeArray;
+  integrationTimeArray->SetName("IntegrationTime");
+  currentCircle->GetPointData()->AddArray(integrationTimeArray);
+  integrationTimeArray->Resize(currentCircle->GetNumberOfPoints());
+  for (int i = 0; i < currentCircle->GetNumberOfPoints(); ++i)
+  {
+    integrationTimeArray->SetTuple1(i, (double)0);
+  }
 
   this->StreamSurface->SetInputData(0, dataset);
   this->StreamSurface->SetInputData(1, currentCircle);
@@ -732,7 +751,6 @@ int vtkVectorFieldTopology::ComputeSurface(int numberOfSeparatingSurfaces, bool 
   this->StreamSurface->SetMaximumPropagation(dist * maxNumSteps);
   this->StreamSurface->SetInputArrayToProcess(
     0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, this->NameOfVectorArray);
-
   this->StreamSurface->Update();
 
   vtkNew<vtkDoubleArray> indexArray;
@@ -745,6 +763,7 @@ int vtkVectorFieldTopology::ComputeSurface(int numberOfSeparatingSurfaces, bool 
   vtkNew<vtkAppendPolyData> appendSurfaces;
   appendSurfaces->AddInputData(this->StreamSurface->GetOutput());
   appendSurfaces->AddInputData(streamSurfaces);
+  appendSurfaces->SetContainerAlgorithm(this);
   appendSurfaces->Update();
   streamSurfaces->DeepCopy(appendSurfaces->GetOutput());
   this->StreamSurface->SetInputData(0, nullptr);
@@ -777,11 +796,16 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchPoints(
   streamTracer->SetInputArrayToProcess(
     0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, this->NameOfVectorArray);
   streamTracer->SetInterpolatorType(this->InterpolatorType);
+  streamTracer->SetContainerAlgorithm(this);
 
   int numberOfSeparatingLines = 0;
 
   for (int i = 0; i < boundarySwitchPoints->GetNumberOfPoints(); i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     if (boundarySwitchPoints->GetPointData()->GetArray("BoundarySwitchType")->GetTuple1(i) == 1)
       continue;
 
@@ -932,6 +956,7 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchPoints(
 
         // combine lines of this separatrix with existing ones
         vtkNew<vtkAppendPolyData> appendFilter;
+        appendFilter->SetContainerAlgorithm(this);
         appendFilter->AddInputData(separatrices);
         appendFilter->AddInputData(streamTracer->GetOutput());
         appendFilter->Update();
@@ -959,10 +984,12 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
 
   vtkNew<vtkGeometryFilter> geometry;
   geometry->SetInputData(dataset);
+  geometry->SetContainerAlgorithm(this);
   geometry->Update();
 
   vtkNew<vtkDataSetSurfaceFilter> surface;
   surface->SetInputData(geometry->GetOutput());
+  surface->SetContainerAlgorithm(this);
   surface->Update();
 
   vtkNew<vtkDoubleArray> normals;
@@ -1007,6 +1034,7 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
   // and compute the dot product between vector and surface normal
   vtkNew<vtkCellDataToPointData> cell2point;
   cell2point->SetInputData(surface->GetOutput());
+  cell2point->SetContainerAlgorithm(this);
   cell2point->Update();
 
   for (int i = 0; i < surface->GetOutput()->GetNumberOfPoints(); i++)
@@ -1028,13 +1056,14 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
   contourFilter->SetValue(0, 0);
   // (id=0 for first array, port=0, connection=0, pointData=0 and cellData=1, name)
   contourFilter->SetInputArrayToProcess(0, 0, 0, 0, "ScalarProduct");
+  contourFilter->SetContainerAlgorithm(this);
   contourFilter->Update();
 
   if (contourFilter->GetOutput()->GetNumberOfCells() == 0)
     return 1;
 
   // copy celldata to boundarySwitchLines
-  // delete the temporay arrays "Normals" and "ScalarProduct"
+  // delete the temporary arrays "Normals" and "ScalarProduct"
   // keep the vector array and the output
   boundarySwitchLines->DeepCopy(contourFilter->GetOutput());
   boundarySwitchLines->GetPointData()->RemoveArray("Normals");
@@ -1118,7 +1147,7 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
     normalArray->SetTuple3(i, x[0], x[1], x[2]);
   }
 
-  // the outputs of the countour filter are potential boundary switch lines.
+  // the outputs of the contour filter are potential boundary switch lines.
   // computed shifted boundary switch lines as seeds for computing separating surfaces
   for (int i = 0; i < contourFilter->GetOutput()->GetNumberOfCells(); i++)
   {
@@ -1168,10 +1197,11 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
     }
   }
 
-  // use probe filter to interpolate the verctors at seeds points and center points of  lines
+  // use probe filter to interpolate the vectors at seeds points and center points of  lines
   vtkNew<vtkProbeFilter> probe;
   probe->SetInputData(offsetPoints);
   probe->SetSourceData(dataset);
+  probe->SetContainerAlgorithm(this);
   probe->Update();
 
   vtkNew<vtkPointLocator> pointLocator;
@@ -1191,6 +1221,7 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
   streamSurface->SetTerminalSpeed(epsilon);
   streamSurface->SetUseIterativeSeeding(useIterativeSeeding);
   streamSurface->SetInterpolatorTypeToCellLocator();
+  streamSurface->SetContainerAlgorithm(this);
 
   vtkNew<vtkPolyData> seeds;
 
@@ -1198,6 +1229,10 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
   // lines.
   for (int i = 0; i < contourFilter->GetOutput()->GetNumberOfCells(); i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkCell* cell = contourFilter->GetOutput()->GetCell(i);
     double p0[3], p1[3], tangent[3], center[3];
 
@@ -1336,6 +1371,7 @@ int vtkVectorFieldTopology::ComputeSeparatricesBoundarySwitchLines(vtkPolyData* 
               vtkNew<vtkAppendPolyData> appendFilter;
               appendFilter->AddInputData(separatrices);
               appendFilter->AddInputData(streamSurface->GetOutput());
+              appendFilter->SetContainerAlgorithm(this);
               appendFilter->Update();
 
               separatrices->DeepCopy(appendFilter->GetOutput());
@@ -1394,12 +1430,17 @@ int vtkVectorFieldTopology::ComputeSeparatrices(vtkPolyData* criticalPoints,
   streamTracer->SetInputArrayToProcess(
     0, 0, 0, vtkDataObject::FIELD_ASSOCIATION_POINTS, this->NameOfVectorArray);
   streamTracer->SetInterpolatorType(this->InterpolatorType);
+  streamTracer->SetContainerAlgorithm(this);
 
   int numberOfSeparatingLines = 0;
   int numberOfSeparatingSurfaces = 0;
 
   for (int pointId = 0; pointId < criticalPoints->GetNumberOfPoints(); pointId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     // classification
     Eigen::Matrix<double, 3, 3> eigenMatrix;
     int flatIdx = 0;
@@ -1430,11 +1471,12 @@ int vtkVectorFieldTopology::ComputeSeparatrices(vtkPolyData* criticalPoints,
         countComplex++;
       }
 
-      if (real(eigenS.eigenvalues()[i]) < -epsilon)
+      // compare against epsilon for spiraling critical points only, otherwise compare to zero
+      if (real(eigenS.eigenvalues()[i]) < -this->EpsilonCriticalPoint * countComplex / 2)
       {
         countNeg++;
       }
-      else if (real(eigenS.eigenvalues()[i]) > epsilon)
+      else if (real(eigenS.eigenvalues()[i]) > this->EpsilonCriticalPoint * countComplex / 2)
       {
         countPos++;
       }
@@ -1607,6 +1649,7 @@ int vtkVectorFieldTopology::ComputeSeparatrices(vtkPolyData* criticalPoints,
               vtkNew<vtkAppendPolyData> appendFilter;
               appendFilter->AddInputData(separatrices);
               appendFilter->AddInputData(streamTracer->GetOutput());
+              appendFilter->SetContainerAlgorithm(this);
               appendFilter->Update();
               separatrices->DeepCopy(appendFilter->GetOutput());
               numberOfSeparatingLines++;
@@ -1641,10 +1684,12 @@ int vtkVectorFieldTopology::RemoveBoundary(vtkSmartPointer<vtkUnstructuredGrid> 
   {
     vtkNew<vtkGeometryFilter> geometryFilter;
     geometryFilter->SetInputData(idFilter->GetOutput());
+    geometryFilter->SetContainerAlgorithm(this);
     geometryFilter->Update();
 
     vtkNew<vtkFeatureEdges> surfaceFilter;
     surfaceFilter->SetInputData(geometryFilter->GetOutput());
+    surfaceFilter->SetContainerAlgorithm(this);
     surfaceFilter->Update();
     boundary = surfaceFilter->GetOutput();
   }
@@ -1652,6 +1697,7 @@ int vtkVectorFieldTopology::RemoveBoundary(vtkSmartPointer<vtkUnstructuredGrid> 
   {
     vtkNew<vtkDataSetSurfaceFilter> surfaceFilter;
     surfaceFilter->SetInputData(idFilter->GetOutput());
+    surfaceFilter->SetContainerAlgorithm(this);
     surfaceFilter->Update();
     boundary = surfaceFilter->GetOutput();
   }
@@ -1734,6 +1780,7 @@ int vtkVectorFieldTopology::ImageDataPrepare(
   // Triangulate the input data
   vtkNew<vtkDataSetTriangleFilter> triangulateFilter;
   triangulateFilter->SetInputData(dataset);
+  triangulateFilter->SetContainerAlgorithm(this);
   triangulateFilter->Update();
   tridataset->DeepCopy(triangulateFilter->GetOutput());
 
@@ -1752,7 +1799,7 @@ int vtkVectorFieldTopology::UnstructuredGridPrepare(
     return 1;
   }
 
-  // find out domension from cell types
+  // find out dimension from cell types
   for (int cellId = 0; cellId < dataset->GetNumberOfCells(); cellId++)
   {
     if (dataset->GetCell(cellId)->GetCellType() >= VTK_TETRA)
@@ -1779,6 +1826,7 @@ int vtkVectorFieldTopology::UnstructuredGridPrepare(
     // Triangulate the input data
     vtkNew<vtkDataSetTriangleFilter> triangulateFilter;
     triangulateFilter->SetInputData(dataset);
+    triangulateFilter->SetContainerAlgorithm(this);
     triangulateFilter->Update();
     tridataset->DeepCopy(triangulateFilter->GetOutput());
   }
@@ -1811,8 +1859,7 @@ int vtkVectorFieldTopology::RequestData(vtkInformation* vtkNotUsed(request),
   {
     if (this->GetInputArrayInformation(0)->Get(vtkDataObject::FIELD_NAME()) != nullptr &&
       dataset->GetPointData()->GetArray(
-        std::string(this->GetInputArrayInformation(0)->Get(vtkDataObject::FIELD_NAME())).c_str()) ==
-        nullptr)
+        this->GetInputArrayInformation(0)->Get(vtkDataObject::FIELD_NAME())) == nullptr)
       vtkWarningMacro("The array chosen via GetInputArrayToProcess was not found. The algorithm "
                       "tries to use vectors instead.");
 
@@ -1820,16 +1867,18 @@ int vtkVectorFieldTopology::RequestData(vtkInformation* vtkNotUsed(request),
 
     if (!vectors)
     {
-      bool VectorNotFound = true;
+      bool vectorNotFound = true;
       for (int i = 0; i < dataset->GetPointData()->GetNumberOfArrays(); i++)
         if (dataset->GetPointData()->GetArray(i)->GetNumberOfComponents() == 3)
         {
           vectors = dataset->GetPointData()->GetArray(i);
-          VectorNotFound = false;
+          vectorNotFound = false;
+          // program stops
+          vtkErrorMacro("A possible vector found in point data.");
           break;
         }
 
-      if (VectorNotFound)
+      if (vectorNotFound)
       {
         vtkErrorMacro("The input field does not contain any vectors as pointdata.");
         return 0;
@@ -1837,6 +1886,7 @@ int vtkVectorFieldTopology::RequestData(vtkInformation* vtkNotUsed(request),
     }
   }
 
+  // save the name so that it does not need to call GetInputArrayToProcess many times
   this->NameOfVectorArray = vectors->GetName();
 
   // Users might set the name that belongs to an existing array that is not a vector array.
@@ -1937,7 +1987,7 @@ int vtkVectorFieldTopology::RequestData(vtkInformation* vtkNotUsed(request),
   }
   else
   {
-    vtkErrorMacro("Dimention has to be either 2 or 3.\n");
+    vtkErrorMacro("Dimension has to be either 2 or 3.\n");
     return 0;
   }
 
@@ -1955,3 +2005,4 @@ int vtkVectorFieldTopology::RequestData(vtkInformation* vtkNotUsed(request),
 
   return success;
 }
+VTK_ABI_NAMESPACE_END

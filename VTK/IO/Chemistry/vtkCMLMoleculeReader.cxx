@@ -31,6 +31,7 @@
 #include <vector>
 
 // Subclass of vtkXMLParser -- definitions at end of file
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCMLParser : public vtkXMLParser
 {
 public:
@@ -188,7 +189,6 @@ void vtkCMLParser::NewMolecule(const char**)
 
 void vtkCMLParser::NewAtom(const char** attr)
 {
-  vtkAtom atom = this->Target->AppendAtom();
   int attrInd = 0;
   unsigned short atomicNum = 0;
   float pos[3];
@@ -222,6 +222,13 @@ void vtkCMLParser::NewAtom(const char** attr)
     ++attrInd;
   }
 
+  if (!id)
+  {
+    vtkErrorMacro(<< "Found an atom without an id; skipping");
+    return;
+  }
+
+  vtkAtom atom = this->Target->AppendAtom();
   atom.SetAtomicNumber(atomicNum);
   atom.SetPosition(pos);
 
@@ -323,3 +330,4 @@ void vtkCMLParser::NewBond(const char** attr)
 
   this->Target->AppendBond(atomId1, atomId2, order);
 }
+VTK_ABI_NAMESPACE_END

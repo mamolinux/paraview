@@ -34,7 +34,6 @@
 #include "vtkSplitColumnComponents.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkTable.h"
-#include "vtkWeakPointer.h"
 
 #include <algorithm>
 #include <cassert>
@@ -43,6 +42,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 struct ClearInvalidElementsWorker
@@ -121,7 +121,7 @@ private:
   typedef std::map<vtkKey, vtkValue> MapType;
   MapType OutputGrids;
   int NumberOfTimeSteps;
-  vtkWeakPointer<vtkExtractDataArraysOverTime> Self;
+  vtkExtractDataArraysOverTime* const Self;
   // We use the same time array for all extracted time lines, since that doesn't
   // change.
   vtkSmartPointer<vtkDoubleArray> TimeArray;
@@ -485,12 +485,16 @@ vtkSmartPointer<vtkDataObject> vtkExtractDataArraysOverTime::vtkInternal::Summar
         vtkTable* drvModel = vtkTable::SafeDownCast(descr->GetBlock(1));
         std::ostringstream avgName;
         std::ostringstream stdName;
+        std::ostringstream sumName;
         avgName << "avg(" << cname << ")";
         stdName << "std(" << cname << ")";
+        sumName << "sum(" << cname << ")";
         vtkExtractArraysAddColumnValue(
           statSummary, avgName.str(), VTK_DOUBLE, rawModel->GetValueByName(0, "Mean"));
         vtkExtractArraysAddColumnValue(statSummary, stdName.str(), VTK_DOUBLE,
           drvModel->GetValueByName(0, "Standard Deviation"));
+        vtkExtractArraysAddColumnValue(
+          statSummary, sumName.str(), VTK_DOUBLE, drvModel->GetValueByName(0, "Sum"));
       }
     }
   }
@@ -528,20 +532,20 @@ void vtkExtractDataArraysOverTime::vtkInternal::AddTimeStepInternal(
     return;
   }
 
-  vtkIdTypeArray* indexArray = nullptr;
+  vtkIdTypeArray::Superclass* indexArray = nullptr;
   if (!statsOnly)
   {
     if (this->Self->GetUseGlobalIDs())
     {
-      indexArray = vtkIdTypeArray::SafeDownCast(inDSA->GetGlobalIds());
+      indexArray = vtkIdTypeArray::Superclass::FastDownCast(inDSA->GetGlobalIds());
     }
     else
     {
       // when not reporting stats, user can specify which array to use to index
       // elements.
       int association;
-      indexArray =
-        vtkIdTypeArray::SafeDownCast(this->Self->GetInputArrayToProcess(0, data, association));
+      indexArray = vtkIdTypeArray::Superclass::FastDownCast(
+        this->Self->GetInputArrayToProcess(0, data, association));
       if (indexArray != nullptr && association != attributeType)
       {
         indexArray = nullptr;
@@ -613,7 +617,7 @@ vtkExtractDataArraysOverTime::vtkInternal::GetOutput(
     }
 
     if (this->Self->GetFieldAssociation() == vtkDataObject::POINT &&
-      this->Self->GetReportStatisticsOnly() == false)
+      !this->Self->GetReportStatisticsOnly())
     {
       // These are the point coordinates of the original data
       vtkDoubleArray* coordsArray = vtkDoubleArray::New();
@@ -780,7 +784,7 @@ int vtkExtractDataArraysOverTime::RequestData(
 
   // increment the time index
   this->CurrentTimeIndex++;
-  if (this->CurrentTimeIndex == this->NumberOfTimeSteps)
+  if (this->CheckAbort() || this->CurrentTimeIndex == this->NumberOfTimeSteps)
   {
     this->PostExecute(request, inputVector, outputVector);
     delete this->Internal;
@@ -812,3 +816,4 @@ vtkSmartPointer<vtkOrderStatistics> vtkExtractDataArraysOverTime::NewOrderStatis
 {
   return vtkSmartPointer<vtkOrderStatistics>::New();
 }
+VTK_ABI_NAMESPACE_END

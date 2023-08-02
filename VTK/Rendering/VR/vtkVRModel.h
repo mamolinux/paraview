@@ -25,12 +25,12 @@ PURPOSE.  See the above copyright notice for more information.
 #ifndef vtkVRModel_h
 #define vtkVRModel_h
 
-#include "vtkEventData.h" // for vtkEventDataDevice
-#include "vtkNew.h"       // for ivar
+#include "vtkNew.h" // for ivar
 #include "vtkObject.h"
 #include "vtkOpenGLHelper.h"      // ivar
 #include "vtkRenderingVRModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMatrix4x4;
 class vtkOpenGLRenderWindow;
 class vtkOpenGLVertexBufferObject;
@@ -62,9 +62,6 @@ public:
 
   void ReleaseGraphicsResources(vtkWindow* win);
 
-  // The tracked device this model represents if any
-  vtkEventDataDevice TrackedDevice = vtkEventDataDevice::Unknown;
-
 protected:
   vtkVRModel();
   ~vtkVRModel() override;
@@ -83,7 +80,7 @@ protected:
   vtkOpenGLHelper ModelHelper;
   vtkOpenGLVertexBufferObject* ModelVBO;
   vtkNew<vtkTextureObject> TextureObject;
-  vtkNew<vtkMatrix4x4> PoseMatrix;
+  vtkNew<vtkMatrix4x4> ModelToProjectionMatrix;
 
   // Controller ray
   vtkNew<vtkVRRay> Ray;
@@ -93,4 +90,5 @@ private:
   void operator=(const vtkVRModel&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -15,6 +15,7 @@
 #include "vtkRIBProperty.h"
 #include "vtkObjectFactory.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRIBProperty);
 
 vtkRIBProperty::vtkRIBProperty()
@@ -48,12 +49,8 @@ vtkRIBProperty::~vtkRIBProperty()
 
 void vtkRIBProperty::Render(vtkActor* anActor, vtkRenderer* ren)
 {
-  int ref;
-
   // Copy this property's ivars into the property to be rendered
-  ref = this->Property->GetReferenceCount();
   this->Property->DeepCopy(this);
-  this->Property->SetReferenceCount(ref);
 
   // Render the property
   this->Property->Render(anActor, ren);
@@ -253,3 +250,4 @@ void vtkRIBProperty::PrintSelf(ostream& os, vtkIndent indent)
      << "SurfaceShaderUsesDefaultParameters: " << this->GetSurfaceShaderUsesDefaultParameters()
      << std::endl;
 }
+VTK_ABI_NAMESPACE_END

@@ -43,6 +43,7 @@
 #include <set>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 static constexpr unsigned int VonNeumannCursors3D[] = { 0, 1, 2, 4, 5, 6 };
 static constexpr unsigned int VonNeumannOrientations3D[] = { 2, 1, 0, 0, 1, 2 };
 static constexpr unsigned int VonNeumannOffsets3D[] = { 0, 0, 0, 1, 1, 1 };
@@ -350,6 +351,10 @@ int vtkHyperTreeGridGeometry::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObjec
     vtkNew<vtkHyperTreeGridNonOrientedVonNeumannSuperCursor> cursor;
     while (it.GetNextTree(index))
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       // Initialize new cursor at root of current tree
       // In 3 dimensions, von Neumann neighborhood information is needed
       input->InitializeNonOrientedVonNeumannSuperCursor(cursor, index);
@@ -362,6 +367,10 @@ int vtkHyperTreeGridGeometry::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObjec
     vtkNew<vtkHyperTreeGridNonOrientedGeometryCursor> cursor;
     while (it.GetNextTree(index))
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       // Initialize new cursor at root of current tree
       // Otherwise, geometric properties of the cells suffice
       input->InitializeNonOrientedGeometryCursor(cursor, index);
@@ -437,6 +446,10 @@ void vtkHyperTreeGridGeometry::RecursivelyProcessTreeNot3D(
   unsigned int numChildren = cursor->GetNumberOfChildren();
   for (unsigned int ichild = 0; ichild < numChildren; ++ichild)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     cursor->ToChild(ichild);
     // Recurse
     this->RecursivelyProcessTreeNot3D(cursor);
@@ -583,6 +596,10 @@ void vtkHyperTreeGridGeometry::RecursivelyProcessTree3D(
     }   // f
     for (std::set<int>::iterator it = childList.begin(); it != childList.end(); ++it)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       cursor->ToChild(*it);
       this->RecursivelyProcessTree3D(cursor, workFaces[*it]);
       cursor->ToParent();
@@ -593,6 +610,10 @@ void vtkHyperTreeGridGeometry::RecursivelyProcessTree3D(
   unsigned int numChildren = cursor->GetNumberOfChildren();
   for (unsigned int ichild = 0; ichild < numChildren; ++ichild)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     cursor->ToChild(ichild);
     this->RecursivelyProcessTree3D(cursor, FULL_WORK_FACES);
     cursor->ToParent();
@@ -936,8 +957,8 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
   }
 
   // Storage for face vertex IDs
-  vtkIdType ids[4];
-  unsigned int nPts = 4;
+  std::vector<vtkIdType> ids;
+  ids.reserve(6);
 
   // Keep track of face axes
   unsigned int axis1 = orientation ? 0 : 1;
@@ -987,7 +1008,6 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
       // Storage for points
       double coordsB[3];
       double coordsC[3];
-      nPts = 0;
 
       // Distinguish between relevant types
       if (type == 1)
@@ -1009,8 +1029,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
           // Add point when necessary
           if (create && A <= 0.)
           {
-            ids[nPts] = this->Points->InsertNextPoint(coordsA);
-            ++nPts;
+            ids.emplace_back(this->Points->InsertNextPoint(coordsA));
           }
           if (A * B < 0)
           {
@@ -1027,8 +1046,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             } // if ( this->EdgesB[i] == -1 )
 
             // Update points
-            ids[nPts] = this->EdgesB[i];
-            ++nPts;
+            ids.emplace_back(this->EdgesB[i]);
             if (indPair)
             {
               pair[1] = i;
@@ -1036,7 +1054,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             else
             {
               pair[0] = i;
-            };
+            }
             ++indPair;
           } // if ( A * B < 0 )
         }   // p
@@ -1073,8 +1091,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
           // Add point when necessary
           if (create && A1 >= 0. && A2 <= 0.)
           {
-            ids[nPts] = this->Points->InsertNextPoint(coordsA);
-            ++nPts;
+            ids.emplace_back(this->Points->InsertNextPoint(coordsA));
           }
           if (A1 < 0. && A1 * B1 < 0.)
           {
@@ -1091,8 +1108,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             } // if ( this->EdgesB[i] == -1 )
 
             // Update points
-            ids[nPts] = this->EdgesA[i];
-            ++nPts;
+            ids.emplace_back(this->EdgesA[i]);
             if (indPairA)
             {
               pairA[1] = i;
@@ -1100,7 +1116,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             else
             {
               pairA[0] = i;
-            };
+            }
             ++indPairA;
           } // if ( A1 < 0. && A1 * B1 < 0. )
           if (A2 * B2 < 0.)
@@ -1118,8 +1134,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             } // if ( this->EdgesA[i] == -1 )
 
             // Update points
-            ids[nPts] = this->EdgesB[i];
-            ++nPts;
+            ids.emplace_back(this->EdgesB[i]);
             if (indPairB)
             {
               pairB[1] = i;
@@ -1127,7 +1142,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             else
             {
               pairB[0] = i;
-            };
+            }
             ++indPairB;
           } // if ( A2 * B2 < 0. )
           if (A1 > 0. && A1 * B1 < 0.)
@@ -1145,8 +1160,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             } // if ( this->EdgesA[i] == -1 )
 
             // Update points
-            ids[nPts] = this->EdgesA[i];
-            ++nPts;
+            ids.emplace_back(this->EdgesA[i]);
             if (indPairA)
             {
               pairA[1] = i;
@@ -1154,7 +1168,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             else
             {
               pairA[0] = i;
-            };
+            }
             ++indPairA;
           } // if ( A1 > 0. && A1 * B1 < 0. )
         }   // p
@@ -1188,8 +1202,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
           // Add point when necessary
           if (create && A >= 0.)
           {
-            ids[nPts] = this->Points->InsertNextPoint(coordsA);
-            ++nPts;
+            ids.emplace_back(this->Points->InsertNextPoint(coordsA));
           }
           if (A * B < 0.)
           {
@@ -1206,8 +1219,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             } // if ( this->EdgesB[i] == -1 )
 
             // Update points
-            ids[nPts] = this->EdgesA[i];
-            ++nPts;
+            ids.emplace_back(this->EdgesA[i]);
             if (indPair)
             {
               pair[1] = i;
@@ -1215,7 +1227,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
             else
             {
               pair[0] = i;
-            };
+            }
             ++indPair;
           } // if ( A * B < 0. )
         }   // p
@@ -1229,6 +1241,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
     }   // if ( type < 2 )
     else
     {
+      ids.resize(4);
       // Create quadrangle vertices depending on orientation
       ids[0] = this->Points->InsertNextPoint(pt);
       pt[axis1] += size[axis1];
@@ -1241,6 +1254,7 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
   }   // if ( this->HasInterface )
   else
   {
+    ids.resize(4);
     // Create quadrangle vertices depending on orientation
     ids[0] = this->Points->InsertNextPoint(pt);
     pt[axis1] += size[axis1];
@@ -1252,12 +1266,13 @@ void vtkHyperTreeGridGeometry::AddFace2(vtkIdType inId, vtkIdType useId, const d
   } // else
 
   // Insert next face if needed
-  if (create)
+  if (create && !ids.empty())
   {
     // Create cell and corresponding ID
-    vtkIdType outId = this->Cells->InsertNextCell(nPts, ids);
+    vtkIdType outId = this->Cells->InsertNextCell(ids.size(), ids.data());
 
     // Copy face data from that of the cell from which it comes
     this->OutData->CopyData(this->InData, useId, outId);
   } // if ( create )
 }
+VTK_ABI_NAMESPACE_END

@@ -33,6 +33,7 @@
 
 #include <ios> // For std::streamsize
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkArchiver : public vtkObject
 {
 public:
@@ -50,14 +51,14 @@ public:
 
   ///@{
   /**
-   * Open the arhive for writing.
+   * Open the archive for writing.
    */
   virtual void OpenArchive();
   ///@}
 
   ///@{
   /**
-   * Close the arhive.
+   * Close the archive.
    */
   virtual void CloseArchive();
   ///@}
@@ -88,4 +89,5 @@ private:
   void operator=(const vtkArchiver&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

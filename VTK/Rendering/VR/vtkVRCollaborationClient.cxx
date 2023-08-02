@@ -29,6 +29,7 @@
 
 #include <sstream>
 #include <zmq.h>
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 const double RAY_LENGTH = 200.0;    // in meters
@@ -102,7 +103,7 @@ public:
   vtkVRCollaborationClientInternal()
     : CollabPollItems{ { nullptr, 0, ZMQ_POLLIN, 0 }, { nullptr, 0, ZMQ_POLLIN, 0 } }
   {
-    // ceate context
+    // create context
     this->Context = zmq_ctx_new();
     assert(this->Context);
     int rc = zmq_ctx_set(this->Context, ZMQ_IO_THREADS, 1);
@@ -823,12 +824,12 @@ vtkSmartPointer<vtkOpenGLAvatar> vtkVRCollaborationClient::GetAvatar(std::string
       auto ovrrw = vtkVRRenderWindow::SafeDownCast(this->RenderWindow);
       if (ovrrw)
       {
-        vtkVRModel* cmodel = ovrrw->GetTrackedDeviceModel(vtkEventDataDevice::LeftController);
+        vtkVRModel* cmodel = ovrrw->GetModelForDevice(vtkEventDataDevice::LeftController);
         if (cmodel)
         {
           cmodel->SetVisibility(false);
         }
-        cmodel = ovrrw->GetTrackedDeviceModel(vtkEventDataDevice::RightController);
+        cmodel = ovrrw->GetModelForDevice(vtkEventDataDevice::RightController);
         if (cmodel)
         {
           cmodel->SetVisibility(false);
@@ -1180,3 +1181,4 @@ void vtkVRCollaborationClient::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

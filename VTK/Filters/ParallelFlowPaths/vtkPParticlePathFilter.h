@@ -30,6 +30,7 @@
 #include "vtkParticlePathFilter.h" //for utility
 
 #include "vtkFiltersParallelFlowPathsModule.h" // For export macro
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSPARALLELFLOWPATHS_EXPORT vtkPParticlePathFilter : public vtkPParticleTracerBase
 {
 public:
@@ -45,7 +46,8 @@ protected:
   void ResetCache() override;
   int OutputParticles(vtkPolyData* poly) override;
   void InitializeExtraPointDataArrays(vtkPointData* outputPD) override;
-  void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation&) override;
+  void SetToExtraPointDataArrays(
+    vtkIdType particleId, vtkParticleTracerBaseNamespace::ParticleInformation&) override;
   void Finalize() override;
 
   //
@@ -63,4 +65,5 @@ private:
   vtkPParticlePathFilter(const vtkPParticlePathFilter&) = delete;
   void operator=(const vtkPParticlePathFilter&) = delete;
 };
+VTK_ABI_NAMESPACE_END
 #endif

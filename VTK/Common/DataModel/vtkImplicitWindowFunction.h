@@ -36,6 +36,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkImplicitFunction.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONDATAMODEL_EXPORT vtkImplicitWindowFunction : public vtkImplicitFunction
 {
 public:
@@ -96,8 +97,7 @@ public:
   /**
    * Participate in garbage collection.
    */
-  void Register(vtkObjectBase* o) override;
-  void UnRegister(vtkObjectBase* o) override;
+  bool UsesGarbageCollector() const override { return true; }
   ///@}
 
 protected:
@@ -115,4 +115,5 @@ private:
   void operator=(const vtkImplicitWindowFunction&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

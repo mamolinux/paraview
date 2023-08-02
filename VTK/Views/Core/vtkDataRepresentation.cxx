@@ -43,6 +43,7 @@
 // vtkDataRepresentation::Internals
 //------------------------------------------------------------------------------
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataRepresentation::Internals
 {
 public:
@@ -337,7 +338,7 @@ const char* vtkDataRepresentation::GetSelectionArrayName()
 {
   if (this->SelectionArrayNames && this->SelectionArrayNames->GetNumberOfTuples() > 0)
   {
-    return this->SelectionArrayNames->GetValue(0);
+    return this->SelectionArrayNames->GetValue(0).c_str();
   }
   return nullptr;
 }
@@ -359,3 +360,4 @@ void vtkDataRepresentation::PrintSelf(ostream& os, vtkIndent indent)
     this->SelectionArrayNames->PrintSelf(os, indent.GetNextIndent());
   }
 }
+VTK_ABI_NAMESPACE_END

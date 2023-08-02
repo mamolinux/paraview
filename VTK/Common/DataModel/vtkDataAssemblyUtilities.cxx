@@ -35,6 +35,7 @@
 #include <sstream>
 #include <tuple>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 
@@ -224,7 +225,7 @@ bool vtkDataAssemblyUtilities::GenerateHierarchyInternal(
     }
     if (auto pdc = vtkPartitionedDataSetCollection::SafeDownCast(dobj))
     {
-      output->GetPartitionedDataSet(oid)->ShallowCopy(pdc);
+      output->GetPartitionedDataSet(oid)->CompositeShallowCopy(pdc);
     }
     else if (auto mp = vtkMultiPieceDataSet::SafeDownCast(dobj))
     {
@@ -318,7 +319,7 @@ bool vtkDataAssemblyUtilities::GenerateHierarchyInternal(vtkPartitionedDataSetCo
   assert(input != nullptr && hierarchy != nullptr);
   if (output)
   {
-    output->ShallowCopy(input);
+    output->CompositeShallowCopy(input);
   }
 
   std::map<int, unsigned int> output_node2dataset_map;
@@ -559,7 +560,7 @@ vtkDataAssemblyUtilities::GenerateCompositeDataSetFromHierarchy(
     vtkSmartPointer<vtkUniformGridAMR> amr;
     amr.TakeReference(vtkUniformGridAMR::SafeDownCast(vtkDataObjectTypes::NewDataObject(dataType)));
     amr->Initialize(static_cast<int>(blocks_per_level.size()),
-      !blocks_per_level.empty() ? &blocks_per_level[0] : nullptr);
+      !blocks_per_level.empty() ? blocks_per_level.data() : nullptr);
     for (const auto child : hierarchy->GetChildNodes(root, /*traverse_subtree=*/false))
     {
       auto level = hierarchy->GetAttributeOrDefault(child, "amr_level", 0u);
@@ -715,7 +716,7 @@ std::vector<unsigned int> vtkDataAssemblyUtilities::GetSelectedCompositeIds(
     // nothing more to do.
     return dsIndices;
   }
-  else if (!isHierarchy && leaf_nodes_only == false)
+  else if (!isHierarchy && !leaf_nodes_only)
   {
     // convert partitioned dataset index to composite index.
     assert(data != nullptr);
@@ -832,3 +833,4 @@ std::vector<std::string> vtkDataAssemblyUtilities::GetSelectorsForCompositeIds(
   // use-case.
   return {};
 }
+VTK_ABI_NAMESPACE_END

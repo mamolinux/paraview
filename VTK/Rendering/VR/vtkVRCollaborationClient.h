@@ -14,7 +14,7 @@
 
 // This class provides collaboration support for VR using avatars
 // It relies on ZeroMQ to communicate with a collaboration server
-// to exchance avatar names and poses and potentially other messages.
+// to exchange avatar names and poses and potentially other messages.
 
 #ifndef vtkVRCollaborationClient_h
 #define vtkVRCollaborationClient_h
@@ -32,6 +32,7 @@
 #include <string>                          // for ivars
 #include <vector>                          // for ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCallbackCommand;
 class vtkOpenGLAvatar;
 class vtkOpenGLRenderer;
@@ -189,4 +190,5 @@ protected:
   vtkVRCollaborationClientInternal* Internal;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

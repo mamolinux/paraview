@@ -30,7 +30,6 @@
 #include "vtkDataSetSurfaceFilter.h"
 #include "vtkDoubleArray.h"
 #include "vtkExecutive.h"
-#include "vtkExtractCTHPart.h"
 #include "vtkGarbageCollector.h"
 #include "vtkImageData.h"
 #include "vtkInformation.h"
@@ -56,6 +55,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractCTHPart);
 vtkCxxSetObjectMacro(vtkExtractCTHPart, ClipPlane, vtkPlane);
 vtkCxxSetObjectMacro(vtkExtractCTHPart, Controller, vtkMultiProcessController);
@@ -608,13 +608,14 @@ bool vtkExtractCTHPart::ExtractContourOnBlock(
 {
   assert(arrayName != nullptr && arrayName[0] != 0 && dataset != nullptr);
 
-  vtkDataArray* volumeFractionArray = dataset->GetPointData()->GetArray(arrayName);
-  assert(volumeFractionArray != nullptr);
-  assert(dataset->GetPointData()->GetArray(arrayName) != nullptr);
+  vtkPointData* pd = dataset->GetPointData();
 
   // Contour only if necessary.
   double range[2];
-  volumeFractionArray->GetRange(range);
+  if (!pd->GetRange(arrayName, range))
+  {
+    return false;
+  }
   if (range[1] < this->VolumeFractionSurfaceValueInternal)
   {
     // this block doesn't have the material of interest.
@@ -877,7 +878,8 @@ bool vtkExtractCTHPart::ExtractClippedVolumeOnBlock(
 {
   assert(arrayName != nullptr && arrayName[0] != 0 && dataset != nullptr);
 
-  vtkDataArray* volumeFractionArray = dataset->GetCellData()->GetArray(arrayName);
+  vtkCellData* cd = dataset->GetCellData();
+  vtkDataArray* volumeFractionArray = cd->GetArray(arrayName);
   if (!volumeFractionArray)
   {
     // skip this block.
@@ -899,7 +901,10 @@ bool vtkExtractCTHPart::ExtractClippedVolumeOnBlock(
 
   // clip volume only if necessary.
   double range[2];
-  volumeFractionArray->GetRange(range);
+  if (!cd->GetRange(arrayName, range))
+  {
+    return false;
+  }
   if (range[0] > this->VolumeFractionSurfaceValueInternal ||
     range[1] < this->VolumeFractionSurfaceValueInternal)
   {
@@ -1030,7 +1035,7 @@ void vtkExtractCTHPart::ExecuteFaceQuads(vtkDataSet* input, vtkPolyData* output,
   pInc[0] = 1;
   pInc[1] = (originalExtents[1] - originalExtents[0] + 1);
   pInc[2] = (originalExtents[3] - originalExtents[2] + 1) * pInc[1];
-  // quad increments (cell incraments, but cInc could be confused with c axis).
+  // quad increments (cell increments, but cInc could be confused with c axis).
   qInc[0] = 1;
   qInc[1] = originalExtents[1] - originalExtents[0];
   // The conditions are for when we have one or more degenerate axes (2d or 1d cells).
@@ -1322,7 +1327,7 @@ void vtkExtractCTHPart::PrintSelf(ostream& os, vtkIndent indent)
   for (it = this->Internals->VolumeArrayNames.begin();
        it != this->Internals->VolumeArrayNames.end(); ++it)
   {
-    os << i2 << it->c_str() << endl;
+    os << i2 << *it << endl;
   }
   os << indent << "VolumeFractionSurfaceValue: " << this->VolumeFractionSurfaceValue << endl;
   os << indent << "Capping: " << this->Capping << endl;
@@ -1349,3 +1354,4 @@ void vtkExtractCTHPart::PrintSelf(ostream& os, vtkIndent indent)
     os << "No Controller." << endl;
   }
 }
+VTK_ABI_NAMESPACE_END

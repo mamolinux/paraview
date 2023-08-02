@@ -39,6 +39,7 @@
 // since we last build the vtkStringArrayLookup.
 typedef std::multimap<vtkStdString, vtkIdType> vtkStringCachedUpdates;
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 auto DefaultDeleteFunction = [](void* ptr) { delete[] reinterpret_cast<vtkStdString*>(ptr); };
@@ -608,6 +609,39 @@ void vtkStringArray::InsertTuples(vtkIdList* dstIds, vtkIdList* srcIds, vtkAbstr
 }
 
 //------------------------------------------------------------------------------
+void vtkStringArray::InsertTuplesStartingAt(
+  vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source)
+{
+  vtkStringArray* sa = vtkArrayDownCast<vtkStringArray>(source);
+  if (!sa)
+  {
+    vtkWarningMacro("Input and outputs array data types do not match.");
+    return;
+  }
+
+  if (this->NumberOfComponents != source->GetNumberOfComponents())
+  {
+    vtkWarningMacro("Input and output component sizes do not match.");
+    return;
+  }
+
+  vtkIdType numIds = srcIds->GetNumberOfIds();
+
+  for (vtkIdType idIndex = 0; idIndex < numIds; ++idIndex)
+  {
+    vtkIdType numComp = this->NumberOfComponents;
+    vtkIdType srcLoc = srcIds->GetId(idIndex) * this->NumberOfComponents;
+    vtkIdType dstLoc = (dstStart + idIndex) * this->NumberOfComponents;
+    while (numComp-- > 0)
+    {
+      this->InsertValue(dstLoc++, sa->GetValue(srcLoc++));
+    }
+  }
+
+  this->DataChanged();
+}
+
+//------------------------------------------------------------------------------
 void vtkStringArray::InsertTuples(
   vtkIdType dstStart, vtkIdType n, vtkIdType srcStart, vtkAbstractArray* source)
 {
@@ -999,3 +1033,4 @@ void vtkStringArray::LookupValue(const char* value, vtkIdList* ids)
 }
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_END

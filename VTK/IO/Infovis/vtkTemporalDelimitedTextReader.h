@@ -46,6 +46,7 @@
 #include <map>    // To store the TimeMap
 #include <vector> // To store the TimeMap
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKIOINFOVIS_EXPORT vtkTemporalDelimitedTextReader : public vtkDelimitedTextReader
 {
 public:
@@ -89,7 +90,7 @@ public:
   ///@}
 
   /** Internal fields of this reader use a specific MTime (InternalMTime).
-   * This mechamism ensure the actual data is only re-read when necessary.
+   * This mechanism ensures the actual data is only re-read when necessary.
    * Here, we ensure the GetMTime of this reader stay consistent by returning
    * the latest between the MTime of this reader and the internal one.
    *
@@ -143,4 +144,5 @@ private:
   void operator=(const vtkTemporalDelimitedTextReader&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

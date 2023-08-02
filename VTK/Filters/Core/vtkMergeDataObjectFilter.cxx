@@ -25,6 +25,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeDataObjectFilter);
 
 //------------------------------------------------------------------------------
@@ -104,6 +105,10 @@ int vtkMergeDataObjectFilter::RequestData(vtkInformation* vtkNotUsed(request),
     }
     for (int i = 0; i < fd->GetNumberOfArrays(); i++)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       output->GetCellData()->AddArray(fd->GetArray(i));
     }
   }
@@ -117,6 +122,10 @@ int vtkMergeDataObjectFilter::RequestData(vtkInformation* vtkNotUsed(request),
     }
     for (int i = 0; i < fd->GetNumberOfArrays(); i++)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       output->GetPointData()->AddArray(fd->GetArray(i));
     }
   }
@@ -173,3 +182,4 @@ void vtkMergeDataObjectFilter::PrintSelf(ostream& os, vtkIndent indent)
     os << "CellDataField\n";
   }
 }
+VTK_ABI_NAMESPACE_END

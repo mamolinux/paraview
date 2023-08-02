@@ -36,7 +36,9 @@
 #include <iostream>
 #include <set>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPIOReader);
+vtkCxxSetObjectMacro(vtkPIOReader, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 // Constructor for PIO Reader
@@ -67,7 +69,8 @@ vtkPIOReader::vtkPIOReader()
   // External PIO_DATA for actually reading files
   this->pioAdaptor = nullptr;
 
-  this->Controller = vtkMultiProcessController::GetGlobalController();
+  this->Controller = nullptr;
+  this->SetController(vtkMultiProcessController::GetGlobalController());
   if (this->Controller)
   {
     this->Rank = this->Controller->GetLocalProcessId();
@@ -96,8 +99,7 @@ vtkPIOReader::~vtkPIOReader()
   this->TimeDataStringArray->Delete();
   this->SetActiveTimeDataArrayName(nullptr);
 
-  // Do not delete the Controller which is a singleton
-  this->Controller = nullptr;
+  this->SetController(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -126,7 +128,7 @@ int vtkPIOReader::RequestInformation(vtkInformation* vtkNotUsed(reqInfo),
     // otherwise a basename-dmp000000 is given and defaults are used
     if (!this->pioAdaptor->initializeGlobal(this->FileName))
     {
-      vtkErrorMacro("Error in pio description file");
+      vtkErrorMacro("Error in loading pio files");
       this->SetErrorCode(vtkErrorCode::FileFormatError);
       delete this->pioAdaptor;
       this->pioAdaptor = nullptr;
@@ -167,7 +169,7 @@ int vtkPIOReader::RequestInformation(vtkInformation* vtkNotUsed(reqInfo),
   }
 
   // Set the current TIME_STEP() data based on requested TimeArrayName
-  if (strcmp(this->ActiveTimeDataArrayName, this->CurrentTimeDataArrayName.c_str()) != 0)
+  if (this->ActiveTimeDataArrayName != this->CurrentTimeDataArrayName)
   {
     this->CurrentTimeDataArrayName = this->ActiveTimeDataArrayName;
     if (strcmp(this->ActiveTimeDataArrayName, "SimulationTime") == 0)
@@ -218,6 +220,10 @@ int vtkPIOReader::RequestInformation(vtkInformation* vtkNotUsed(reqInfo),
         vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->TimeSteps, this->NumberOfTimeSteps);
     }
   }
+
+  // Indicate reading in parallel is supported.
+  outInfo->Set(CAN_HANDLE_PIECE_REQUEST(), 1);
+
   return 1;
 }
 
@@ -230,7 +236,7 @@ int vtkPIOReader::RequestData(vtkInformation* vtkNotUsed(reqInfo),
   // If no PIOAdaptor there was an earlier failure
   if (this->pioAdaptor == nullptr)
   {
-    vtkErrorMacro("Error in pio description file");
+    vtkErrorMacro("Error in loading pio files");
     this->SetErrorCode(vtkErrorCode::FileFormatError);
     return 0;
   }
@@ -266,7 +272,7 @@ int vtkPIOReader::RequestData(vtkInformation* vtkNotUsed(reqInfo),
   }
   else
   {
-    // Pipeline actived from python script
+    // Pipeline activated from python script
     if (this->CurrentTimeStep < 0 || this->CurrentTimeStep >= this->NumberOfTimeSteps)
     {
       this->CurrentTimeStep = 0;
@@ -374,8 +380,9 @@ const char* vtkPIOReader::GetTimeDataArray(int idx) const
   if (idx < 0 || idx > static_cast<int>(this->TimeDataStringArray->GetNumberOfValues()))
   {
     vtkErrorMacro("Invalid index for 'GetTimeDataArray': " << idx);
+    return nullptr;
   }
-  return this->TimeDataStringArray->GetValue(idx);
+  return this->TimeDataStringArray->GetValue(idx).c_str();
 }
 
 void vtkPIOReader::PrintSelf(ostream& os, vtkIndent indent)
@@ -389,3 +396,4 @@ void vtkPIOReader::PrintSelf(ostream& os, vtkIndent indent)
 
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

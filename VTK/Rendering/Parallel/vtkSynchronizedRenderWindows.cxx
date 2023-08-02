@@ -24,6 +24,7 @@
 #include <map>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 class vtkSynchronizedRenderWindows::vtkObserver : public vtkCommand
 {
 public:
@@ -216,7 +217,7 @@ void vtkSynchronizedRenderWindows::MasterStartRender()
     stream.GetRawData(data);
 
     this->ParallelController->TriggerRMIOnAllChildren(
-      &data[0], static_cast<int>(data.size()), SYNC_RENDER_TAG);
+      data.data(), static_cast<int>(data.size()), SYNC_RENDER_TAG);
   }
 
   RenderWindowInfo windowInfo;
@@ -310,3 +311,4 @@ void vtkSynchronizedRenderWindows::RenderWindowInfo::CopyTo(vtkRenderWindow* win
   win->SetTileViewport(this->TileViewport);
   win->SetDesiredUpdateRate(this->DesiredUpdateRate);
 }
+VTK_ABI_NAMESPACE_END

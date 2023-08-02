@@ -43,6 +43,7 @@
 #include <iostream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 shared_ptr<vtkXdmf3LightDataHandler> vtkXdmf3LightDataHandler::New(vtkXdmf3SILBuilder* sb,
   vtkXdmf3ArraySelection* f, vtkXdmf3ArraySelection* ce, vtkXdmf3ArraySelection* pn,
   vtkXdmf3ArraySelection* gc, vtkXdmf3ArraySelection* sc, unsigned int processor,
@@ -155,7 +156,7 @@ void vtkXdmf3LightDataHandler::InspectXDMF(
   {
     // four cases: domain, temporal, spatial or hierarchical
     shared_ptr<XdmfGridCollection> asGC = shared_dynamic_cast<XdmfGridCollection>(item);
-    bool isDomain = asGC ? false : true;
+    bool isDomain = !asGC;
 
     if (asGC)
     {
@@ -344,11 +345,7 @@ void vtkXdmf3LightDataHandler::InspectArrays(shared_ptr<XdmfItem> item)
 //------------------------------------------------------------------------------
 bool vtkXdmf3LightDataHandler::TooDeep(unsigned int depth)
 {
-  if (this->MaxDepth != 0 && depth >= this->MaxDepth)
-  {
-    return true;
-  }
-  return false;
+  return this->MaxDepth != 0 && depth >= this->MaxDepth;
 }
 
 //------------------------------------------------------------------------------
@@ -469,11 +466,7 @@ bool vtkXdmf3LightDataHandler::ShouldRead(unsigned int piece, unsigned int npiec
   }
   if (npieces < this->NumProcs)
   {
-    if (piece == this->Rank)
-    {
-      return true;
-    }
-    return false;
+    return piece == this->Rank;
   }
 
 #if 1
@@ -498,3 +491,4 @@ bool vtkXdmf3LightDataHandler::ShouldRead(unsigned int piece, unsigned int npiec
   }
 #endif
 }
+VTK_ABI_NAMESPACE_END

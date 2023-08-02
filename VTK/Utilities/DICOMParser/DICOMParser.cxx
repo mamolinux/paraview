@@ -44,6 +44,7 @@
 
 #define DICOMPARSER_IGNORE_MAGIC_NUMBER
 
+VTK_ABI_NAMESPACE_BEGIN
 static const char* DICOM_MAGIC = "DICM";
 static const int OPTIONAL_SKIP = 128;
 
@@ -395,7 +396,7 @@ void DICOMParser::ReadNextRecord(
     }
     else
     {
-      if (this->DataFile->GetPlatformIsBigEndian() == true)
+      if (this->DataFile->GetPlatformIsBigEndian())
       {
         size_t uLength = static_cast<size_t>(length);
         switch (callbackType)
@@ -775,3 +776,4 @@ void DICOMParser::operator=(const DICOMParser&)
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
+VTK_ABI_NAMESPACE_END

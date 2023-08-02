@@ -18,9 +18,12 @@ vtk_add_test_cxx(vtkInteractionWidgetsCxxTests tests
   TestCenteredSliderWidget2D.cxx
   TestCheckerboardWidget.cxx
   TestCoincidentHandleWidgets.cxx
+  TestCompassWidget.cxx
   TestConstrainedHandleWidget.cxx
   TestContourWidget2.cxx
+  TestCoordinateFrameWidget.cxx
   TestDijkstraImageGeodesicPath.cxx
+  TestDisplaySizedImplicitPlaneWidget.cxx
   TestDistanceWidget.cxx
   TestDistanceWidget3D.cxx
   TestFinitePlaneWidget.cxx
@@ -40,6 +43,7 @@ vtk_add_test_cxx(vtkInteractionWidgetsCxxTests tests
   TestLogoWidget.cxx
   TestLogoWidgetAlphaBlending.cxx
   TestLogoWidgetDepthPeeling.cxx
+  TestLineWidget2b.cxx,NO_VALID
   TestMeasurementCubeHandleRepresentation3D.cxx
   TestMultipleViewports.cxx
   TestOrientationMarkerWidget.cxx
@@ -68,12 +72,12 @@ vtk_add_test_cxx(vtkInteractionWidgetsCxxTests tests
   TestSphereWidgetZoomInOut.cxx
   TestSplineWidget.cxx
   TestTextWidget.cxx
-  TestEqualizerContextItem.cxx
   TestTextRepresentationWithBorders.cxx
   TestTextWidgetBackgroundInteractive.cxx
   )
 vtk_add_test_cxx(vtkInteractionWidgetsCxxTests no_valid_tests
   NO_VALID
+  TestEqualizerContextItem.cxx
   vtkAngleRepresentation2DTest1.cxx
   vtkAngleRepresentation3DTest1.cxx
   vtkAngleWidgetTest1.cxx
@@ -87,13 +91,18 @@ vtk_add_test_cxx(vtkInteractionWidgetsCxxTests no_valid_tests
   vtkCaptionWidgetTest1.cxx
   vtkConstrainedPointHandleRepresentationTest1.cxx
   vtkHoverWidgetTest1.cxx
+  vtkImplicitPlaneRepresentationTest1.cxx
+  vtkImplicitPlaneWidget2Test1.cxx
   vtkLineRepresentationTest1.cxx
   vtkLineWidget2Test1.cxx
+  vtkPointHandleRepresentation2DTest1.cxx
+  # vtkPointHandleRepresentation3DTest1.cxx disabled
   vtkPolyLineRepresentationTest1.cxx
   vtkPolyLineWidgetTest1.cxx
   vtkResliceCursorRepresentationTest1.cxx
   vtkSeedRepresentationTest1.cxx
   vtkSeedWidgetTest1.cxx
+  # vtkSphereHandleRepresentationTest1.cxx disabled
   vtkSplineRepresentationTest1.cxx
   vtkSplineWidget2Test1.cxx
   vtkTextRepresentationTest1.cxx
@@ -134,6 +143,7 @@ set(all_tests
   ${ogl_tests}
   )
 vtk_test_cxx_executable(vtkInteractionWidgetsCxxTests all_tests
+  DISABLE_FLOATING_POINT_EXCEPTIONS
   RENDERING_FACTORY
   )
 

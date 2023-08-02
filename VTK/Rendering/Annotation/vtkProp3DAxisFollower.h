@@ -20,7 +20,7 @@
  * vtkProp3DAxisFollower is a subclass of vtkProp3DFollower that always follows
  * its specified axis. More specifically it will not change its position or
  * scale, but it will continually update its orientation so that it is aligned
- * with the axis and facing at angle to the camera to provide maximum visibilty.
+ * with the axis and facing at angle to the camera to provide maximum visibility.
  * This is typically used for text labels for 3d plots.
  * @sa
  * vtkFollower vtkAxisFollower vtkProp3DFollower
@@ -33,6 +33,7 @@
 #include "vtkRenderingAnnotationModule.h" // For export macro
 #include "vtkWeakPointer.h"               // For vtkWeakPointer
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAxisActor;
 class vtkViewport;
 
@@ -199,4 +200,5 @@ private:
   int VisibleAtCurrentViewAngle;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

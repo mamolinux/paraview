@@ -36,6 +36,7 @@
 #include "vtkUnstructuredGrid.h"
 #include "vtkVoxel.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkClipVolume);
 vtkCxxSetObjectMacro(vtkClipVolume, ClipFunction, vtkImplicitFunction);
 
@@ -216,10 +217,11 @@ int vtkClipVolume::RequestData(vtkInformation* vtkNotUsed(request),
     {
       inPD->SetScalars(tmpScalars);
     }
+    double pt[3];
     for (i = 0; i < numPts; i++)
     {
-      s = this->ClipFunction->FunctionValue(input->GetPoint(i));
-      tmpScalars->InsertTuple(i, &s);
+      input->GetPoint(i, pt);
+      tmpScalars->InsertValue(i, this->ClipFunction->FunctionValue(pt));
     }
     clipScalars = tmpScalars;
   }
@@ -278,12 +280,12 @@ int vtkClipVolume::RequestData(vtkInformation* vtkNotUsed(request),
   // variable). The flip variable also controls the generation of tetrahedra
   // in boundary voxels in ClipTets() and the ordered Delaunay triangulation
   // used in ClipVoxel().
-  int abort = 0;
+  bool abort = false;
   for (k = 0; k < numKCells && !abort; k++)
   {
     // Check for progress and abort on every z-slice
     this->UpdateProgress(static_cast<double>(k) / numKCells);
-    abort = this->GetAbortExecute();
+    abort = this->CheckAbort();
     for (j = 0; j < numJCells; j++)
     {
       for (i = 0; i < numICells; i++)
@@ -692,3 +694,4 @@ void vtkClipVolume::ReportReferences(vtkGarbageCollector* collector)
   // reference loop.
   vtkGarbageCollectorReport(collector, this->ClipFunction, "ClipFunction");
 }
+VTK_ABI_NAMESPACE_END

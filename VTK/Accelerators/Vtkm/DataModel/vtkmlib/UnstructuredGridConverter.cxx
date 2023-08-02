@@ -41,6 +41,7 @@
 
 namespace tovtkm
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 //------------------------------------------------------------------------------
 // convert an unstructured grid type
@@ -60,13 +61,12 @@ vtkm::cont::DataSet Convert(vtkUnstructuredGrid* input, FieldsFlag fields)
   if (input->IsHomogeneous())
   {
     int cellType = input->GetCellType(0); // get the celltype
-    vtkm::cont::DynamicCellSet cells = ConvertSingleType(input->GetCells(), cellType, numPoints);
+    auto cells = ConvertSingleType(input->GetCells(), cellType, numPoints);
     dataset.SetCellSet(cells);
   }
   else
   {
-    vtkm::cont::DynamicCellSet cells =
-      Convert(input->GetCellTypesArray(), input->GetCells(), numPoints);
+    auto cells = Convert(input->GetCellTypesArray(), input->GetCells(), numPoints);
     dataset.SetCellSet(cells);
   }
 
@@ -75,10 +75,12 @@ vtkm::cont::DataSet Convert(vtkUnstructuredGrid* input, FieldsFlag fields)
   return dataset;
 }
 
+VTK_ABI_NAMESPACE_END
 } // namespace tovtkm
 
 namespace fromvtkm
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 //------------------------------------------------------------------------------
 bool Convert(const vtkm::cont::DataSet& voutput, vtkUnstructuredGrid* output, vtkDataSet* input)
@@ -96,7 +98,7 @@ bool Convert(const vtkm::cont::DataSet& voutput, vtkUnstructuredGrid* output, vt
   // vtkm to vtk
   vtkNew<vtkCellArray> cells;
   vtkNew<vtkUnsignedCharArray> types;
-  vtkm::cont::DynamicCellSet const& outCells = voutput.GetCellSet();
+  auto const& outCells = voutput.GetCellSet();
 
   const bool cellsConverted = fromvtkm::Convert(outCells, cells.GetPointer(), types.GetPointer());
 
@@ -119,4 +121,5 @@ bool Convert(const vtkm::cont::DataSet& voutput, vtkUnstructuredGrid* output, vt
   return arraysConverted;
 }
 
+VTK_ABI_NAMESPACE_END
 } // namespace fromvtkm

@@ -18,9 +18,11 @@
 #include "vtkDataArraySelection.h"
 #include "vtkIOH5RageModule.h" // For export macro
 
-#include <string> // for std::string
-#include <vector> // for std::vector
+#include <cstdint> // for std::int64_t
+#include <string>  // for std::string
+#include <vector>  // for std::vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkImageData;
 class vtkMultiProcessController;
@@ -68,7 +70,7 @@ protected:
 
   // Geometry information for sharing data with other processors
   int** ExtentSchedule;
-  int* NumberOfTuples;
+  int64_t* NumberOfTuples;
 
   int WholeExtent[6]; // Size of image
   int SubExtent[6];   // Size of image this processor
@@ -77,7 +79,7 @@ protected:
   double Spacing[3];  // Physical spacing
 
   int NumberOfDimensions;
-  int TotalTuples;
+  int64_t TotalTuples;
   bool UseFloat64;
 
   // Variable information retrieved from hdf filenames
@@ -85,6 +87,7 @@ protected:
   std::vector<std::string> VariableName;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif
 
 // VTK-HeaderTest-Exclude: H5RageAdaptor.h

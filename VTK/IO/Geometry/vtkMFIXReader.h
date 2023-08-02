@@ -38,6 +38,7 @@
 #include "vtkIOGeometryModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkDoubleArray;
 class vtkStringArray;
@@ -48,7 +49,6 @@ class vtkWedge;
 class vtkQuad;
 class vtkHexahedron;
 class vtkPoints;
-class vtkStdString;
 
 class VTKIOGEOMETRY_EXPORT vtkMFIXReader : public vtkUnstructuredGridAlgorithm
 {
@@ -114,7 +114,7 @@ public:
   /**
    * Get the number of cell arrays available in the input.
    */
-  int GetNumberOfCellArrays(void);
+  int GetNumberOfCellArrays();
 
   /**
    * Get the name of the cell array with the given index in
@@ -268,12 +268,8 @@ private:
   void SwapDouble(double& value);
   void SwapFloat(float& value);
   void SwapInt(int& value);
-  vtkStdString ConvertIntToString(int in);
-  int ConvertCharToInt(char in);
-  int ConvertStringToInt(const vtkStdString& in);
   void GetInt(istream& in, int& val);
   void GetDouble(istream& in, double& val);
-  void GetFloat(istream& in, float& val);
   void SkipBytes(istream& in, int n);
   void RestartVersionNumber(const char* buffer);
   void GetBlockOfDoubles(istream& in, vtkDoubleArray* v, int n);
@@ -293,4 +289,5 @@ private:
   void GetAllTimes(vtkInformationVector* outputVector);
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

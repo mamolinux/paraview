@@ -15,13 +15,16 @@
 #include "vtkMapper.h"
 
 #include "vtkAbstractArray.h"
+#include "vtkCellData.h"
 #include "vtkColorSeries.h"
 #include "vtkCompositeDataSet.h"
 #include "vtkDataArray.h"
 #include "vtkDataObjectTreeIterator.h"
 #include "vtkDataSet.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkDoubleArray.h"
 #include "vtkExecutive.h"
+#include "vtkFieldData.h"
 #include "vtkFloatArray.h"
 #include "vtkImageData.h"
 #include "vtkLookupTable.h"
@@ -29,9 +32,11 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 #include "vtkSelection.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkVariantArray.h"
 
 // Initialize static member that controls global coincidence resolution
+VTK_ABI_NAMESPACE_BEGIN
 static int vtkMapperGlobalResolveCoincidentTopology = VTK_RESOLVE_OFF;
 static double vtkMapperGlobalResolveCoincidentTopologyZShift = 0.01;
 static int vtkMapperGlobalResolveCoincidentTopologyPolygonOffsetFaces = 1;
@@ -492,7 +497,7 @@ vtkUnsignedCharArray* vtkMapper::MapScalars(vtkDataSet* input, double alpha, int
   }
 
   // Vertex colors are being used.
-  // Get rid of texure Color arrays.  Only texture or vertex coloring
+  // Get rid of texture Color arrays.  Only texture or vertex coloring
   // can be active at one time.  The existence of the array is the
   // signal to use that technique.
   if (this->ColorCoordinates)
@@ -506,7 +511,7 @@ vtkUnsignedCharArray* vtkMapper::MapScalars(vtkDataSet* input, double alpha, int
     this->ColorTextureMap = nullptr;
   }
 
-  // Lets try to resuse the old colors.
+  // Lets try to reuse the old colors.
   if (this->Colors)
   {
     if (this->LookupTable && this->LookupTable->GetAlpha() == alpha)
@@ -701,20 +706,30 @@ bool vtkMapper::HasOpaqueGeometry()
 bool vtkMapper::HasTranslucentPolygonalGeometry()
 {
   // scalar visibility?
-  int cellFlag = 0; // not used
-  vtkAbstractArray* abstractArray = vtkAbstractMapper::GetAbstractScalars(this->GetInput(),
-    this->ScalarMode, this->ArrayAccessMode, this->ArrayId, this->ArrayName, cellFlag);
+  int cellFlag = 0;
+  vtkDataSet* input = this->GetInput();
+  if (!input)
+  {
+    return false;
+  }
+  vtkAbstractArray* abstractArray = vtkAbstractMapper::GetAbstractScalars(
+    input, this->ScalarMode, this->ArrayAccessMode, this->ArrayId, this->ArrayName, cellFlag);
   if (!this->ScalarVisibility || abstractArray == nullptr)
   { // No scalar colors.
     return false;
   }
+
+  unsigned char ghostsToSkip;
+  vtkUnsignedCharArray* ghosts =
+    vtkAbstractMapper::GetGhostArray(input, this->ScalarMode, ghostsToSkip);
 
   vtkScalarsToColors* lut = this->GetLookupTable();
   if (lut)
   {
     // Ensure that the lookup table is built
     lut->Build();
-    return (lut->IsOpaque(abstractArray, this->ColorMode, this->ArrayComponent) == 0);
+    return (lut->IsOpaque(
+              abstractArray, this->ColorMode, this->ArrayComponent, ghosts, ghostsToSkip) == 0);
   }
 
   return false;
@@ -1045,3 +1060,4 @@ vtkImageData* vtkMapper::GetColorTextureMap()
 {
   return this->ColorTextureMap;
 }
+VTK_ABI_NAMESPACE_END

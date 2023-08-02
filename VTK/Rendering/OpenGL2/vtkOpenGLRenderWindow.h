@@ -25,8 +25,7 @@
 #ifndef vtkOpenGLRenderWindow_h
 #define vtkOpenGLRenderWindow_h
 
-#include "vtkDeprecation.h" // for VTK_DEPRECATED_IN_9_1_0
-#include "vtkRect.h"        // for vtkRecti
+#include "vtkRect.h" // for vtkRecti
 #include "vtkRenderWindow.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 #include "vtkType.h"                   // for ivar
@@ -34,6 +33,7 @@
 #include <set>                         // for ivar
 #include <string>                      // for ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdList;
 class vtkOpenGLBufferObject;
 class vtkOpenGLFramebufferObject;
@@ -43,7 +43,6 @@ class vtkOpenGLShaderCache;
 class vtkOpenGLVertexBufferObjectCache;
 class vtkOpenGLVertexArrayObject;
 class vtkShaderProgram;
-class vtkStdString;
 class vtkTexture;
 class vtkTextureObject;
 class vtkTextureUnitManager;
@@ -184,21 +183,6 @@ public:
    */
   void GetOpenGLVersion(int& major, int& minor);
 
-  ///@{
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetBackLeftBuffer();
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetBackRightBuffer();
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetFrontLeftBuffer();
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetFrontRightBuffer();
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetBackBuffer();
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1, now always returns 0")
-  unsigned int GetFrontBuffer();
-  ///@}
-
   /**
    * Get the time when the OpenGL context was created.
    */
@@ -219,8 +203,6 @@ public:
    * Returns the render framebuffer object.
    */
   vtkGetObjectMacro(RenderFramebuffer, vtkOpenGLFramebufferObject);
-  VTK_DEPRECATED_IN_9_1_0("Removed in 9.1")
-  vtkOpenGLFramebufferObject* GetOffScreenFramebuffer() { return this->RenderFramebuffer; }
   ///@}
 
   /**
@@ -366,7 +348,7 @@ public:
 
   // Activate and return thje texture unit for a generic 2d 64x64
   // float greyscale noise texture ranging from 0 to 1. The texture is
-  // generated using PerlinNoise.  This textur eunit will automatically
+  // a hard-coded blue noise texture.  This texture unit will automatically
   // be deactivated at the end of the render process.
   int GetNoiseTextureUnit();
 
@@ -440,6 +422,15 @@ public:
   ///@}
 
   ///@{
+  /**
+   * Enable/Disable flipping the Y axis of the rendered texture.
+   */
+  vtkSetMacro(FramebufferFlipY, bool);
+  vtkGetMacro(FramebufferFlipY, bool);
+  vtkBooleanMacro(FramebufferFlipY, bool);
+  ///@}
+
+  ///@{
   // copy depth values from a source framebuffer to a destination framebuffer
   // using texture maps to do the copy. The source framebufferobject must be texture
   // backed. This method is designed to work around issues with trying to blit depth
@@ -472,6 +463,30 @@ protected:
   // a FSQ we use to blit depth values
   vtkOpenGLQuadHelper* DepthBlitQuad;
 
+  // a FSQ we use to flip framebuffer texture
+  vtkOpenGLQuadHelper* FlipQuad;
+
+  // a FSQ we use to read depth component on platforms with OpenGL ES implementations
+  // because `glReadPixels` cannot be used to read GL_DEPTH_COMPONENT
+  vtkOpenGLQuadHelper* DepthReadQuad;
+
+  // flip quad helpers Y tcoord
+  bool FramebufferFlipY;
+
+  // resolve and flip renderframebuffer as needed
+  // when copying to displayframebuffer. Returns
+  // true if the color buffer was copied.
+  virtual bool ResolveFlipRenderFramebuffer();
+
+  // On GLES, the depth attachment buffer cannot be downloaded from
+  // the GPU with `glReadPixels`.
+  // This method reads the depth buffer bits.
+  // Depth is always 32-bit. The values are split into 4 8-bit numbers.
+  // These are stored in the form of an RGBA color attachment in DepthFrameBuffer.
+  // `glReadPixels` can read that RGBA format and reconstruct full 32-bit integer
+  // followed by scaling down to 0-1.
+  bool ReadDepthComponent();
+
   // used in testing for opengl support
   // in the SupportsOpenGL() method
   bool OpenGLSupportTested;
@@ -496,6 +511,10 @@ protected:
   // used when we need to resolve a multisampled
   // framebuffer
   vtkOpenGLFramebufferObject* ResolveFramebuffer;
+
+  // used when we need to read depth component
+  // with OpenGL ES 3
+  vtkOpenGLFramebufferObject* DepthFramebuffer;
 
   /**
    * Create a not-off-screen window.
@@ -557,4 +576,5 @@ private:
   vtkOpenGLState* State;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

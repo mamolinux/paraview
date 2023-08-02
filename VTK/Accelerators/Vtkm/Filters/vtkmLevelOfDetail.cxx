@@ -28,12 +28,11 @@
 #include "vtkmlib/DataSetConverters.h"
 #include "vtkmlib/PolyDataConverter.h"
 
-#include "vtkmFilterPolicy.h"
-
-#include <vtkm/filter/VertexClustering.h>
+#include <vtkm/filter/geometry_refinement/VertexClustering.h>
 // To handle computing custom coordinate sets bounds we need to include
 // the following
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmLevelOfDetail);
 
 //------------------------------------------------------------------------------
@@ -134,7 +133,7 @@ int vtkmLevelOfDetail::RequestData(vtkInformation* vtkNotUsed(request),
       return 0;
     }
 
-    vtkm::filter::VertexClustering filter;
+    vtkm::filter::geometry_refinement::VertexClustering filter;
     filter.SetNumberOfDivisions(vtkm::make_Vec(
       this->NumberOfDivisions[0], this->NumberOfDivisions[1], this->NumberOfDivisions[2]));
 
@@ -165,3 +164,4 @@ void vtkmLevelOfDetail::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Number of Y Divisions: " << this->NumberOfDivisions[1] << "\n";
   os << indent << "Number of Z Divisions: " << this->NumberOfDivisions[2] << "\n";
 }
+VTK_ABI_NAMESPACE_END

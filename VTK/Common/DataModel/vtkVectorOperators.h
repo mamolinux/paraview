@@ -22,6 +22,7 @@
 
 // Description:
 // Unary minus / negation of vector.
+VTK_ABI_NAMESPACE_BEGIN
 template <typename A, int Size>
 vtkVector<A, Size> operator-(const vtkVector<A, Size>& v)
 {
@@ -49,15 +50,14 @@ vtkVector<A, Size> operator+(const vtkVector<A, Size>& v1, const vtkVector<A, Si
 // Description:
 // Add the vector b to the vector a of the same basic type.
 template <typename T, int Size>
-vtkVector<T, Size> operator+=(vtkVector<T, Size>& a, const vtkVector<T, Size>& b)
+vtkVector<T, Size>& operator+=(vtkVector<T, Size>& a, const vtkVector<T, Size>& b)
 {
-  vtkVector<T, Size> ret;
   for (int dim = 0; dim < Size; ++dim)
   {
     a[dim] += b[dim];
   }
 
-  return ret;
+  return a;
 }
 
 // Description:
@@ -76,15 +76,14 @@ vtkVector<A, Size> operator-(const vtkVector<A, Size>& v1, const vtkVector<A, Si
 // Description:
 // Substract the vector b to the vector a of the same basic type.
 template <typename T, int Size>
-vtkVector<T, Size> operator-=(vtkVector<T, Size>& a, const vtkVector<T, Size>& b)
+vtkVector<T, Size>& operator-=(vtkVector<T, Size>& a, const vtkVector<T, Size>& b)
 {
-  vtkVector<T, Size> ret;
   for (int dim = 0; dim < Size; ++dim)
   {
     a[dim] -= b[dim];
   }
 
-  return ret;
+  return a;
 }
 
 // Description:
@@ -192,5 +191,6 @@ vtkVectorOperatorMacro(vtkVector3i, int, 3);
 vtkVectorOperatorMacro(vtkVector3f, float, 3);
 vtkVectorOperatorMacro(vtkVector3d, double, 3);
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkVectorOperators.h

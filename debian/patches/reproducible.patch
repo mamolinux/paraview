@@ -1,0 +1,41 @@
+Author: Vagrant Cascadian <vagrant@reproducible-builds.org>
+Description: Do not embed the kernel version of the build machine.
+Last-Updated: 2022-07-30
+Forwarded: no
+
+Use CMAKE_SYSTEM_NAME instead of CMAKE_SYSTEM to avoid embedding the
+kernel version of the build machine.--- a/ThirdParty/catalyst/vtkcatalyst/catalyst/thirdparty/conduit/conduit/conduit_config.h.in
+
+
++++ b/ThirdParty/catalyst/vtkcatalyst/catalyst/thirdparty/conduit/conduit/conduit_config.h.in
+@@ -33,7 +33,7 @@
+ #cmakedefine CONDUIT_GIT_SHA1_ABBREV "${CONDUIT_GIT_SHA1_ABBREV}"
+ #cmakedefine CONDUIT_GIT_TAG "${CONDUIT_GIT_TAG}"
+ 
+-#define CONDUIT_SYSTEM_TYPE "@CMAKE_SYSTEM@"
++#define CONDUIT_SYSTEM_TYPE "@CMAKE_SYSTEM_NAME@"
+ 
+ #define CONDUIT_CPP_COMPILER "@CMAKE_CXX_COMPILER@"
+ 
+--- a/ThirdParty/catalyst/vtkcatalyst/catalyst/thirdparty/conduit/conduit/conduit_config.h.in
++++ b/ThirdParty/catalyst/vtkcatalyst/catalyst/thirdparty/conduit/conduit/conduit_config.h.in
+@@ -33,7 +33,7 @@
+ #cmakedefine CONDUIT_GIT_SHA1_ABBREV "${CONDUIT_GIT_SHA1_ABBREV}"
+ #cmakedefine CONDUIT_GIT_TAG "${CONDUIT_GIT_TAG}"
+ 
+-#define CONDUIT_SYSTEM_TYPE "@CMAKE_SYSTEM@"
++#define CONDUIT_SYSTEM_TYPE "@CMAKE_SYSTEM_NAME@"
+ 
+ #define CONDUIT_CPP_COMPILER "@CMAKE_CXX_COMPILER@"
+ 
+--- a/VTK/ThirdParty/xdmf2/vtkxdmf2/libsrc/XdmfConfig.h.in
++++ b/VTK/ThirdParty/xdmf2/vtkxdmf2/libsrc/XdmfConfig.h.in
+@@ -32,7 +32,7 @@
+   #define XDMF_BYTE_ORDER_LITTLE
+ #endif
+ 
+-#define XDMF_SYSTEM ${CMAKE_SYSTEM}
++#define XDMF_SYSTEM ${CMAKE_SYSTEM_NAME}
+ 
+ #cmakedefine XDMF_VOID_VALID
+ #ifndef XDMF_VOID_VALID

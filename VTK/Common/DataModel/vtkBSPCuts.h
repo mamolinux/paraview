@@ -39,6 +39,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkDataObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkKdNode;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkBSPCuts : public vtkDataObject
@@ -139,7 +140,7 @@ protected:
 
   static int CountNodes(vtkKdNode* kd);
   static void SetMinMaxId(vtkKdNode* kd);
-  static void _PrintTree(vtkKdNode* kd, int depth);
+  static void PrintTree_(vtkKdNode* kd, int depth);
 
   void BuildTree(vtkKdNode* kd, int idx);
   int WriteArray(vtkKdNode* kd, int loc);
@@ -169,4 +170,5 @@ protected:
   void operator=(const vtkBSPCuts&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

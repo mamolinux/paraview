@@ -60,6 +60,7 @@
 #include <cctype>
 #include <sys/stat.h>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFLUENTReader);
 
 #define VTK_FILE_BYTE_ORDER_BIG_ENDIAN 0
@@ -263,7 +264,6 @@ int vtkFLUENTReader::RequestData(vtkInformation* vtkNotUsed(request),
     size_t location = std::find(this->CellZones->value.begin(), this->CellZones->value.end(),
                         this->Cells->value[i].zone) -
       this->CellZones->value.begin();
-    ;
     if (this->Cells->value[i].type == 1)
     {
       for (int j = 0; j < 3; j++)
@@ -454,14 +454,7 @@ bool vtkFLUENTReader::OpenCaseFile(const char* filename)
   mode |= ios::binary;
 #endif
   this->FluentCaseFile = new vtksys::ifstream(filename, mode);
-  if (!this->FluentCaseFile->fail())
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  return !this->FluentCaseFile->fail();
 }
 
 //------------------------------------------------------------------------------
@@ -4209,3 +4202,4 @@ void vtkFLUENTReader::GetSpeciesVariableNames()
     }
   }
 }
+VTK_ABI_NAMESPACE_END

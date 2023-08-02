@@ -65,8 +65,10 @@
 #define vtkHandleWidget_h
 
 #include "vtkAbstractWidget.h"
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHandleRepresentation;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkHandleWidget : public vtkAbstractWidget
@@ -158,12 +160,16 @@ public:
   ///@}
 
   // Manage the state of the widget
-  enum _WidgetState
+  enum WidgetStateType
   {
     Start = 0,
     Active,
     Inactive
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef WidgetStateType _WidgetState;
+#endif
 
   /**
    * Enable/disable widget.
@@ -206,4 +212,5 @@ private:
   void operator=(const vtkHandleWidget&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

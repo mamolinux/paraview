@@ -14,25 +14,11 @@
 =========================================================================*/
 #include "vtkVRRenderWindowInteractor.h"
 
-#include "vtkActor.h"
-#include "vtkCommand.h"
-#include "vtkEventData.h"
 #include "vtkMatrix4x4.h"
-#include "vtkNew.h"
-#include "vtkObjectFactory.h"
-#include "vtkOpenGLState.h"
 #include "vtkRendererCollection.h"
-#include "vtkTextureObject.h"
-#include "vtkTransform.h"
-#include "vtkVRInteractorStyle.h"
 #include "vtkVRRenderWindow.h"
 
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <vtksys/SystemTools.hxx>
-
+VTK_ABI_NAMESPACE_BEGIN
 void (*vtkVRRenderWindowInteractor::ClassExitMethod)(void*) = (void (*)(void*)) nullptr;
 void* vtkVRRenderWindowInteractor::ClassExitMethodArg = (void*)nullptr;
 void (*vtkVRRenderWindowInteractor::ClassExitMethodArgDelete)(void*) = (void (*)(void*)) nullptr;
@@ -45,6 +31,8 @@ vtkVRRenderWindowInteractor::vtkVRRenderWindowInteractor()
     this->DeviceInputDownCount[i] = 0;
   }
 }
+
+vtkVRRenderWindowInteractor::~vtkVRRenderWindowInteractor() = default;
 
 //------------------------------------------------------------------------------
 void vtkVRRenderWindowInteractor::PrintSelf(ostream& os, vtkIndent indent)
@@ -137,6 +125,40 @@ void vtkVRRenderWindowInteractor::ExitCallback()
   }
 
   this->TerminateApp();
+}
+
+//------------------------------------------------------------------------------
+void vtkVRRenderWindowInteractor::SetPhysicalViewDirection(double x, double y, double z)
+{
+  vtkVRRenderWindow* win = vtkVRRenderWindow::SafeDownCast(this->RenderWindow);
+  if (win)
+  {
+    win->SetPhysicalViewDirection(x, y, z);
+  }
+}
+
+//------------------------------------------------------------------------------
+double* vtkVRRenderWindowInteractor::GetPhysicalViewDirection()
+{
+  vtkVRRenderWindow* win = vtkVRRenderWindow::SafeDownCast(this->RenderWindow);
+  return win ? win->GetPhysicalViewDirection() : nullptr;
+}
+
+//------------------------------------------------------------------------------
+void vtkVRRenderWindowInteractor::SetPhysicalViewUp(double x, double y, double z)
+{
+  vtkVRRenderWindow* win = vtkVRRenderWindow::SafeDownCast(this->RenderWindow);
+  if (win)
+  {
+    win->SetPhysicalViewUp(x, y, z);
+  }
+}
+
+//------------------------------------------------------------------------------
+double* vtkVRRenderWindowInteractor::GetPhysicalViewUp()
+{
+  vtkVRRenderWindow* win = vtkVRRenderWindow::SafeDownCast(this->RenderWindow);
+  return win ? win->GetPhysicalViewUp() : nullptr;
 }
 
 //------------------------------------------------------------------------------
@@ -497,3 +519,4 @@ void vtkVRRenderWindowInteractor::RecognizeComplexGesture(vtkEventDataDevice3D*)
     }
   }
 }
+VTK_ABI_NAMESPACE_END

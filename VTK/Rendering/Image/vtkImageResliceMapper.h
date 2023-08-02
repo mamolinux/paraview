@@ -16,7 +16,7 @@
  * @class   vtkImageResliceMapper
  * @brief   map a slice of a vtkImageData to the screen
  *
- * vtkImageResliceMapper will cut a 3D image with an abitrary slice plane
+ * vtkImageResliceMapper will cut a 3D image with an arbitrary slice plane
  * and draw the results on the screen.  The slice can be set to automatically
  * follow the camera, so that the camera controls the slicing.
  * @par Thanks:
@@ -32,6 +32,7 @@
 #include "vtkImageMapper3D.h"
 #include "vtkRenderingImageModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkImageSliceMapper;
 class vtkRenderer;
 class vtkRenderWindow;
@@ -280,4 +281,5 @@ private:
   void operator=(const vtkImageResliceMapper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

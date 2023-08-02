@@ -17,8 +17,8 @@
  * @brief   extends interaction to support 3D input
  *
  * vtkInteractorStyle3D allows the user to interact with (rotate,
- * pan, etc.) objects in the scene indendent of each other. It is designed
- * to use 3d positions and orientations instead of 2D.
+ * pan, etc.) objects in the scene independent of each other. It is
+ * designed to use 3d positions and orientations instead of 2D.
  *
  * The following interactions are specified by default.
  *
@@ -55,6 +55,7 @@
 #include "vtkNew.h"                 // ivars
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractPropPicker;
 class vtkCamera;
 class vtkProp3D;
@@ -132,4 +133,5 @@ private:
   void operator=(const vtkInteractorStyle3D&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

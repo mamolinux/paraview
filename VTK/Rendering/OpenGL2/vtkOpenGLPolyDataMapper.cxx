@@ -78,6 +78,7 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenGLPolyDataMapper);
 
 //------------------------------------------------------------------------------
@@ -96,6 +97,7 @@ vtkOpenGLPolyDataMapper::vtkOpenGLPolyDataMapper()
   this->DrawingVertices = false;
   this->ForceTextureCoordinates = false;
   this->SelectionType = VTK_POINTS;
+  this->UseProgramPointSize = false;
 
   this->PrimitiveIDOffset = 0;
   this->ShiftScaleMethod = vtkOpenGLVertexBufferObject::AUTO_SHIFT_SCALE;
@@ -488,7 +490,7 @@ void vtkOpenGLPolyDataMapper::GetShaderTemplate(
   }
   else
   {
-    if (this->DrawingEdges(ren, actor))
+    if (this->DrawingEdges(ren, actor) && !this->DrawingSelection)
     {
       shaders[vtkShader::Geometry]->SetSource(vtkPolyDataEdgesGS);
     }
@@ -616,7 +618,9 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderEdges(
       "float emix = clamp(0.5 + 0.5*lineWidth - min( min( edist[0], edist[1]), edist[2]), 0.0, "
       "1.0);\n";
 
-    if (actor->GetProperty()->GetRenderLinesAsTubes())
+    bool canRenderLinesAsTube =
+      actor->GetProperty()->GetRenderLinesAsTubes() && ren->GetLights()->GetNumberOfItems() > 0;
+    if (canRenderLinesAsTube)
     {
       fsimpl += "  diffuseColor = mix(diffuseColor, diffuseIntensity*edgeColor, emix);\n"
                 "  ambientColor = mix(ambientColor, ambientIntensity*edgeColor, emix);\n"
@@ -634,7 +638,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderEdges(
 
     // even more fake tubes, for surface with edges this implementation
     // just adjusts the normal calculation but not the zbuffer
-    if (actor->GetProperty()->GetRenderLinesAsTubes())
+    if (canRenderLinesAsTube)
     {
       vtkShaderProgram::Substitute(FSSource, "//VTK::Normal::Impl",
         "//VTK::Normal::Impl\n"
@@ -842,7 +846,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
           albedo = true;
           toString << "vec4 albedoSample = texture(albedoTex, tcoordVCVSOutput);\n"
                       "  vec3 albedo = albedoSample.rgb * diffuseColor;\n"
-                      "  opacity = albedoSample.a;\n";
+                      "  opacity = opacityUniform * albedoSample.a;\n";
         }
         else if (t.second == "materialTex")
         {
@@ -1100,7 +1104,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
       }
       else
       {
-        toString << "  float df = max(0.0,normalVCVSOutput.z);\n"
+        toString << "  float df = max(0.000001, normalVCVSOutput.z);\n"
                     "  float sf = pow(df, specularPower);\n"
                     "  vec3 diffuse = df * diffuseColor * lightColor0;\n"
                     "  vec3 specular = sf * specularColor * lightColor0;\n"
@@ -1175,7 +1179,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
                       // if you change the next line also change vtkShadowMapPass
                       "  diffuse += (df * lightColor"
                    << i << ");\n"
-                   << "  sf = sign(df)*pow(max(0.0, dot( reflect(lightDirectionVC" << i
+                   << "  sf = sign(df)*pow(max(1e-5, dot( reflect(lightDirectionVC" << i
                    << ", normalVCVSOutput), normalize(-vertexVC.xyz))), specularPower);\n"
                       // if you change the next line also change vtkShadowMapPass
                       "  specular += (sf * lightColor"
@@ -1339,7 +1343,7 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderLight(
                "    diffuse += (df * lightColor"
             << i
             << ");\n"
-               "    sf = sign(df)*attenuation*pow( max(0.0, dot( reflect(vertLightDirectionVC, "
+               "    sf = sign(df)*attenuation*pow( max(1e-5, dot( reflect(vertLightDirectionVC, "
                "normalVCVSOutput), normalize(-vertexVC.xyz))), specularPower);\n"
                // if you change the next line also change vtkShadowMapPass
                "      specular += (sf * lightColor"
@@ -2329,16 +2333,26 @@ void vtkOpenGLPolyDataMapper::ReplaceShaderCoincidentOffset(
   if (factor != 0.0 || offset != 0.0)
   {
     std::string FSSource = shaders[vtkShader::Fragment]->GetSource();
-    vtkShaderProgram::Substitute(FSSource, "//VTK::Coincident::Dec", "uniform float cOffset;");
+    vtkShaderProgram::Substitute(FSSource, "//VTK::Coincident::Dec",
+      "uniform float cOffset;\n"
+      "uniform float cFactor;\n");
     if (this->DrawingTubesOrSpheres(*this->LastBoundBO, actor))
     {
-      vtkShaderProgram::Substitute(
-        FSSource, "//VTK::Depth::Impl", "gl_FragDepth = gl_FragDepth + 1.0*cOffset/65000;\n");
+      vtkShaderProgram::Substitute(FSSource, "//VTK::UniformFlow::Impl",
+        "float cscale = length(vec2(dFdx(gl_FragDepth), dFdy(gl_FragDepth)));\n"
+        "  //VTK::UniformFlow::Impl\n" // for other replacements
+      );
+      vtkShaderProgram::Substitute(FSSource, "//VTK::Depth::Impl",
+        "gl_FragDepth = gl_FragDepth + cFactor*cscale + 1.0*cOffset/65000;\n");
     }
     else
     {
-      vtkShaderProgram::Substitute(
-        FSSource, "//VTK::Depth::Impl", "gl_FragDepth = gl_FragCoord.z + 1.0*cOffset/65000;\n");
+      vtkShaderProgram::Substitute(FSSource, "//VTK::UniformFlow::Impl",
+        "float cscale = length(vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z)));\n"
+        "  //VTK::UniformFlow::Impl\n" // for other replacements
+      );
+      vtkShaderProgram::Substitute(FSSource, "//VTK::Depth::Impl",
+        "gl_FragDepth = gl_FragCoord.z + cFactor*cscale + 1.0*cOffset/65000;\n");
     }
     shaders[vtkShader::Fragment]->SetSource(FSSource);
   }
@@ -2687,7 +2701,7 @@ void vtkOpenGLPolyDataMapper::SetMapperShaderParameters(
   }
   vtkOpenGLCheckErrorMacro("failed after UpdateShader");
 
-  if ((this->HaveCellScalars) && cellBO.Program->IsUniformUsed("textureC"))
+  if (this->HaveCellScalars && cellBO.Program->IsUniformUsed("textureC"))
   {
     int tunit = this->CellScalarTexture->GetTextureUnit();
     cellBO.Program->SetUniformi("textureC", tunit);
@@ -2754,7 +2768,8 @@ void vtkOpenGLPolyDataMapper::SetMapperShaderParameters(
     for (int i = 0; i < numClipPlanes; i++)
     {
       double planeEquation[4];
-      this->GetClippingPlaneInDataCoords(actor->GetMatrix(), i, planeEquation);
+      actor->GetModelToWorldMatrix(this->TempMatrix4);
+      this->GetClippingPlaneInDataCoords(this->TempMatrix4, i, planeEquation);
 
       // multiply by shift scale if set
       planeEquations[i][0] = planeEquation[0] / scale[0];
@@ -2872,11 +2887,14 @@ void vtkOpenGLPolyDataMapper::SetCameraShaderParameters(
   }
 
   // handle coincident
-  if (cellBO.Program->IsUniformUsed("cOffset"))
+  float factor = 0.0;
+  float offset = 0.0;
+  this->GetCoincidentParameters(ren, actor, factor, offset);
+  if ((factor != 0.0 || offset != 0.0) && cellBO.Program->IsUniformUsed("cOffset") &&
+    cellBO.Program->IsUniformUsed("cFactor"))
   {
-    float factor, offset;
-    this->GetCoincidentParameters(ren, actor, factor, offset);
     cellBO.Program->SetUniformf("cOffset", offset);
+    cellBO.Program->SetUniformf("cFactor", factor);
   }
 
   vtkNew<vtkMatrix3x3> env;
@@ -3141,6 +3159,10 @@ void vtkOpenGLPolyDataMapper::GetCoincidentParameters(
   // type
   factor = 0.0;
   offset = 0.0;
+  if (this->LastBoundBO == nullptr)
+  {
+    return;
+  }
   int primType = this->LastBoundBO->PrimitiveType;
   if (vtkOpenGLPolyDataMapper::GetResolveCoincidentTopology() == VTK_RESOLVE_SHIFT_ZBUFFER &&
     (primType == PrimitiveTris || primType == vtkOpenGLPolyDataMapper::PrimitiveTriStrips))
@@ -3267,6 +3289,13 @@ void vtkOpenGLPolyDataMapper::RenderPieceStart(vtkRenderer* ren, vtkActor* actor
   vtkOpenGLState* ostate = renWin->GetState();
   ostate->vtkglPointSize(actor->GetProperty()->GetPointSize());
 
+#ifdef GL_PROGRAM_POINT_SIZE
+  if (this->UseProgramPointSize)
+  {
+    ostate->vtkglEnable(GL_PROGRAM_POINT_SIZE);
+  }
+#endif
+
   // timer calls take time, for lots of "small" actors
   // the timer can be a big hit. So we only update
   // once per million cells or every 100 renders
@@ -3359,7 +3388,7 @@ void vtkOpenGLPolyDataMapper::RenderPieceDraw(vtkRenderer* ren, vtkActor* actor)
                                     : vtkOpenGLPolyDataMapper::PrimitiveTriStrips + 1);
        i++)
   {
-    this->DrawingVertices = (i > vtkOpenGLPolyDataMapper::PrimitiveTriStrips ? true : false);
+    this->DrawingVertices = i > vtkOpenGLPolyDataMapper::PrimitiveTriStrips;
     this->DrawingSelection = false;
     if (this->Primitives[i].IBO->IndexCount)
     {
@@ -3414,6 +3443,15 @@ void vtkOpenGLPolyDataMapper::RenderPieceDraw(vtkRenderer* ren, vtkActor* actor)
 //------------------------------------------------------------------------------
 void vtkOpenGLPolyDataMapper::RenderPieceFinish(vtkRenderer* ren, vtkActor*)
 {
+#ifdef GL_PROGRAM_POINT_SIZE
+  if (this->UseProgramPointSize)
+  {
+    vtkOpenGLRenderWindow* renWin = static_cast<vtkOpenGLRenderWindow*>(ren->GetRenderWindow());
+    vtkOpenGLState* ostate = renWin->GetState();
+    ostate->vtkglDisable(GL_PROGRAM_POINT_SIZE);
+  }
+#endif
+
   vtkHardwareSelector* selector = ren->GetSelector();
   // render points for point picking in a special way
   if (selector && selector->GetFieldAssociation() == vtkDataObject::FIELD_ASSOCIATION_POINTS)
@@ -3923,7 +3961,7 @@ void vtkOpenGLPolyDataMapper::BuildIBO(vtkRenderer* ren, vtkActor* act, vtkPolyD
     (prop->GetEdgeVisibility() && prop->GetRepresentation() == VTK_SURFACE);
 
   // do we really need to rebuild the IBO? Since the operation is costly we
-  // construst a string of values that impact the IBO and see if that string has
+  // construct a string of values that impact the IBO and see if that string has
   // changed
 
   // So...polydata can return a dummy CellArray when there are no lines
@@ -4607,3 +4645,4 @@ void vtkOpenGLPolyDataMapper::ProcessSelectorPixelBuffers(
     }
   }
 }
+VTK_ABI_NAMESPACE_END

@@ -20,6 +20,7 @@
 
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTextureUnitManager);
 
 //------------------------------------------------------------------------------
@@ -146,7 +147,7 @@ bool vtkTextureUnitManager::IsAllocated(int textureUnitId)
 {
   assert("pre: valid_textureUnitId_range" && textureUnitId >= 0 &&
     textureUnitId < this->GetNumberOfTextureUnits());
-  return (this->TextureUnits[textureUnitId] ? true : false);
+  return this->TextureUnits[textureUnitId];
 }
 
 //------------------------------------------------------------------------------
@@ -168,3 +169,4 @@ void vtkTextureUnitManager::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

@@ -26,6 +26,7 @@
 #include "vtkTextProperty.h"
 #include "vtkTextRenderer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCaptionRepresentation);
 
 //------------------------------------------------------------------------------
@@ -56,7 +57,7 @@ vtkCaptionRepresentation::vtkCaptionRepresentation()
   this->CaptionGlyph->SetCenter(-0.5, 0, 0);
   this->CaptionActor2D->SetLeaderGlyphConnection(this->CaptionGlyph->GetOutputPort());
 
-  this->SetShowBorder(vtkBorderRepresentation::BORDER_OFF);
+  this->SetShowBorderToOff();
   this->FontFactor = 1.0;
 }
 
@@ -288,3 +289,4 @@ void vtkCaptionRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Anchor Representation:\n";
   this->AnchorRepresentation->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

@@ -33,12 +33,15 @@
 #include "vtkStringArray.h"
 #include <ctime>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkModelMetadata);
 
+VTK_ABI_NAMESPACE_END
 #include <algorithm>
 #include <map>
 #include <set>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkModelMetadataSTLCloak
 {
 public:
@@ -50,21 +53,25 @@ public:
 #undef FREELIST
 
 #define FREE(x)                                                                                    \
+  do                                                                                               \
   {                                                                                                \
     delete[] x;                                                                                    \
     x = nullptr;                                                                                   \
-  }
+  } while (false)
 
 #define FREELIST(x, len)                                                                           \
-  if (x && (len))                                                                                  \
+  do                                                                                               \
   {                                                                                                \
-    for (i = 0; i < (len); i++)                                                                    \
+    if (x && (len))                                                                                \
     {                                                                                              \
-      delete[] x[i];                                                                               \
+      for (i = 0; i < (len); i++)                                                                  \
+      {                                                                                            \
+        delete[] x[i];                                                                             \
+      }                                                                                            \
+      delete[] x;                                                                                  \
+      x = nullptr;                                                                                 \
     }                                                                                              \
-    delete[] x;                                                                                    \
-    x = nullptr;                                                                                   \
-  }
+  } while (false)
 
 void vtkModelMetadata::InitializeAllMetadata()
 {
@@ -527,7 +534,7 @@ void vtkModelMetadata::SetSideSetNumDFPerSide(int* s)
 }
 int vtkModelMetadata::SetSideSetNumberOfDistributionFactors(int* df)
 {
-  FREE(this->SideSetNumberOfDistributionFactors)
+  FREE(this->SideSetNumberOfDistributionFactors);
 
   if (df)
   {
@@ -1299,3 +1306,4 @@ void vtkModelMetadata::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "AllVariablesDefinedInAllBlocks: " << this->AllVariablesDefinedInAllBlocks
      << endl;
 }
+VTK_ABI_NAMESPACE_END

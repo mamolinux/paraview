@@ -30,6 +30,7 @@
 #include "vtkRenderingCoreModule.h" // For export macro
 #include "vtkSmartPointer.h"        // For.... vtkSmartPointer!
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkImageData;
 class vtkLineSource;
@@ -67,11 +68,11 @@ public:
    * @{
    */
   void SetForceOpaque(bool opaque) override;
-  bool GetForceOpaque() override;
+  bool GetForceOpaque() VTK_FUTURE_CONST override;
   void ForceOpaqueOn() override;
   void ForceOpaqueOff() override;
   void SetForceTranslucent(bool trans) override;
-  bool GetForceTranslucent() override;
+  bool GetForceTranslucent() VTK_FUTURE_CONST override;
   void ForceTranslucentOn() override;
   void ForceTranslucentOff() override;
   /**@}*/
@@ -168,4 +169,5 @@ private:
   void operator=(const vtkFlagpoleLabel&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkFlagpoleLabel_h

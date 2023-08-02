@@ -52,6 +52,7 @@
 
 // this method checks all the cached state to make sure
 // nothing is out of sync. It can be slow.
+VTK_ABI_NAMESPACE_BEGIN
 void vtkOpenGLState::CheckState()
 {
   bool error = false;
@@ -312,6 +313,7 @@ bool reportOpenGLErrors(std::string& result)
     }                                                                                              \
   }
 
+VTK_ABI_NAMESPACE_END
 #else // VTK_REPORT_OPENGL_ERRORS
 
 #define vtkCheckOpenGLErrorsWithStack(message)
@@ -322,6 +324,7 @@ bool reportOpenGLErrors(std::string& result)
 //
 //////////////////////////////////////////////////////////////////////////////
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkOpenGLState::BufferBindingState::BufferBindingState()
 {
   // this->Framebuffer = nullptr;
@@ -2032,7 +2035,8 @@ int vtkOpenGLState::GetDefaultTextureInternalFormat(
   // 0 = none
   // 1 = float
   // 2 = int
-  if (vtktype >= VTK_UNICODE_STRING)
+  int dtypeCount = sizeof(this->TextureInternalFormats) / sizeof(this->TextureInternalFormats[0]);
+  if (vtktype >= dtypeCount)
   {
     return 0;
   }
@@ -2084,11 +2088,12 @@ void vtkOpenGLState::InitializeTextureInternalFormats()
   // 2 = int
 
   // initialize to zero
-  for (int dtype = 0; dtype < VTK_UNICODE_STRING; dtype++)
+  int dtypeCount = sizeof(this->TextureInternalFormats) / sizeof(this->TextureInternalFormats[0]);
+  for (int dtype = 0; dtype < dtypeCount; dtype++)
   {
     for (int ctype = 0; ctype < 3; ctype++)
     {
-      for (int comp = 0; comp <= 4; comp++)
+      for (int comp = 0; comp < 5; comp++)
       {
         this->TextureInternalFormats[dtype][ctype][comp] = 0;
       }
@@ -2186,3 +2191,4 @@ void vtkOpenGLState::InitializeTextureInternalFormats()
   this->TextureInternalFormats[VTK_SHORT][1][4] = GL_RGBA32F;
 #endif
 }
+VTK_ABI_NAMESPACE_END

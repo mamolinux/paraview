@@ -25,24 +25,18 @@
 #include "vtkResourceFileLocator.h"
 #include "vtkVersion.h"
 #include "vtkWeakPointer.h"
+#include "vtksys/Encoding.h"
 
+#include <vtksys/Encoding.hxx>
 #include <vtksys/SystemInformation.hxx>
 #include <vtksys/SystemTools.hxx>
 
 #include <algorithm>
 #include <csignal>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
-
-#if PY_VERSION_HEX >= 0x03000000
-#if defined(__APPLE__) && PY_VERSION_HEX < 0x03050000
-extern "C"
-{
-  extern wchar_t* _Py_DecodeUTF8_surrogateescape(const char* s, Py_ssize_t size);
-}
-#endif
-#endif
 
 #if defined(_WIN32) && !defined(__CYGWIN__)
 #define VTK_PATH_SEPARATOR "\\"
@@ -64,12 +58,6 @@ namespace
 {
 
 template <class T>
-void strFree(T* foo)
-{
-  delete[] foo;
-}
-
-template <class T>
 class PoolT
 {
   std::vector<T*> Strings;
@@ -79,7 +67,11 @@ public:
   {
     for (T* astring : this->Strings)
     {
-      strFree(astring);
+#if PY_VERSION_HEX >= 0x03000000
+      PyMem_RawFree(astring);
+#else
+      PyMem_Free(astring);
+#endif
     }
   }
 
@@ -88,45 +80,53 @@ public:
     this->Strings.push_back(val);
     return val;
   }
+
+  T* pop_last()
+  {
+    if (this->Strings.empty())
+    {
+      return nullptr;
+    }
+    T* last = *this->Strings.rbegin();
+    this->Strings.pop_back();
+    return last;
+  }
 };
 
 using StringPool = PoolT<char>;
 #if PY_VERSION_HEX >= 0x03000000
-template <>
-void strFree(wchar_t* foo)
-{
-#if PY_VERSION_HEX >= 0x03050000
-  PyMem_RawFree(foo);
-#else
-  PyMem_Free(foo);
-#endif
-}
 using WCharStringPool = PoolT<wchar_t>;
 #endif
 
 #if PY_VERSION_HEX >= 0x03000000
-wchar_t* vtk_Py_DecodeLocale(const char* arg, size_t* size)
+wchar_t* vtk_Py_UTF8ToWide(const char* arg)
 {
-  (void)size;
-#if PY_VERSION_HEX >= 0x03050000
-  return Py_DecodeLocale(arg, size);
-#elif defined(__APPLE__)
-  return _Py_DecodeUTF8_surrogateescape(arg, strlen(arg));
-#else
-  return _Py_char2wchar(arg, size);
-#endif
-}
-#endif
+  wchar_t* result = nullptr;
+  if (arg != nullptr)
+  {
+    size_t length = vtksysEncoding_mbstowcs(nullptr, arg, 0);
+    if (length > 0)
+    {
+      result = (wchar_t*)PyMem_RawMalloc(sizeof(wchar_t) * (length + 1));
+      vtksysEncoding_mbstowcs(result, arg, length + 1);
+    }
+  }
 
-#if PY_VERSION_HEX >= 0x03000000
-char* vtk_Py_EncodeLocale(const wchar_t* arg, size_t* size)
+  return result;
+}
+
+std::string vtk_Py_WideToUTF8(const wchar_t* arg)
 {
-  (void)size;
-#if PY_VERSION_HEX >= 0x03050000
-  return Py_EncodeLocale(arg, size);
-#else
-  return _Py_wchar2char(arg, size);
-#endif
+  std::string result;
+  size_t length = vtksysEncoding_wcstombs(nullptr, arg, 0);
+  if (length > 0)
+  {
+    std::vector<char> chars(length + 1);
+    vtksysEncoding_wcstombs(chars.data(), arg, length + 1);
+    result.assign(chars.data(), length);
+  }
+
+  return result;
 }
 #endif
 
@@ -163,9 +163,9 @@ inline void vtkPrependPythonPath(const char* pathtoadd)
   }
   Py_DECREF(newpath);
 }
-
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 // Schwarz counter idiom for GlobalInterpreters object
 static unsigned int vtkPythonInterpretersCounter;
 vtkPythonGlobalInterpreters::vtkPythonGlobalInterpreters()
@@ -173,7 +173,7 @@ vtkPythonGlobalInterpreters::vtkPythonGlobalInterpreters()
   if (vtkPythonInterpretersCounter++ == 0)
   {
     GlobalInterpreters = new std::vector<vtkWeakPointer<vtkPythonInterpreter>>();
-  };
+  }
 }
 
 vtkPythonGlobalInterpreters::~vtkPythonGlobalInterpreters()
@@ -192,6 +192,13 @@ bool vtkPythonInterpreter::ConsoleBuffering = false;
 std::string vtkPythonInterpreter::StdErrBuffer;
 std::string vtkPythonInterpreter::StdOutBuffer;
 int vtkPythonInterpreter::LogVerbosity = vtkLogger::VERBOSITY_TRACE;
+
+#if PY_VERSION_HEX >= 0x03000000
+struct CharDeleter
+{
+  void operator()(wchar_t* str) { PyMem_RawFree(str); }
+};
+#endif
 
 vtkStandardNewMacro(vtkPythonInterpreter);
 //------------------------------------------------------------------------------
@@ -238,16 +245,108 @@ void vtkPythonInterpreter::PrintSelf(ostream& os, vtkIndent indent)
 //------------------------------------------------------------------------------
 bool vtkPythonInterpreter::Initialize(int initsigs /*=0*/)
 {
+  return vtkPythonInterpreter::InitializeWithArgs(initsigs, 0, nullptr);
+}
+
+#if PY_VERSION_HEX >= 0x03080000
+static WCharStringPool PythonProgramName;
+#endif
+
+//------------------------------------------------------------------------------
+// Ensure that Python is pre-initialized enough for VTK to do its
+// initialization. Must be called before any `PyMem_*` calls are made.
+static void vtkPythonPreConfig()
+{
+  // Guard against doing this multiple times.
+  static bool done = false;
+  if (done)
+  {
+    return;
+  }
+  done = true;
+
+#if PY_VERSION_HEX >= 0x03080000
+  PyStatus status;
+  PyPreConfig preconfig;
+  PyPreConfig_InitPythonConfig(&preconfig);
+
+  preconfig.allocator = PYMEM_ALLOCATOR_NOT_SET;
+  preconfig.utf8_mode = 1;
+
+  status = Py_PreInitialize(&preconfig);
+  if (PyStatus_Exception(status))
+  {
+    Py_ExitStatusException(status);
+  }
+#endif
+}
+
+//------------------------------------------------------------------------------
+bool vtkPythonInterpreter::InitializeWithArgs(int initsigs, int argc, char* argv[])
+{
+  vtkPythonPreConfig();
+
   if (Py_IsInitialized() == 0)
   {
     // guide the mechanism to locate Python standard library, if possible.
     vtkPythonInterpreter::SetupPythonPrefix();
+    bool signals_installed = initsigs != 0;
 
+#if PY_VERSION_HEX >= 0x03000000
+    // Need two copies of args, because programs might modify the first
+    using OwnedWideString = std::unique_ptr<wchar_t, CharDeleter>;
+    std::vector<wchar_t*> argvForPython;
+    std::vector<OwnedWideString> argvCleanup;
+    for (int i = 0; i < argc; i++)
+    {
+      OwnedWideString argCopy(vtk_Py_UTF8ToWide(argv[i]), CharDeleter());
+      if (argCopy == nullptr)
+      {
+        fprintf(stderr,
+          "Fatal vtkpython error: "
+          "unable to decode the command line argument #%i\n",
+          i + 1);
+        return false;
+      }
+
+      argvForPython.push_back(argCopy.get());
+      argvCleanup.emplace_back(std::move(argCopy));
+    }
+#else // Python 2.x
+    std::vector<char*> argvForPython;
+    for (int i = 0; i < argc; i++)
+    {
+      argvForPython.push_back(argv[i]);
+    }
+#endif
+    argvForPython.push_back(nullptr);
+
+#if PY_VERSION_HEX < 0x03080000
     Py_InitializeEx(initsigs);
-
     // setup default argv. Without this, code snippets that check `sys.argv` may
     // fail when run in embedded VTK Python environment.
-    PySys_SetArgvEx(0, nullptr, 0);
+    PySys_SetArgvEx(argc, argvForPython.data(), 0);
+#else
+    PyConfig config;
+    PyStatus status;
+    PyConfig_InitPythonConfig(&config);
+    config.install_signal_handlers = initsigs;
+    config.program_name = PythonProgramName.pop_last();
+    status = PyConfig_SetArgv(&config, argc, argvForPython.data());
+    if (PyStatus_IsError(status))
+    {
+      PyConfig_Clear(&config);
+      return false;
+    }
+
+    status = Py_InitializeFromConfig(&config);
+    if (PyStatus_IsError(status))
+    {
+      PyConfig_Clear(&config);
+      return false;
+    }
+    PyConfig_Clear(&config);
+#endif
 
 #ifdef VTK_PYTHON_FULL_THREADSAFE
 #if PY_VERSION_HEX < 0x03090000
@@ -266,8 +365,11 @@ bool vtkPythonInterpreter::Initialize(int initsigs /*=0*/)
 #endif
 
 #ifdef SIGINT
-    // Put default SIGINT handler back after Py_Initialize/Py_InitializeEx.
-    signal(SIGINT, SIG_DFL);
+    if (signals_installed)
+    {
+      // Put default SIGINT handler back after Py_Initialize/Py_InitializeEx.
+      signal(SIGINT, SIG_DFL);
+    }
 #endif
   }
 
@@ -348,14 +450,29 @@ void vtkPythonInterpreter::Finalize()
 //------------------------------------------------------------------------------
 void vtkPythonInterpreter::SetProgramName(const char* programname)
 {
+  vtkPythonPreConfig();
   if (programname)
   {
+#if PY_VERSION_HEX >= 0x03080000
+    if (wchar_t* argv0 = vtk_Py_UTF8ToWide(programname))
+    {
+      PythonProgramName.push_back(argv0);
+    }
+    else
+    {
+      fprintf(stderr,
+        "Fatal vtkpython error: "
+        "unable to decode the program name\n");
+      wchar_t* empty = (wchar_t*)PyMem_RawMalloc(sizeof(wchar_t));
+      empty[0] = 0;
+      PythonProgramName.push_back(empty);
+    }
 // From Python Docs: The argument should point to a zero-terminated character
 // string in static storage whose contents will not change for the duration of
 // the program's execution. No code in the Python interpreter will change the
 // contents of this storage.
-#if PY_VERSION_HEX >= 0x03000000
-    wchar_t* argv0 = vtk_Py_DecodeLocale(programname, nullptr);
+#elif PY_VERSION_HEX >= 0x03000000
+    wchar_t* argv0 = vtk_Py_UTF8ToWide(programname);
     if (argv0 == nullptr)
     {
       fprintf(stderr,
@@ -372,7 +489,10 @@ void vtkPythonInterpreter::SetProgramName(const char* programname)
     }
 #else
     static StringPool pool;
-    Py_SetProgramName(pool.push_back(vtksys::SystemTools::DuplicateString(programname)));
+    size_t length = strlen(programname);
+    char* dupe = (char*)PyMem_Malloc(sizeof(char) * (length + 1));
+    strcpy(dupe, programname);
+    Py_SetProgramName(pool.push_back(dupe));
 #endif
   }
 }
@@ -460,9 +580,45 @@ int vtkPythonInterpreter::PyMain(int argc, char** argv)
   vtkLogger::Init(argc, argv, nullptr); // since `-v` and `-vv` are parsed as Python verbosity flags
                                         // and not log verbosity flags.
 
-  vtkPythonInterpreter::Initialize(1);
+  // Need two copies of args, because the first array may be modified elsewhere.
+  using OwnedCString = std::unique_ptr<char, decltype(&std::free)>;
+  std::vector<char*> argvForPython;
+  std::vector<OwnedCString> argvCleanup;
+  for (int i = 0; i < argc; i++)
+  {
+    if (!argv[i])
+    {
+      continue;
+    }
+    if (strcmp(argv[i], "--enable-bt") == 0)
+    {
+      vtksys::SystemInformation::SetStackTraceOnError(1);
+      continue;
+    }
+    if (strcmp(argv[i], "-V") == 0)
+    {
+      // print out VTK version and let argument pass to Py_RunMain(). At which
+      // point, Python will print its version and exit.
+      cout << vtkVersion::GetVTKSourceVersion() << endl;
+    }
 
-#if PY_VERSION_HEX >= 0x03000000
+    OwnedCString argCopy(strdup(argv[i]), &std::free);
+    if (argCopy == nullptr)
+    {
+      fprintf(stderr,
+        "Fatal vtkpython error: "
+        "unable to copy the command line argument #%i\n",
+        i + 1);
+      return 1;
+    }
+
+    argvForPython.push_back(argCopy.get());
+    argvCleanup.emplace_back(std::move(argCopy));
+  }
+  int argvForPythonSize = static_cast<int>(argvForPython.size());
+  argvForPython.push_back(nullptr);
+
+  vtkPythonInterpreter::InitializeWithArgs(1, argvForPythonSize, argvForPython.data());
 
 #if PY_VERSION_HEX >= 0x03070000 && PY_VERSION_HEX < 0x03080000
   // Python 3.7.0 has a bug where Py_InitializeEx (called above) followed by
@@ -514,73 +670,39 @@ int vtkPythonInterpreter::PyMain(int argc, char** argv)
   }
 #endif
 
+#if PY_VERSION_HEX < 0x03080000
+#if PY_VERSION_HEX >= 0x03000000
   // Need two copies of args, because programs might modify the first
-  wchar_t** argvWide = new wchar_t*[argc];
-  wchar_t** argvWide2 = new wchar_t*[argc];
-  int argcWide = 0;
-  for (int i = 0; i < argc; i++)
+  using OwnedWideString = std::unique_ptr<wchar_t, CharDeleter>;
+  std::vector<wchar_t*> argvForPythonWide;
+  std::vector<OwnedWideString> argvCleanupWide;
+  for (size_t i = 0; i < argvCleanup.size(); i++)
   {
-    if (argv[i] && strcmp(argv[i], "--enable-bt") == 0)
-    {
-      vtksys::SystemInformation::SetStackTraceOnError(1);
-      continue;
-    }
-    if (argv[i] && strcmp(argv[i], "-V") == 0)
-    {
-      // print out VTK version and let argument pass to Py_Main(). At which point,
-      // Python will print its version and exit.
-      cout << vtkVersion::GetVTKSourceVersion() << endl;
-    }
-
-    argvWide[argcWide] = vtk_Py_DecodeLocale(argv[i], nullptr);
-    argvWide2[argcWide] = argvWide[argcWide];
-    if (argvWide[argcWide] == nullptr)
+    OwnedWideString argCopy(vtk_Py_UTF8ToWide(argvCleanup[i].get()), CharDeleter());
+    if (argCopy == nullptr)
     {
       fprintf(stderr,
         "Fatal vtkpython error: "
-        "unable to decode the command line argument #%i\n",
+        "unable to decode the command line argument #%zu\n",
         i + 1);
-      for (int k = 0; k < argcWide; k++)
-      {
-        PyMem_Free(argvWide2[k]);
-      }
-      delete[] argvWide;
-      delete[] argvWide2;
       return 1;
     }
-    argcWide++;
+
+    argvForPythonWide.push_back(argCopy.get());
+    argvCleanupWide.emplace_back(std::move(argCopy));
   }
+  int argvForPythonWideSize = static_cast<int>(argvForPythonWide.size());
+  argvForPythonWide.push_back(nullptr);
+
   vtkPythonScopeGilEnsurer gilEnsurer(false, true);
-  int res = Py_Main(argcWide, argvWide);
-  for (int i = 0; i < argcWide; i++)
-  {
-    PyMem_Free(argvWide2[i]);
-  }
-  delete[] argvWide;
-  delete[] argvWide2;
-  return res;
+  return Py_Main(argvForPythonWideSize, argvForPythonWide.data());
+#else // Python 2.x
+  vtkPythonScopeGilEnsurer gilEnsurer(false, true);
+  return Py_Main(argvForPythonSize, argvForPython.data());
+#endif
 #else
-
-  // process command line arguments to remove unhandled args.
-  std::vector<char*> newargv;
-  for (int i = 0; i < argc; ++i)
-  {
-    if (argv[i] && strcmp(argv[i], "--enable-bt") == 0)
-    {
-      vtksys::SystemInformation::SetStackTraceOnError(1);
-      continue;
-    }
-    if (argv[i] && strcmp(argv[i], "-V") == 0)
-    {
-      // print out VTK version and let argument pass to Py_Main(). At which point,
-      // Python will print its version and exit.
-      cout << vtkVersion::GetVTKSourceVersion() << endl;
-    }
-    newargv.push_back(argv[i]);
-  }
-
   vtkPythonScopeGilEnsurer gilEnsurer(false, true);
-  return Py_Main(static_cast<int>(newargv.size()), &newargv[0]);
+  return Py_RunMain();
 #endif
 }
 
@@ -706,25 +828,19 @@ void vtkPythonInterpreter::SetupPythonPrefix()
     return;
   }
 
-  std::string pythonlib = vtkGetLibraryPathForSymbol(Py_SetProgramName);
+  std::string pythonlib = vtkGetLibraryPathForSymbol(Py_InitializeEx);
   if (pythonlib.empty())
   {
-    VTKPY_DEBUG_MESSAGE("static Python build or `Py_SetProgramName` library couldn't be found. "
+    VTKPY_DEBUG_MESSAGE("static Python build or `Py_InitializeEx` library couldn't be found. "
                         "Set `PYTHONHOME` if Python standard library fails to load.");
     return;
   }
 
   const std::string newprogramname =
     systools::GetFilenamePath(pythonlib) + VTK_PATH_SEPARATOR "vtkpython";
-  VTKPY_DEBUG_MESSAGE(
-    "calling Py_SetProgramName(" << newprogramname << ") to aid in setup of Python prefix.");
-#if PY_VERSION_HEX >= 0x03000000
-  static WCharStringPool wpool;
-  Py_SetProgramName(wpool.push_back(vtk_Py_DecodeLocale(newprogramname.c_str(), nullptr)));
-#else
-  static StringPool pool;
-  Py_SetProgramName(pool.push_back(systools::DuplicateString(newprogramname.c_str())));
-#endif
+  VTKPY_DEBUG_MESSAGE("calling vtkPythonInterpreter::SetProgramName("
+    << newprogramname << ") to aid in setup of Python prefix.");
+  vtkPythonInterpreter::SetProgramName(newprogramname.c_str());
 }
 
 //------------------------------------------------------------------------------
@@ -749,9 +865,7 @@ void vtkPythonInterpreter::SetupVTKPythonPaths()
   if (vtklib.empty())
   {
 #if PY_VERSION_HEX >= 0x03000000
-    auto tmp = vtk_Py_EncodeLocale(Py_GetProgramName(), nullptr);
-    vtklib = tmp;
-    PyMem_Free(tmp);
+    vtklib = vtk_Py_WideToUTF8(Py_GetProgramName());
 #else
     vtklib = Py_GetProgramName();
 #endif
@@ -820,3 +934,29 @@ int vtkPythonInterpreter::GetLogVerbosity()
 {
   return vtkPythonInterpreter::LogVerbosity;
 }
+
+#if defined(_WIN32)
+//------------------------------------------------------------------------------
+vtkWideArgsConverter::vtkWideArgsConverter(int argc, wchar_t* wargv[])
+{
+  this->Argc = argc;
+  for (int i = 0; i < argc; i++)
+  {
+    std::string str = vtksys::Encoding::ToNarrow(wargv[i]);
+    char* cstr = vtksys::SystemTools::DuplicateString(str.c_str());
+    Args.push_back(cstr);
+    MemCache.push_back(cstr);
+  }
+  Args.push_back(nullptr);
+}
+
+//------------------------------------------------------------------------------
+vtkWideArgsConverter::~vtkWideArgsConverter()
+{
+  for (auto cstr : MemCache)
+  {
+    delete[] cstr;
+  }
+}
+#endif
+VTK_ABI_NAMESPACE_END

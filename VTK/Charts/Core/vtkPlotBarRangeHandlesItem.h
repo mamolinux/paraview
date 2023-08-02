@@ -35,6 +35,7 @@
 #include "vtkPlotRangeHandlesItem.h"
 #include "vtkSmartPointer.h" // Needed for vtkSmartPointer attribute
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCHARTSCORE_EXPORT vtkPlotBarRangeHandlesItem : public vtkPlotRangeHandlesItem
 {
 public:
@@ -47,13 +48,13 @@ public:
    */
   void GetBounds(double bounds[4]) override;
 
-  //@{
+  ///@{
   /**
    * Get/Set the plot bar object to work with.
    */
   vtkSetSmartPointerMacro(PlotBar, vtkPlotBar);
   vtkGetSmartPointerMacro(PlotBar, vtkPlotBar);
-  //@}
+  ///@}
 
 protected:
   vtkPlotBarRangeHandlesItem() = default;
@@ -72,4 +73,5 @@ private:
   vtkSmartPointer<vtkPlotBar> PlotBar;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkPlotBarRangeHandlesItem_h

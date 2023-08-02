@@ -28,6 +28,7 @@
 #include <stdexcept>
 
 #define test_expression(expression)                                                                \
+  do                                                                                               \
   {                                                                                                \
     if (!(expression))                                                                             \
     {                                                                                              \
@@ -35,25 +36,24 @@
       buffer << "Expression failed at line " << __LINE__ << ": " << #expression;                   \
       throw std::runtime_error(buffer.str());                                                      \
     }                                                                                              \
-  }
+  } while (false)
 
 class UserType
 {
 public:
-  UserType()
-    : Value("")
-  {
-  }
+  UserType() = default;
 
-  UserType(const vtkStdString& value)
+  UserType(const std::string& value)
     : Value(value)
   {
   }
 
   bool operator==(const UserType& other) const { return this->Value == other.Value; }
 
-  vtkStdString Value;
+  std::string Value;
 };
+
+VTK_ABI_NAMESPACE_BEGIN
 
 template <>
 inline UserType vtkVariantCast<UserType>(const vtkVariant& value, bool* valid)
@@ -68,6 +68,7 @@ inline vtkVariant vtkVariantCreate<UserType>(const UserType& value)
 {
   return vtkVariant(value.Value);
 }
+VTK_ABI_NAMESPACE_END
 
 int TestArrayUserTypes(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
 {

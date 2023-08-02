@@ -11,20 +11,15 @@ This software is distributed WITHOUT ANY WARRANTY; without even
 the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the above copyright notice for more information.
 
-Parts Copyright Valve Coproration from hellovr_opengl_main.cpp
+Parts Copyright Valve Corporation from hellovr_opengl_main.cpp
 under their BSD license found here:
 https://github.com/ValveSoftware/openvr/blob/master/LICENSE
 
 =========================================================================*/
 #include "vtkVRRenderer.h"
 
-#include "vtkObjectFactory.h"
-
-#include "vtkActor.h"
 #include "vtkCamera.h"
 #include "vtkImageCanvasSource2D.h"
-#include "vtkInformation.h"
-#include "vtkNew.h"
 #include "vtkPlaneSource.h"
 #include "vtkPolyDataMapper.h"
 #include "vtkTexture.h"
@@ -32,6 +27,7 @@ https://github.com/ValveSoftware/openvr/blob/master/LICENSE
 #include "vtkVRRenderWindow.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkVRRenderer::vtkVRRenderer()
 {
   this->FloorActor->PickableOff();
@@ -241,10 +237,11 @@ void vtkVRRenderer::ResetCamera(const double bounds[6])
   // be done in the actors but then it requires every actor
   // to be adjusted.  It cannot be done with the camera model
   // matrix as that is broken.
-  // The +distance in the Y translation is because we want
-  // the center of the world to be 1 meter up
+  // The additional distance translation in the view up direction is because we
+  // want the center of the world to be above the physical floor instead of at its level.
   vtkVRRenderWindow* win = static_cast<vtkVRRenderWindow*>(this->GetRenderWindow());
-  win->SetPhysicalTranslation(-center[0], -center[1] + distance, -center[2]);
+  win->SetPhysicalTranslation(
+    -center[0] + vup[0] * distance, -center[1] + vup[1] * distance, -center[2] + vup[2] * distance);
 
   win->SetPhysicalScale(distance);
 }
@@ -269,7 +266,7 @@ void vtkVRRenderer::ResetCameraClippingRange()
   // reset the clipping range when we don't have any 3D visible props
   if (!vtkMath::AreBoundsInitialized(bounds))
   {
-    // default to 0.2 to 10.0 meters in physcial space if no data bounds
+    // default to 0.2 to 10.0 meters in physical space if no data bounds
     this->ActiveCamera->SetClippingRange(0.2 * physicalScale, 10.0 * physicalScale);
     return;
   }
@@ -295,7 +292,7 @@ void vtkVRRenderer::ResetCameraClippingRange(const double bounds[6])
   // reset the clipping range when we don't have any 3D visible props
   if (!vtkMath::AreBoundsInitialized(bounds))
   {
-    // default to 0.2 to 10.0 meters in physcial space if no data bounds
+    // default to 0.2 to 10.0 meters in physical space if no data bounds
     this->ActiveCamera->SetClippingRange(0.2 * physicalScale, 10.0 * physicalScale);
     return;
   }
@@ -335,3 +332,4 @@ void vtkVRRenderer::ResetCameraClippingRange(const double bounds[6])
 
   this->ActiveCamera->SetClippingRange(range[0] * physicalScale, range[1] * physicalScale);
 }
+VTK_ABI_NAMESPACE_END

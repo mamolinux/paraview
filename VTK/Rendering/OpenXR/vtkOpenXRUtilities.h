@@ -29,78 +29,48 @@
 #include "vtkMatrix4x4.h"
 #include "vtkOpenXR.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenXRUtilities : public vtkObject
 {
 public:
   static vtkOpenXRUtilities* New();
   vtkTypeMacro(vtkOpenXRUtilities, vtkObject);
 
-  //@{
   /**
    * Given a field of view (left, right, up, down angles) and near/far
    * clipping builds, return a projection matrix in result.
    */
   static void CreateProjectionFov(
     vtkMatrix4x4* result, const XrFovf fov, const float nearZ, const float farZ);
-  //@}
 
-  //@{
   /**
-   * Given an XR pose (orientation quaternion + position vector), return equivalent
-   * matrix in result.
+   * Given an XR pose (orientation quaternion + position vector), set the provided
+   * matrix from it.
    */
-  static void CreateMatrixFromXrPose(vtkMatrix4x4* result, const XrPosef& xrPose);
-  //@}
+  static void SetMatrixFromXrPose(vtkMatrix4x4* result, const XrPosef& xrPose);
 
-  //@{
   /**
    * Given a quaternion, return elements of equivalent matrix as an array.
    */
   static void CreateFromQuaternion(double result[16], const XrQuaternionf& quat);
-  //@}
 
-  //@{
-  /**
-   * Given an XR pose (orientation quaternion + position vector), return inverse
-   * transpose of the equivalent matrix in result.
-   */
-  static void CreateViewMatrix(vtkMatrix4x4* result, const XrPosef& xrPose);
-  //@}
-
-  //@{
-  /**
-   * Given an XR pose (orientation quaternion + position vector), return transpose
-   * of the equivalent matrix in result.
-   */
-  static void CreateModelMatrix(vtkMatrix4x4* result, const XrPosef& xrPose);
-  //@}
-
-  //@{
   /**
    * Return string representation of given XrActionType.
    */
-  constexpr static const char* GetActionTypeAsString(const XrActionType& actionType);
-  //@}
+  static const char* GetActionTypeAsString(const XrActionType& actionType);
 
-  //@{
   /**
    * Return string representation of given XrViewConfigurationType.
    */
-  constexpr static const char* GetViewConfigurationTypeAsString(
+  static const char* GetViewConfigurationTypeAsString(
     const XrViewConfigurationType& viewConfigType);
-  //@}
 
-  //@{
   /**
    * Return string representation of given XrStructureType.
    */
-  constexpr static const char* GetStructureTypeAsString(const XrStructureType& structureType);
-  //@}
+  static const char* GetStructureTypeAsString(const XrStructureType& structureType);
 
-  constexpr static XrPosef IdentityPose = {
-    { 0.0, 0.0, 0.0, 1.0 }, // .orientation
-    { 0.0, 0.0, 0.0 }       // .position
-  };
+  static const XrPosef& GetIdentityPose();
 
 protected:
   vtkOpenXRUtilities() = default;
@@ -110,6 +80,16 @@ private:
   vtkOpenXRUtilities(const vtkOpenXRUtilities&) = delete;
   void operator=(const vtkOpenXRUtilities&) = delete;
 };
+
+//----------------------------------------------------------------------------
+inline const XrPosef& vtkOpenXRUtilities::GetIdentityPose()
+{
+  static const XrPosef pose = {
+    { 0.0, 0.0, 0.0, 1.0 }, // .orientation
+    { 0.0, 0.0, 0.0 }       // .position
+  };
+  return pose;
+}
 
 //----------------------------------------------------------------------------
 inline void vtkOpenXRUtilities::CreateProjectionFov(
@@ -181,6 +161,7 @@ inline void vtkOpenXRUtilities::CreateProjectionFov(
 }
 
 //----------------------------------------------------------------------------
+// transpose of vtk standard
 inline void vtkOpenXRUtilities::CreateFromQuaternion(double result[16], const XrQuaternionf& quat)
 {
   const double x2 = quat.x + quat.x;
@@ -199,63 +180,46 @@ inline void vtkOpenXRUtilities::CreateFromQuaternion(double result[16], const Xr
   const double wy2 = quat.w * y2;
 
   result[0] = 1.0 - yy2 - zz2;
-  result[1] = xy2 + wz2;
-  result[2] = xz2 - wy2;
-  result[3] = 0.0;
-
-  result[4] = xy2 - wz2;
-  result[5] = 1.0 - xx2 - zz2;
-  result[6] = yz2 + wx2;
-  result[7] = 0.0;
-
-  result[8] = xz2 + wy2;
-  result[9] = yz2 - wx2;
-  result[10] = 1.0 - xx2 - yy2;
-  result[11] = 0.0;
-
+  result[4] = xy2 + wz2;
+  result[8] = xz2 - wy2;
   result[12] = 0.0;
+
+  result[1] = xy2 - wz2;
+  result[5] = 1.0 - xx2 - zz2;
+  result[9] = yz2 + wx2;
   result[13] = 0.0;
+
+  result[2] = xz2 + wy2;
+  result[6] = yz2 - wx2;
+  result[10] = 1.0 - xx2 - yy2;
   result[14] = 0.0;
+
+  result[3] = 0.0;
+  result[7] = 0.0;
+  result[11] = 0.0;
   result[15] = 1.0;
 }
 
 //----------------------------------------------------------------------------
-inline void vtkOpenXRUtilities::CreateMatrixFromXrPose(vtkMatrix4x4* result, const XrPosef& xrPose)
+// transpose of VTK standard
+inline void vtkOpenXRUtilities::SetMatrixFromXrPose(vtkMatrix4x4* result, const XrPosef& xrPose)
 {
   const XrQuaternionf& xrQuat = xrPose.orientation;
   const XrVector3f& xrPos = xrPose.position;
 
-  double elems[16];
+  double* elems = result->GetData();
   vtkOpenXRUtilities::CreateFromQuaternion(elems, xrQuat);
 
   // Add the translation
-  elems[12] = xrPos.x;
-  elems[13] = xrPos.y;
-  elems[14] = xrPos.z;
-  elems[15] = 1.0;
+  elems[3] = xrPos.x;
+  elems[7] = xrPos.y;
+  elems[11] = xrPos.z;
 
-  result->DeepCopy(elems);
+  result->Modified();
 }
 
 //----------------------------------------------------------------------------
-inline void vtkOpenXRUtilities::CreateViewMatrix(vtkMatrix4x4* result, const XrPosef& xrPose)
-{
-  vtkOpenXRUtilities::CreateMatrixFromXrPose(result, xrPose);
-
-  result->Invert();
-  result->Transpose();
-}
-
-//----------------------------------------------------------------------------
-inline void vtkOpenXRUtilities::CreateModelMatrix(vtkMatrix4x4* result, const XrPosef& xrPose)
-{
-  vtkOpenXRUtilities::CreateMatrixFromXrPose(result, xrPose);
-
-  result->Transpose();
-}
-
-//----------------------------------------------------------------------------
-constexpr const char* vtkOpenXRUtilities::GetActionTypeAsString(const XrActionType& actionType)
+inline const char* vtkOpenXRUtilities::GetActionTypeAsString(const XrActionType& actionType)
 {
   switch (actionType)
   {
@@ -275,7 +239,7 @@ constexpr const char* vtkOpenXRUtilities::GetActionTypeAsString(const XrActionTy
 }
 
 //----------------------------------------------------------------------------
-constexpr const char* vtkOpenXRUtilities::GetViewConfigurationTypeAsString(
+inline const char* vtkOpenXRUtilities::GetViewConfigurationTypeAsString(
   const XrViewConfigurationType& viewConfigType)
 {
   switch (viewConfigType)
@@ -294,7 +258,7 @@ constexpr const char* vtkOpenXRUtilities::GetViewConfigurationTypeAsString(
 }
 
 //----------------------------------------------------------------------------
-constexpr const char* vtkOpenXRUtilities::GetStructureTypeAsString(
+inline const char* vtkOpenXRUtilities::GetStructureTypeAsString(
   const XrStructureType& structureType)
 {
   switch (structureType)
@@ -550,5 +514,6 @@ constexpr const char* vtkOpenXRUtilities::GetStructureTypeAsString(
   }
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkOpenXRUtilities.h

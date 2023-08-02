@@ -126,11 +126,15 @@
 
 #include "vtkGUISupportQtQuickModule.h" // for export macro
 
-// Forward declarations
+// Qt Forward declarations
 class QEvent;
-class QQuickVTKInteractorAdapter;
 class QQuickWindow;
 class QWheelEvent;
+
+VTK_ABI_NAMESPACE_BEGIN
+
+// VTK Forward declarations
+class QQuickVTKInteractorAdapter;
 class vtkGenericOpenGLRenderWindow;
 class vtkImageData;
 class vtkRenderWindow;
@@ -156,7 +160,7 @@ public:
   /**
    * Destructor
    */
-  ~QQuickVTKRenderWindow();
+  ~QQuickVTKRenderWindow() override;
 
   /**
    * Set up the graphics surface format and api.
@@ -178,8 +182,8 @@ public:
    * By default, a vtkGenericOpenGLRenderWindow is created and set on this item at construction
    * time.
    */
-  void setRenderWindow(vtkRenderWindow* renWin);
-  void setRenderWindow(vtkGenericOpenGLRenderWindow* renWin);
+  virtual void setRenderWindow(vtkRenderWindow* renWin);
+  virtual void setRenderWindow(vtkGenericOpenGLRenderWindow* renWin);
   vtkRenderWindow* renderWindow() const;
   ///@}
 
@@ -292,4 +296,5 @@ private:
   void operator=(const QQuickVTKRenderWindow) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // QQuickVTKRenderWindow_h

@@ -27,6 +27,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPParticlePathFilter);
 
 vtkPParticlePathFilter::vtkPParticlePathFilter()
@@ -138,11 +139,11 @@ void vtkPParticlePathFilter::InitializeExtraPointDataArrays(vtkPointData* output
   outputPD->AddArray(this->SimulationTimeStep);
 }
 
-void vtkPParticlePathFilter::AppendToExtraPointDataArrays(
-  vtkParticleTracerBaseNamespace::ParticleInformation& info)
+void vtkPParticlePathFilter::SetToExtraPointDataArrays(
+  vtkIdType particleId, vtkParticleTracerBaseNamespace::ParticleInformation& info)
 {
-  this->SimulationTime->InsertNextValue(info.SimulationTime);
-  this->SimulationTimeStep->InsertNextValue(info.InjectedStepId + info.TimeStepAge);
+  this->SimulationTime->SetValue(particleId, info.SimulationTime);
+  this->SimulationTimeStep->SetValue(particleId, info.InjectedStepId + info.TimeStepAge);
 }
 
 void vtkPParticlePathFilter::Finalize()
@@ -162,3 +163,4 @@ int vtkPParticlePathFilter::RequestInformation(
 
   return this->Superclass::RequestInformation(request, inputVector, outputVector);
 }
+VTK_ABI_NAMESPACE_END

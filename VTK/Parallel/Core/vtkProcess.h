@@ -41,6 +41,7 @@
 #include "vtkObject.h"
 #include "vtkParallelCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMultiProcessController;
 
 class VTKPARALLELCORE_EXPORT vtkProcess : public vtkObject
@@ -74,6 +75,7 @@ public:
 
 protected:
   vtkProcess();
+  ~vtkProcess() override;
 
   vtkMultiProcessController* Controller;
   int ReturnValue;
@@ -83,4 +85,5 @@ private:
   void operator=(const vtkProcess&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

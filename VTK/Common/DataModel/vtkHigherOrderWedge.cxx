@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkHigherOrderWedge.h"
 
 #include "vtkCellData.h"
@@ -37,6 +34,7 @@
 
 // VTK_21_POINT_WEDGE is defined (or not) in vtkHigherOrderInterpolation.h
 #ifdef VTK_21_POINT_WEDGE
+VTK_ABI_NAMESPACE_BEGIN
 static double vtkHigherOrderWedge21ParametricCoords[21 * 3] = { 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
   1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0, 0.0, 0.5,
   0.0, 0.5, 0.0, 1.0, 0.5, 0.5, 1.0, 0.0, 0.5, 1.0, 0.0, 0.0, 0.5, 1.0, 0.0, 0.5, 0.0, 1.0, 0.5,
@@ -71,6 +69,7 @@ static constexpr vtkIdType vtkHigherOrderWedge21QuadFace[3][9] = {
 };
 static constexpr vtkIdType vtkHigherOrderWedge21Edge[9][3] = { { 0, 1, 6 }, { 1, 2, 7 },
   { 2, 0, 8 }, { 3, 4, 9 }, { 4, 5, 10 }, { 5, 3, 11 }, { 0, 3, 12 }, { 1, 4, 13 }, { 2, 5, 14 } };
+VTK_ABI_NAMESPACE_END
 #endif
 
 // Return the offset into the array of face-DOFs of triangle barycentric integer coordinates (i,j)
@@ -106,6 +105,7 @@ static constexpr vtkIdType vtkHigherOrderWedge21Edge[9][3] = { { 0, 1, 6 }, { 1,
 // return offset = 2 since the face-DOF for this triangle
 // are ordered { +, @, o }.
 //
+VTK_ABI_NAMESPACE_BEGIN
 static int triangleDOFOffset(int order, int i, int j)
 {
   int off = i + order * (j - 1) - (j * (j + 1)) / 2;
@@ -175,34 +175,6 @@ static bool linearWedgeLocationFromSubId(
   }
 
   return true;
-}
-
-vtkHigherOrderQuadrilateral* vtkHigherOrderWedge::getBdyQuad()
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkHigherOrderWedge::getBdyQuad, "VTK 9.1", vtkHigherOrderWedge::GetBoundaryQuad);
-  return this->GetBoundaryQuad();
-}
-
-vtkHigherOrderTriangle* vtkHigherOrderWedge::getBdyTri()
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkHigherOrderWedge::getBdyTri, "VTK 9.1", vtkHigherOrderWedge::GetBoundaryTri);
-  return this->GetBoundaryTri();
-}
-
-vtkHigherOrderCurve* vtkHigherOrderWedge::getEdgeCell()
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkHigherOrderWedge::getEdgeCell, "VTK 9.1", vtkHigherOrderWedge::GetEdgeCell);
-  return this->GetEdgeCell();
-}
-
-vtkHigherOrderInterpolation* vtkHigherOrderWedge::getInterp()
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkHigherOrderWedge::getInterp, "VTK 9.1", vtkHigherOrderWedge::GetInterpolation);
-  return this->GetInterpolation();
 }
 
 vtkHigherOrderWedge::vtkHigherOrderWedge()
@@ -1308,3 +1280,4 @@ const int* vtkHigherOrderWedge::GetOrder()
   }
   return this->Order;
 }
+VTK_ABI_NAMESPACE_END

@@ -46,6 +46,7 @@
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 #include "vtkSmartPointer.h"           //for ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkActor;
 class vtkDataArray;
@@ -107,7 +108,7 @@ protected:
   vtkValuePass();
   ~vtkValuePass() override;
 
-  ////@{
+  ///@{
   /**
    * \brief vtkOpenGLRenderPass API.
    */
@@ -133,7 +134,7 @@ protected:
    * is single-stage.
    */
   vtkMTimeType GetShaderStageMTime() override;
-  ////@}
+  ///@}
 
   /**
    * Manages graphics resources depending on the rendering mode.  Binds internal
@@ -219,4 +220,5 @@ private:
   void operator=(const vtkValuePass&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

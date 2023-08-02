@@ -34,6 +34,7 @@
 #include <map>     // For specific gutter
 #include <utility> // For specific gutter
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkChart;
 
 class VTKCHARTSCORE_EXPORT vtkChartMatrix : public vtkAbstractContextItem
@@ -94,6 +95,13 @@ public:
   virtual void SetGutter(const vtkVector2f& gutter);
   void SetGutterX(float value);
   void SetGutterY(float value);
+  ///@}
+
+  ///@{
+  /**
+   * Set the gutter that should be left between the charts in the matrix.
+   */
+  virtual void SetPadding(const float& padding);
   ///@}
 
   ///@{
@@ -279,6 +287,9 @@ protected:
 
   // The gutter between each chart.
   vtkVector2f Gutter;
+
+  // The padding used inside each chart
+  float Padding;
   std::map<vtkVector2i, vtkVector2f> SpecificResize;
   int Borders[4];
   bool LayoutIsDirty;
@@ -297,4 +308,5 @@ private:
   PIMPL* Private;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkChartMatrix_h

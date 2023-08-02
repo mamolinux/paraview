@@ -64,10 +64,9 @@
 #ifndef vtkHyperTreeGridEntry_h
 #define vtkHyperTreeGridEntry_h
 
-#ifndef __VTK_WRAP__
-
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHyperTree;
 class vtkHyperTreeGrid;
 
@@ -195,7 +194,6 @@ protected:
   vtkIdType Index;
 };
 
-#endif // __VTK_WRAP__
-
+VTK_ABI_NAMESPACE_END
 #endif // vtkHyperTreeGridEntry_h
 // VTK-HeaderTest-Exclude: vtkHyperTreeGridEntry.h

@@ -37,6 +37,7 @@
 
 #define VTK_CREATE(type, name) vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPipelineGraphSource);
 
 //------------------------------------------------------------------------------
@@ -301,8 +302,8 @@ void vtkPipelineGraphSource::PipelineToDot(
     vtkEdgeType edge = edges->Next();
     vtkObjectBase* const source = vertex_object_array->GetVariantValue(edge.Source).ToVTKObject();
     vtkObjectBase* const target = vertex_object_array->GetVariantValue(edge.Target).ToVTKObject();
-    const vtkStdString output_port = edge_output_port_array->GetVariantValue(edge.Id).ToString();
-    const vtkStdString input_port = edge_input_port_array->GetVariantValue(edge.Id).ToString();
+    const std::string output_port = edge_output_port_array->GetVariantValue(edge.Id).ToString();
+    const std::string input_port = edge_input_port_array->GetVariantValue(edge.Id).ToString();
     vtkObjectBase* const object = edge_object_array->GetVariantValue(edge.Id).ToVTKObject();
 
     std::string color = "black";
@@ -349,3 +350,4 @@ void vtkPipelineGraphSource::PipelineToDot(
 
   output << "}\n";
 }
+VTK_ABI_NAMESPACE_END

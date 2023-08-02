@@ -59,6 +59,7 @@ All rights reserve
 #include "vtkActor.h"
 #include "vtkRenderingAnnotationModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAxisActor;
 class vtkCamera;
 class vtkTextProperty;
@@ -469,9 +470,9 @@ public:
   vtkGetMacro(TickLocation, int);
   ///@}
 
-  void SetTickLocationToInside(void) { this->SetTickLocation(VTK_TICKS_INSIDE); }
-  void SetTickLocationToOutside(void) { this->SetTickLocation(VTK_TICKS_OUTSIDE); }
-  void SetTickLocationToBoth(void) { this->SetTickLocation(VTK_TICKS_BOTH); }
+  void SetTickLocationToInside() { this->SetTickLocation(VTK_TICKS_INSIDE); }
+  void SetTickLocationToOutside() { this->SetTickLocation(VTK_TICKS_OUTSIDE); }
+  void SetTickLocationToBoth() { this->SetTickLocation(VTK_TICKS_BOTH); }
 
   void SetLabelScaling(bool, int, int, int);
 
@@ -580,7 +581,7 @@ public:
    * Enable/Disable centering of axes when the Sticky option is
    * on. If on, the axes bounds will be centered in the
    * viewport. Otherwise, the axes can move about the longer of the
-   * horizontal or verical directions of the viewport to follow the
+   * horizontal or vertical directions of the viewport to follow the
    * data. Defaults to on.
    */
   vtkSetMacro(CenterStickyAxes, vtkTypeBool);
@@ -878,7 +879,7 @@ private:
   void AdjustRange(const double bounds[6]);
   void BuildAxes(vtkViewport*);
   void DetermineRenderAxes(vtkViewport*);
-  void SetNonDependentAttributes(void);
+  void SetNonDependentAttributes();
   void BuildLabels(vtkAxisActor* axes[NUMBER_OF_ALIGNED_AXIS]);
   void AdjustTicksComputeRange(
     vtkAxisActor* axes[NUMBER_OF_ALIGNED_AXIS], double rangeMin, double rangeMax);
@@ -888,4 +889,5 @@ private:
   double AutoScale(vtkViewport* viewport, double screenSize, double position[3]);
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

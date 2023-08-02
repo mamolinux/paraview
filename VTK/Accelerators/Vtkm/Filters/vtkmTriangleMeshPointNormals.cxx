@@ -25,10 +25,9 @@
 #include "vtkmlib/ArrayConverters.h"
 #include "vtkmlib/PolyDataConverter.h"
 
-#include "vtkmFilterPolicy.h"
+#include "vtkm/filter/vector_analysis/SurfaceNormals.h"
 
-#include "vtkm/filter/SurfaceNormals.h"
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmTriangleMeshPointNormals);
 
 //------------------------------------------------------------------------------
@@ -67,7 +66,7 @@ int vtkmTriangleMeshPointNormals::RequestData(
     // convert the input dataset to a vtkm::cont::DataSet
     auto in = tovtkm::Convert(input, tovtkm::FieldsFlag::None);
 
-    vtkm::filter::SurfaceNormals filter;
+    vtkm::filter::vector_analysis::SurfaceNormals filter;
     filter.SetGenerateCellNormals(false);
     filter.SetNormalizeCellNormals(false);
     filter.SetGeneratePointNormals(true);
@@ -109,3 +108,4 @@ int vtkmTriangleMeshPointNormals::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

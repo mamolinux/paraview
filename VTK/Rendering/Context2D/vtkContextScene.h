@@ -31,6 +31,7 @@
 #include "vtkVector.h"                   // For vtkVector return type.
 #include "vtkWeakPointer.h"              // Needed for weak pointer to the window.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkContext2D;
 class vtkAbstractContextItem;
 class vtkTransform2D;
@@ -244,13 +245,12 @@ public:
   /**
    * Enum of valid selection modes for charts in the scene
    */
-  enum
+  enum SelectionModifier
   {
-    SELECTION_NONE = 0,
-    SELECTION_DEFAULT,
-    SELECTION_ADDITION,
-    SELECTION_SUBTRACTION,
-    SELECTION_TOGGLE
+    SELECTION_DEFAULT = 0, // selection = newSelection
+    SELECTION_ADDITION,    // selection = prevSelection | newSelection
+    SELECTION_SUBTRACTION, // selection = prevSelection & !newSelection
+    SELECTION_TOGGLE       // selection = prevSelection ^ newSelection
   };
 
 protected:
@@ -368,4 +368,5 @@ private:
   void EventCopy(const vtkContextMouseEvent& event);
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkContextScene_h

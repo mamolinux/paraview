@@ -48,7 +48,9 @@
 #include "vtkCommand.h" // for method sig
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro
+#include "vtkSmartPointer.h"        // For InteractorStyle
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTimerIdMap;
 
 // Timer flags for win32/X compatibility
@@ -297,7 +299,7 @@ public:
    * is a vtkInteractorStyleSwitch object.
    */
   virtual void SetInteractorStyle(vtkInteractorObserver*);
-  vtkGetObjectMacro(InteractorStyle, vtkInteractorObserver);
+  virtual vtkInteractorObserver* GetInteractorStyle();
   ///@}
 
   ///@{
@@ -808,7 +810,7 @@ protected:
 
   vtkRenderWindow* RenderWindow;
   vtkHardwareWindow* HardwareWindow;
-  vtkInteractorObserver* InteractorStyle;
+  vtkSmartPointer<vtkInteractorObserver> InteractorStyle;
 
   // Used as a helper object to pick instances of vtkProp
   vtkAbstractPicker* Picker;
@@ -925,4 +927,5 @@ private:
   void operator=(const vtkRenderWindowInteractor&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

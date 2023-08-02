@@ -29,6 +29,7 @@
 #include "vtkAbstractPointLocator.h"
 #include "vtkCommonDataModelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdList;
 class vtkKdTree;
 
@@ -79,12 +80,15 @@ public:
    */
   void FreeSearchStructure() override;
   void BuildLocator() override;
+  void ForceBuildLocator() override;
   void GenerateRepresentation(int level, vtkPolyData* pd) override;
   ///@}
 
 protected:
   vtkKdTreePointLocator();
   ~vtkKdTreePointLocator() override;
+
+  void BuildLocatorInternal() override;
 
   vtkKdTree* KdTree;
 
@@ -93,4 +97,5 @@ private:
   void operator=(const vtkKdTreePointLocator&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

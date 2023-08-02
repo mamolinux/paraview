@@ -17,9 +17,6 @@
 //  Laboratory (LANL), the U.S. Government retains certain rights in
 //  this software.
 //============================================================================
-#ifndef __VTK_WRAP__
-#ifndef VTK_WRAPPING_CXX
-
 #ifndef vtkmDataArray_h
 #define vtkmDataArray_h
 
@@ -37,12 +34,15 @@
 
 namespace internal
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 template <typename T>
 class ArrayHandleWrapperBase;
 
+VTK_ABI_NAMESPACE_END
 } // internal
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 class vtkmDataArray : public vtkGenericDataArray<vtkmDataArray<T>, T>
 {
@@ -119,10 +119,9 @@ extern template class VTKACCELERATORSVTKMCORE_TEMPLATE_EXPORT vtkmDataArray<unsi
 extern template class VTKACCELERATORSVTKMCORE_TEMPLATE_EXPORT vtkmDataArray<unsigned short>;
 #endif // vtkmDataArray_cxx
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkmDataArray_h
 
 #include "vtkmlib/vtkmDataArray.hxx"
 
-#endif
-#endif
 // VTK-HeaderTest-Exclude: vtkmDataArray.h

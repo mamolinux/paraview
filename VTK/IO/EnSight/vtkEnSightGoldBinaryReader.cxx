@@ -55,6 +55,7 @@
 #define VTK_STAT_FUNC stat64
 #endif
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkEnSightGoldBinaryReader::vtkUtilities
 {
   static int GetDestinationComponent(int srcComponent, int numComponents)
@@ -353,7 +354,7 @@ int vtkEnSightGoldBinaryReader::InitializeFile(const char* fileName)
       sfilename += "/";
     }
     sfilename += fileName;
-    vtkDebugMacro("full path to geometry file: " << sfilename.c_str());
+    vtkDebugMacro("full path to geometry file: " << sfilename);
   }
   else
   {
@@ -362,7 +363,7 @@ int vtkEnSightGoldBinaryReader::InitializeFile(const char* fileName)
 
   if (this->OpenFile(sfilename.c_str()) == 0)
   {
-    vtkErrorMacro("Unable to open file: " << sfilename.c_str());
+    vtkErrorMacro("Unable to open file: " << sfilename);
     return 0;
   }
 
@@ -428,7 +429,7 @@ int vtkEnSightGoldBinaryReader::ReadGeometryFile(
       }
     }
 
-    // use do-while here to initialize 'line' before 'strncmp' is appllied
+    // use do-while here to initialize 'line' before 'strncmp' is applied
     // Thanks go to Brancois for care of this issue
     do
     {
@@ -1251,7 +1252,7 @@ int vtkEnSightGoldBinaryReader::ReadMeasuredGeometryFile(
       sfilename += "/";
     }
     sfilename += fileName;
-    vtkDebugMacro("full path to measured geometry file: " << sfilename.c_str());
+    vtkDebugMacro("full path to measured geometry file: " << sfilename);
   }
   else
   {
@@ -1260,7 +1261,7 @@ int vtkEnSightGoldBinaryReader::ReadMeasuredGeometryFile(
 
   if (this->OpenFile(sfilename.c_str()) == 0)
   {
-    vtkErrorMacro("Unable to open file: " << sfilename.c_str());
+    vtkErrorMacro("Unable to open file: " << sfilename);
     return 0;
   }
 
@@ -1403,7 +1404,7 @@ bool vtkEnSightGoldBinaryReader::OpenVariableFile(const char* fileName, const ch
       sfilename += "/";
     }
     sfilename += fileName;
-    vtkDebugMacro("full path to variable (" << type << ") file: " << sfilename.c_str());
+    vtkDebugMacro("full path to variable (" << type << ") file: " << sfilename);
   }
   else
   {
@@ -1412,7 +1413,7 @@ bool vtkEnSightGoldBinaryReader::OpenVariableFile(const char* fileName, const ch
 
   if (this->OpenFile(sfilename.c_str()) == 0)
   {
-    vtkErrorMacro("Unable to open file: " << sfilename.c_str());
+    vtkErrorMacro("Unable to open file: " << sfilename);
     return false;
   }
 
@@ -3624,3 +3625,4 @@ void vtkEnSightGoldBinaryReader::AddFileIndexToCache(const char* fileName)
   }
   this->GoldIFile->seekg(0l, ios::beg);
 }
+VTK_ABI_NAMESPACE_END

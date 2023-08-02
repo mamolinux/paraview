@@ -47,6 +47,7 @@
 #include <cassert>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 struct vtkValuePass::Parameters
 {
   Parameters()
@@ -350,8 +351,7 @@ void vtkValuePass::PrintSelf(ostream& os, vtkIndent indent)
 void vtkValuePass::SetInputArrayToProcess(int fieldAssociation, const char* name)
 {
   if (this->PassState->ArrayAccessMode != VTK_GET_ARRAY_BY_NAME ||
-    this->PassState->ArrayMode != fieldAssociation ||
-    this->PassState->ArrayName.compare(name) != false)
+    this->PassState->ArrayMode != fieldAssociation || this->PassState->ArrayName != name)
   {
     this->PassState->ArrayMode = fieldAssociation;
     this->PassState->ArrayName = std::string(name);
@@ -660,7 +660,7 @@ void vtkValuePass::ReleaseFBO(vtkWindow* win)
 
   win->MakeCurrent();
 
-  // Cleanup FBO (grahpics resources cleaned internally)
+  // Cleanup FBO (graphics resources cleaned internally)
   this->ImplFloat->ValueFBO->Delete();
   this->ImplFloat->ValueFBO = nullptr;
 
@@ -1062,3 +1062,4 @@ vtkAbstractArray* vtkValuePass::GetArrayFromCompositeData(vtkMapper* mapper, Par
 
   return abstractArray;
 }
+VTK_ABI_NAMESPACE_END

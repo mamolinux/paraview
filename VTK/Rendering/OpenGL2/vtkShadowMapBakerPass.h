@@ -46,6 +46,7 @@
 #include "vtkSmartPointer.h"           // for ivars
 #include <vector>                      // STL Header
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 class vtkInformationIntegerKey;
 class vtkCamera;
@@ -137,7 +138,7 @@ public:
    * INTERNAL USE ONLY.
    * Internally used by vtkShadowMapBakerPass and vtkShadowMapPass.
 
-   * Give access the cameras builds from the ligths.
+   * Give access the cameras builds from the lights.
    */
   std::vector<vtkSmartPointer<vtkCamera>>* GetLightCameras();
 
@@ -231,4 +232,5 @@ private:
   void operator=(const vtkShadowMapBakerPass&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

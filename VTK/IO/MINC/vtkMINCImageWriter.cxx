@@ -90,6 +90,7 @@ POSSIBILITY OF SUCH DAMAGES.
 #define VTK_MINC_MAX_DIMS 8
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMINCImageWriter);
 
 vtkCxxSetObjectMacro(vtkMINCImageWriter, DirectionCosines, vtkMatrix4x4);
@@ -213,6 +214,7 @@ int vtkMINCImageWriter::CloseNetCDFFile(int ncid)
 //------------------------------------------------------------------------------
 // this is a macro so the vtkErrorMacro will report a useful line number
 #define vtkMINCImageWriterFailAndClose(ncid, status)                                               \
+  do                                                                                               \
   {                                                                                                \
     if ((status) != NC_NOERR)                                                                      \
     {                                                                                              \
@@ -220,7 +222,7 @@ int vtkMINCImageWriter::CloseNetCDFFile(int ncid)
                                                                << nc_strerror(status));            \
     }                                                                                              \
     nc_close(ncid);                                                                                \
-  }
+  } while (false)
 
 //------------------------------------------------------------------------------
 // Function for getting VTK dimension index from file name.
@@ -492,16 +494,22 @@ nc_type vtkMINCImageWriterConvertVTKTypeToMINCType(int dataType, int& mincsigned
 // text attributes.  As of VTK 7.1, it does not.  The attribute length
 // should be the string length, not the string length "plus one".
 #define vtkMINCImageWriterPutAttributeTextMacro(name, text)                                        \
-  if (status == NC_NOERR)                                                                          \
+  do                                                                                               \
   {                                                                                                \
-    status = nc_put_att_text(ncid, varid, name, strlen(text), text);                               \
-  }
+    if (status == NC_NOERR)                                                                        \
+    {                                                                                              \
+      status = nc_put_att_text(ncid, varid, name, strlen(text), text);                             \
+    }                                                                                              \
+  } while (false)
 
 #define vtkMINCImageWriterPutAttributeDoubleMacro(name, count, ptr)                                \
-  if (status == NC_NOERR)                                                                          \
+  do                                                                                               \
   {                                                                                                \
-    status = nc_put_att_double(ncid, varid, name, NC_DOUBLE, count, ptr);                          \
-  }
+    if (status == NC_NOERR)                                                                        \
+    {                                                                                              \
+      status = nc_put_att_double(ncid, varid, name, NC_DOUBLE, count, ptr);                        \
+    }                                                                                              \
+  } while (false)
 
 //------------------------------------------------------------------------------
 // Allowed dimension variable names
@@ -533,9 +541,9 @@ int vtkMINCImageWriter::CreateMINCDimensions(vtkImageData* input, int numTimeSte
   }
   for (int iuserdims = 0; iuserdims < nuserdims; iuserdims++)
   {
-    const char* dimname = dimensionNames->GetValue(iuserdims);
+    std::string dimname = dimensionNames->GetValue(iuserdims);
     // Remove vector_dimension, we'll add it back if it is needed
-    if (strcmp(dimname, MIvector_dimension) == 0)
+    if (dimname == MIvector_dimension)
     {
       continue;
     }
@@ -548,7 +556,7 @@ int vtkMINCImageWriter::CreateMINCDimensions(vtkImageData* input, int numTimeSte
     const char** tryname = nullptr;
     for (tryname = vtkMINCDimVarNames; *tryname != nullptr; tryname++)
     {
-      if (strcmp(dimname, *tryname) == 0)
+      if (dimname == *tryname)
       {
         break;
       }
@@ -624,19 +632,19 @@ int vtkMINCImageWriter::CreateMINCDimensions(vtkImageData* input, int numTimeSte
   this->FileDimensionNames->SetNumberOfValues(ndim);
   for (int idim = 0; idim < ndim; idim++)
   {
-    const char* dimname = dimensions[idim].c_str();
+    std::string dimname = dimensions[idim];
     this->FileDimensionNames->SetValue(idim, dimname);
-    int dimIndex = this->IndexFromDimensionName(dimname);
+    int dimIndex = this->IndexFromDimensionName(dimname.c_str());
     size_t length = numTimeSteps;
     if (dimIndex >= 0 && dimIndex < 3)
     {
       length = wholeExtent[2 * dimIndex + 1] - wholeExtent[2 * dimIndex] + 1;
     }
-    else if (strcmp(dimname, MIvector_dimension) == 0)
+    else if (dimname == MIvector_dimension)
     {
       length = numComponents;
     }
-    status = nc_def_dim(ncid, dimname, length, &dimids[idim]);
+    status = nc_def_dim(ncid, dimname.c_str(), length, &dimids[idim]);
     if (status != NC_NOERR)
     {
       vtkMINCImageWriterFailAndClose(ncid, status);
@@ -672,9 +680,9 @@ int vtkMINCImageWriter::CreateMINCVariables(
   int ndim = this->FileDimensionNames->GetNumberOfValues();
   for (int dimidx = 0; dimidx < ndim; dimidx++)
   {
-    const char* dimname = this->FileDimensionNames->GetValue(dimidx);
+    std::string dimname = this->FileDimensionNames->GetValue(dimidx);
     // vector_dimension isn't ever included as a variable
-    if (strcmp(dimname, MIvector_dimension) != 0)
+    if (dimname != MIvector_dimension)
     {
       variables.push_back(this->FileDimensionNames->GetValue(dimidx));
     }
@@ -709,12 +717,12 @@ int vtkMINCImageWriter::CreateMINCVariables(
   }
   for (int iuservars = 0; iuservars < nuservars; iuservars++)
   {
-    const char* varname = variableNames->GetValue(iuservars);
+    std::string varname = variableNames->GetValue(iuservars);
     int ivar;
     int nvars = static_cast<int>(variables.size());
     for (ivar = 0; ivar < nvars; ivar++)
     {
-      if (strcmp(variables[ivar].c_str(), varname) == 0)
+      if (variables[ivar] == varname)
       {
         break;
       }
@@ -725,7 +733,7 @@ int vtkMINCImageWriter::CreateMINCVariables(
       // of the selected dimensions for this image
       for (const char** tryname = vtkMINCDimVarNames; *tryname != nullptr; tryname++)
       {
-        if (strcmp(varname, *tryname) == 0)
+        if (varname == *tryname)
         {
           vtkErrorMacro("The variable " << varname << " is not a dimension of this image");
           return 0;
@@ -743,15 +751,14 @@ int vtkMINCImageWriter::CreateMINCVariables(
   int ivar = 0;
   for (ivar = 0; ivar < nvars; ivar++)
   {
-    const char* varname = variables[ivar].c_str();
-    if (strcmp(varname, MIrootvariable) == 0 || strcmp(varname, MIimagemin) == 0 ||
-      strcmp(varname, MIimagemax) == 0)
+    std::string varname = variables[ivar];
+    if (varname == MIrootvariable || varname == MIimagemin || varname == MIimagemax)
     {
       continue;
     }
     for (const char** tryname = stdVarNames; *tryname != nullptr; tryname++)
     {
-      if (strcmp(varname, *tryname) == 0)
+      if (varname == *tryname)
       {
         if (!rootChildren.empty())
         {
@@ -771,14 +778,14 @@ int vtkMINCImageWriter::CreateMINCVariables(
   nvars = static_cast<int>(variables.size());
   for (ivar = -1; ivar < nvars; ivar++)
   {
-    const char* varname = MI_EMPTY_STRING;
-    const char* vartype = MI_EMPTY_STRING;
+    std::string varname;
+    std::string vartype;
     int varid = -1;
 
     if (ivar >= 0)
     {
       nc_type cdftype = NC_INT;
-      varname = variables[ivar].c_str();
+      varname = variables[ivar];
       const char* parent = MIrootvariable;
       const char* children = nullptr;
       int vardims = 0;
@@ -793,7 +800,7 @@ int vtkMINCImageWriter::CreateMINCVariables(
       {
         for (const char** tryname = stdVarNames; *tryname != nullptr; tryname++)
         {
-          if (strcmp(varname, *tryname) == 0)
+          if (varname == *tryname)
           {
             vartype = MI_GROUP;
           }
@@ -801,12 +808,12 @@ int vtkMINCImageWriter::CreateMINCVariables(
       }
 
       // Check if this is an image-related variable
-      if (strcmp(varname, MIimage) == 0)
+      if (varname == MIimage)
       {
         cdftype = (nc_type)this->MINCImageType;
         vardims = ndim + (numComponents > 1);
       }
-      else if (strcmp(varname, MIimagemin) == 0 || strcmp(varname, MIimagemax) == 0)
+      else if (varname == MIimagemin || varname == MIimagemax)
       {
         parent = MIimage;
         vartype = MI_VARATT;
@@ -815,14 +822,14 @@ int vtkMINCImageWriter::CreateMINCVariables(
       }
 
       // Check if this is the rootvariable
-      if (strcmp(varname, MIrootvariable) == 0)
+      if (varname == MIrootvariable)
       {
         parent = MI_EMPTY_STRING;
         children = rootChildren.c_str();
       }
 
       // Create the NetCDF variable
-      status = nc_def_var(ncid, varname, cdftype, vardims, dimids, &varid);
+      status = nc_def_var(ncid, varname.c_str(), cdftype, vardims, dimids, &varid);
 
       if (status != NC_NOERR)
       {
@@ -832,21 +839,21 @@ int vtkMINCImageWriter::CreateMINCVariables(
       }
 
       // Variables of known type get standard MINC attributes
-      if (strcmp(vartype, MI_EMPTY_STRING) != 0)
+      if (vartype.empty())
       {
         vtkMINCImageWriterPutAttributeTextMacro(MIvarid, MI_STDVAR);
         vtkMINCImageWriterPutAttributeTextMacro(MIversion, MI_VERSION_1_0);
-        vtkMINCImageWriterPutAttributeTextMacro(MIvartype, vartype);
+        vtkMINCImageWriterPutAttributeTextMacro(MIvartype, vartype.c_str());
       }
 
       int dimIndex = 0;
-      if (strcmp(vartype, MI_DIMENSION) == 0)
+      if (vartype == MI_DIMENSION)
       {
         static const char* dimensionComments[] = { "X increases from patient left to right",
           "Y increases from patient posterior to anterior",
           "Z increases from patient inferior to superior", nullptr };
 
-        dimIndex = this->IndexFromDimensionName(varname);
+        dimIndex = this->IndexFromDimensionName(varname.c_str());
         double start = 0.0;
         double step = 1.0;
         if (dimIndex >= 0 && dimIndex < 3)
@@ -894,25 +901,25 @@ int vtkMINCImageWriter::CreateMINCVariables(
           }
         }
       }
-      else if (strcmp(vartype, MI_VARATT) == 0)
+      else if (vartype == MI_VARATT)
       {
         vtkMINCImageWriterPutAttributeTextMacro(MIparent, parent);
         if (children)
         {
           vtkMINCImageWriterPutAttributeTextMacro(MIchildren, children);
         }
-        if (strcmp(varname, MIimagemin) == 0)
+        if (varname == MIimagemin)
         {
           double val = 0.0;
           vtkMINCImageWriterPutAttributeDoubleMacro(MI_FillValue, 1, &val);
         }
-        else if (strcmp(varname, MIimagemax) == 0)
+        else if (varname == MIimagemax)
         {
           double val = 1.0;
           vtkMINCImageWriterPutAttributeDoubleMacro(MI_FillValue, 1, &val);
         }
       }
-      else if (strcmp(vartype, MI_GROUP) == 0)
+      else if (vartype == MI_GROUP)
       {
         vtkMINCImageWriterPutAttributeTextMacro(MIparent, parent);
         if (children)
@@ -920,7 +927,7 @@ int vtkMINCImageWriter::CreateMINCVariables(
           vtkMINCImageWriterPutAttributeTextMacro(MIchildren, children);
         }
 
-        if (strcmp(varname, MIimage) == 0)
+        if (varname == MIimage)
         {
           const char* signType = MI_SIGNED;
           if (this->MINCImageTypeSigned == 0)
@@ -1003,7 +1010,7 @@ int vtkMINCImageWriter::CreateMINCVariables(
     vtkStringArray* attArray = nullptr;
     if (this->ImageAttributes)
     {
-      attArray = this->ImageAttributes->GetAttributeNames(varname);
+      attArray = this->ImageAttributes->GetAttributeNames(varname.c_str());
     }
     if (attArray)
     {
@@ -1011,10 +1018,12 @@ int vtkMINCImageWriter::CreateMINCVariables(
       int natts = attArray->GetNumberOfValues();
       for (int iatt = 0; iatt < natts; iatt++)
       {
-        const char* attname = attArray->GetValue(iatt);
-        vtkDataArray* array = this->ImageAttributes->GetAttributeValueAsArray(varname, attname);
+        std::string attname = attArray->GetValue(iatt);
+        vtkDataArray* array =
+          this->ImageAttributes->GetAttributeValueAsArray(varname.c_str(), attname.c_str());
 
-        int result = this->ImageAttributes->ValidateAttribute(varname, attname, array);
+        int result =
+          this->ImageAttributes->ValidateAttribute(varname.c_str(), attname.c_str(), array);
 
         if (result == 0)
         {
@@ -1026,7 +1035,7 @@ int vtkMINCImageWriter::CreateMINCVariables(
         {
           vtkWarningMacro("Attribute " << varname << ":" << attname << " is not recognized");
         }
-        else if (strcmp(attname, MIdirection_cosines) == 0 && this->DirectionCosines)
+        else if (attname == MIdirection_cosines && this->DirectionCosines)
         {
           // Let DirectionCosines override the attributes setting
           continue;
@@ -1039,16 +1048,16 @@ int vtkMINCImageWriter::CreateMINCVariables(
           switch (dataType)
           {
             case VTK_CHAR:
-              status =
-                nc_put_att_text(ncid, varid, attname, size, ((vtkCharArray*)array)->GetPointer(0));
+              status = nc_put_att_text(
+                ncid, varid, attname.c_str(), size, ((vtkCharArray*)array)->GetPointer(0));
               break;
             case VTK_INT:
               status = nc_put_att_int(
-                ncid, varid, attname, NC_INT, size, ((vtkIntArray*)array)->GetPointer(0));
+                ncid, varid, attname.c_str(), NC_INT, size, ((vtkIntArray*)array)->GetPointer(0));
               break;
             case VTK_DOUBLE:
-              status = nc_put_att_double(
-                ncid, varid, attname, NC_DOUBLE, size, ((vtkDoubleArray*)array)->GetPointer(0));
+              status = nc_put_att_double(ncid, varid, attname.c_str(), NC_DOUBLE, size,
+                ((vtkDoubleArray*)array)->GetPointer(0));
               break;
             default:
             {
@@ -1613,10 +1622,10 @@ int vtkMINCImageWriter::WriteMINCData(
   {
     idim--;
 
-    const char* dimName = this->FileDimensionNames->GetValue(idim);
+    std::string dimName = this->FileDimensionNames->GetValue(idim);
 
     // Find the VTK dimension index.
-    int dimIndex = this->IndexFromDimensionName(dimName);
+    int dimIndex = this->IndexFromDimensionName(dimName.c_str());
 
     if (dimIndex >= 0 && dimIndex < 3)
     {
@@ -1639,7 +1648,7 @@ int vtkMINCImageWriter::WriteMINCData(
         permutedInc[idim] = -permutedInc[idim];
       }
     }
-    else if (strcmp(dimName, MIvector_dimension) == 0)
+    else if (dimName == MIvector_dimension)
     {
       // Vector dimension size is also stored in numComponents.
       length[idim] = numComponents;
@@ -1686,7 +1695,7 @@ int vtkMINCImageWriter::WriteMINCData(
   size_t bufferSize = 0;
   switch (fileType)
   {
-    vtkMINCImageWriterTemplateMacro(bufferSize = sizeof(VTK_TT) * chunkSize;);
+    vtkMINCImageWriterTemplateMacro(bufferSize = sizeof(VTK_TT) * chunkSize);
   }
   std::vector<unsigned char> buffer(bufferSize);
 
@@ -1888,8 +1897,8 @@ void vtkMINCImageWriter::Write()
   while (idim)
   {
     idim--;
-    const char* dimName = this->FileDimensionNames->GetValue(idim);
-    dimIndex = this->IndexFromDimensionName(dimName);
+    std::string dimName = this->FileDimensionNames->GetValue(idim);
+    dimIndex = this->IndexFromDimensionName(dimName.c_str());
     if (dimIndex >= 0 && dimIndex < 3)
     {
       nfound++;
@@ -2036,7 +2045,9 @@ int vtkMINCImageWriter::RequestInformation(vtkInformation* vtkNotUsed(request),
 
     if (memcmp(inInfo->Get(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT()), extent,
           sizeof(extent)) != 0 ||
+      // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
       memcmp(inInfo->Get(vtkDataObject::SPACING()), spacing, sizeof(spacing)) != 0 ||
+      // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
       memcmp(inInfo->Get(vtkDataObject::ORIGIN()), origin, sizeof(origin)) != 0 ||
       inInfo->Get(vtkDataObject::FIELD_NUMBER_OF_COMPONENTS()) != components ||
       inInfo->Get(vtkDataObject::FIELD_ARRAY_TYPE()) != dataType)
@@ -2097,3 +2108,4 @@ int vtkMINCImageWriter::RequestData(vtkInformation* vtkNotUsed(request),
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

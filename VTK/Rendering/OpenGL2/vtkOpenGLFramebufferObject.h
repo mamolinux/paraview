@@ -22,7 +22,7 @@
  * framebuffer such as created with a standard window/context or
  * it can be a user created Framebuffer objects. When draw and read
  * commands are invoked, they apply to the current draw and/or read
- * frambuffers.
+ * framebuffers.
  *
  * A framebuffer consists of color buffers and an optional depth buffer.
  * The FramebufferObject does not hold the memory for these buffers, it
@@ -167,6 +167,7 @@
 #include <map>                         // for the maps
 #include <vector>                      // for the lists of logical buffers.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkFOInfo;
 class vtkGenericOpenGLResourceFreeCallback;
 class vtkOpenGLRenderWindow;
@@ -517,4 +518,5 @@ private:
   void operator=(const vtkOpenGLFramebufferObject&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

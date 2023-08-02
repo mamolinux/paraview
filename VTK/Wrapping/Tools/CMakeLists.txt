@@ -40,6 +40,9 @@ set_property(SOURCE vtkParseMain.c
   PROPERTY
     COMPILE_DEFINITIONS "VTK_PARSE_VERSION=\"${VTK_MAJOR_VERSION}.${VTK_MINOR_VERSION}\"")
 
+# Disable abi mangling in this module
+set(_vtk_module_no_namespace_abi_mangling ON)
+
 vtk_module_add_module("${ns}::WrappingTools"
   SOURCES ${sources}
   HEADERS ${headers})
@@ -80,6 +83,9 @@ if (NOT TARGET WrapPython)
     DEVELOPMENT
     BASENAME vtkWrapPythonInit
     vtkWrapPythonInit.c)
+  target_link_libraries(WrapPythonInit
+    PRIVATE
+      "${ns}::WrappingTools")
   add_executable("${ns}::WrapPythonInit" ALIAS
     WrapPythonInit)
 endif ()

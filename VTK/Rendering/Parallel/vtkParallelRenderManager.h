@@ -47,6 +47,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingParallelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDoubleArray;
 class vtkMultiProcessController;
 class vtkMultiProcessStream;
@@ -533,7 +534,7 @@ protected:
    * Used to synchronize rendering information per frame.
    * These are old methods provided for backward compatibility. One should look
    * at using CollectWindowInformation(), ProcessWindowInformation() etc. for
-   * bufferred sending of information over.
+   * buffered sending of information over.
    */
   virtual void SendWindowInformation() {}
   virtual void ReceiveWindowInformation() {}
@@ -684,4 +685,5 @@ private:
   void operator=(const vtkParallelRenderManager&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkParalleRenderManager_h

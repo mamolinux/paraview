@@ -29,13 +29,13 @@
 #include "vtkRenderedRepresentation.h"
 #include "vtkViewsInfovisModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkActor2D;
 class vtkAreaLayout;
 class vtkAreaLayoutStrategy;
 class vtkConvertSelection;
 class vtkEdgeCenters;
-class vtkExtractSelectedPolyDataIds;
 class vtkLabeledDataMapper;
 class vtkPointSetToLabelHierarchy;
 class vtkPolyData;
@@ -367,4 +367,5 @@ private:
   Internals* Implementation;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -16,10 +16,17 @@
 #include "vtkMultiProcessController.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkProcess::vtkProcess()
 {
   this->Controller = nullptr;
   this->ReturnValue = 0;
+}
+
+//------------------------------------------------------------------------------
+vtkProcess::~vtkProcess()
+{
+  this->SetController(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -29,10 +36,7 @@ vtkMultiProcessController* vtkProcess::GetController()
 }
 
 //------------------------------------------------------------------------------
-void vtkProcess::SetController(vtkMultiProcessController* aController)
-{
-  this->Controller = aController;
-}
+vtkCxxSetObjectMacro(vtkProcess, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 int vtkProcess::GetReturnValue()
@@ -57,3 +61,4 @@ void vtkProcess::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)" << endl;
   }
 }
+VTK_ABI_NAMESPACE_END

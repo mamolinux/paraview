@@ -32,6 +32,7 @@
 #include <cassert>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 // Data type used to store a 3-tuple of doubles.
@@ -239,7 +240,7 @@ int vtkXMLUniformGridAMRReader::ReadPrimaryElement(vtkXMLDataElement* ePrimary)
   {
     // initialize vtkAMRInformation.
     this->Metadata->Initialize(
-      static_cast<int>(blocks_per_level.size()), reinterpret_cast<int*>(&blocks_per_level[0]));
+      static_cast<int>(blocks_per_level.size()), reinterpret_cast<int*>(blocks_per_level.data()));
 
     double origin[3] = { 0, 0, 0 };
     if (!ePrimary->GetVectorAttribute("origin", 3, origin))
@@ -397,7 +398,7 @@ void vtkXMLUniformGridAMRReader::ReadComposite(vtkXMLDataElement* element,
     std::vector<unsigned int> blocks_per_level;
     vtkReadMetaData(element, blocks_per_level);
     noamr->Initialize(
-      static_cast<int>(blocks_per_level.size()), reinterpret_cast<int*>(&blocks_per_level[0]));
+      static_cast<int>(blocks_per_level.size()), reinterpret_cast<int*>(blocks_per_level.data()));
   }
 
   // Now, simply scan the xml for dataset elements and read them as needed.
@@ -438,7 +439,7 @@ void vtkXMLUniformGridAMRReader::ReadComposite(vtkXMLDataElement* element,
       {
         // if has_block_requests==false, then we don't read any blocks greater
         // than the MaximumLevelsToReadByDefault.
-        if (has_block_requests == false && this->MaximumLevelsToReadByDefault > 0 &&
+        if (!has_block_requests && this->MaximumLevelsToReadByDefault > 0 &&
           static_cast<unsigned int>(level) >= this->MaximumLevelsToReadByDefault)
         {
           // don't actually read the data.
@@ -484,3 +485,4 @@ vtkDataSet* vtkXMLUniformGridAMRReader::ReadDataset(
   }
   return ds;
 }
+VTK_ABI_NAMESPACE_END

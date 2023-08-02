@@ -39,9 +39,11 @@
 #ifndef vtkImplicitCylinderRepresentation_h
 #define vtkImplicitCylinderRepresentation_h
 
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_3_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkPolyDataMapper;
 class vtkCellPicker;
@@ -249,7 +251,7 @@ public:
    * Satisfies the superclass API.  This will change the state of the widget
    * to match changes that have been made to the underlying PolyDataSource.
    */
-  void UpdatePlacement(void);
+  void UpdatePlacement();
 
   ///@{
   /**
@@ -283,13 +285,31 @@ public:
    */
   vtkGetObjectMacro(EdgesProperty, vtkProperty);
   ///@}
+
+  ///@{
+  /**
+   * Set the color of all the widgets handles (edges, axis, selected cylinder)
+   * and their color during interaction. Foreground color applies to the outlines and unselected
+   * cylinder.
+   */
+  void SetInteractionColor(double, double, double);
+  void SetInteractionColor(double c[3]) { this->SetInteractionColor(c[0], c[1], c[2]); }
+  void SetHandleColor(double, double, double);
+  void SetHandleColor(double c[3]) { this->SetHandleColor(c[0], c[1], c[2]); }
+  void SetForegroundColor(double, double, double);
+  void SetForegroundColor(double c[3]) { this->SetForegroundColor(c[0], c[1], c[2]); }
+  ///@}
+
   ///@{
   /**
    * Set color to the edge
    */
-  void SetEdgeColor(vtkLookupTable*);
-  void SetEdgeColor(double, double, double);
-  void SetEdgeColor(double c[3]);
+  VTK_DEPRECATED_IN_9_3_0("Please use GetEdgesProperty or SetHandleColor instead.")
+  void SetEdgeColor(vtkLookupTable*) {}
+  VTK_DEPRECATED_IN_9_3_0("Please use GetEdgesProperty or SetHandleColor instead.")
+  void SetEdgeColor(double, double, double) {}
+  VTK_DEPRECATED_IN_9_3_0("Please use GetEdgesProperty or SetHandleColor instead.")
+  void SetEdgeColor(double[3]) {}
   ///@}
 
   ///@{
@@ -344,7 +364,7 @@ public:
   void PushCylinder(double distance);
 
   // Manage the state of the widget
-  enum _InteractionState
+  enum InteractionStateType
   {
     Outside = 0,
     Moving,
@@ -355,6 +375,10 @@ public:
     Scaling,
     TranslatingCenter
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
   ///@{
   /**
@@ -404,7 +428,7 @@ public:
 
   ///@{
   /**
-   * Returns true if ContrainedAxis
+   * Returns true if ConstrainedAxis
    **/
   bool IsTranslationConstrained() { return this->TranslationAxis != Axis::NONE; }
   ///@}
@@ -530,4 +554,5 @@ private:
   void operator=(const vtkImplicitCylinderRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

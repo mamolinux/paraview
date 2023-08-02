@@ -55,6 +55,7 @@
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkInteractorObserver.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkWidgetEventTranslator;
 class vtkWidgetCallbackMapper;
 class vtkWidgetRepresentation;
@@ -87,7 +88,12 @@ public:
    * that they pass on the flag to all component widgets.
    */
   vtkSetClampMacro(ProcessEvents, vtkTypeBool, 0, 1);
-  vtkGetMacro(ProcessEvents, vtkTypeBool);
+  virtual vtkTypeBool GetProcessEvents()
+  {
+    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning ProcessEvents of "
+                  << this->ProcessEvents);
+    return this->ProcessEvents;
+  }
   vtkBooleanMacro(ProcessEvents, vtkTypeBool);
   ///@}
 
@@ -201,4 +207,5 @@ private:
   void operator=(const vtkAbstractWidget&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

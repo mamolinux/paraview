@@ -47,6 +47,7 @@
 using EdgeToPointMap = std::map<std::pair<vtkIdType, vtkIdType>, vtkIdType>;
 using TriangleFaceToPointMap = std::map<std::tuple<vtkIdType, vtkIdType, vtkIdType>, vtkIdType>;
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCellTypeSource);
 
 namespace
@@ -701,7 +702,7 @@ void vtkCellTypeSource::GenerateTetras(vtkUnstructuredGrid* output, int extent[6
   const int xDim = extent[1] - extent[0];
   const int yDim = extent[3] - extent[2];
   const int zDim = extent[5] - extent[4];
-  output->Allocate(xDim * yDim * zDim * 6);
+  output->Allocate(xDim * yDim * zDim * 5);
   for (int k = 0; k < zDim; k++)
   {
     for (int j = 0; j < yDim; j++)
@@ -718,19 +719,45 @@ void vtkCellTypeSource::GenerateTetras(vtkUnstructuredGrid* output, int extent[6
           i + 1 + (j + 1) * (xDim + 1) + (k + 1) * (xDim + 1) * (yDim + 1),
           i + (j + 1) * (xDim + 1) + (k + 1) * (xDim + 1) * (yDim + 1),
         };
+        // add in center point
+        double point1[3], point2[3];
+        output->GetPoint(hexIds[0], point1);
+        output->GetPoint(hexIds[6], point2);
+        for (int l = 0; l < 3; l++)
+        {
+          point1[l] = .5 * (point1[l] + point2[l]);
+        }
+        vtkIdType middlePoint = output->GetPoints()->InsertNextPoint(point1);
 
-        vtkIdType pointIds0[4] = { hexIds[0], hexIds[1], hexIds[2], hexIds[4] };
-        vtkIdType pointIds1[4] = { hexIds[0], hexIds[2], hexIds[3], hexIds[7] };
-        vtkIdType pointIds2[4] = { hexIds[0], hexIds[7], hexIds[4], hexIds[2] };
-        vtkIdType pointIds3[4] = { hexIds[1], hexIds[5], hexIds[6], hexIds[4] };
-        vtkIdType pointIds4[5] = { hexIds[7], hexIds[4], hexIds[2], hexIds[6] };
-        vtkIdType pointIds5[5] = { hexIds[2], hexIds[4], hexIds[1], hexIds[6] };
-        output->InsertNextCell(VTK_TETRA, 4, pointIds0);
+        vtkIdType pointIds1[4] = { hexIds[0], hexIds[1], hexIds[2], middlePoint };
         output->InsertNextCell(VTK_TETRA, 4, pointIds1);
+        vtkIdType pointIds2[4] = { hexIds[0], hexIds[2], hexIds[3], middlePoint };
         output->InsertNextCell(VTK_TETRA, 4, pointIds2);
+
+        vtkIdType pointIds3[4] = { hexIds[6], hexIds[5], hexIds[4], middlePoint };
         output->InsertNextCell(VTK_TETRA, 4, pointIds3);
+        vtkIdType pointIds4[4] = { hexIds[6], hexIds[4], hexIds[7], middlePoint };
         output->InsertNextCell(VTK_TETRA, 4, pointIds4);
+
+        vtkIdType pointIds5[4] = { hexIds[1], hexIds[5], hexIds[6], middlePoint };
         output->InsertNextCell(VTK_TETRA, 4, pointIds5);
+        vtkIdType pointIds6[4] = { hexIds[1], hexIds[6], hexIds[2], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds6);
+
+        vtkIdType pointIds7[4] = { hexIds[0], hexIds[4], hexIds[5], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds7);
+        vtkIdType pointIds8[4] = { hexIds[0], hexIds[5], hexIds[1], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds8);
+
+        vtkIdType pointIds9[4] = { hexIds[0], hexIds[3], hexIds[7], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds9);
+        vtkIdType pointIds10[4] = { hexIds[0], hexIds[7], hexIds[4], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds10);
+
+        vtkIdType pointIds11[4] = { hexIds[6], hexIds[7], hexIds[3], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds11);
+        vtkIdType pointIds12[4] = { hexIds[6], hexIds[3], hexIds[2], middlePoint };
+        output->InsertNextCell(VTK_TETRA, 4, pointIds12);
       }
     }
   }
@@ -1556,7 +1583,7 @@ void vtkCellTypeSource::GenerateLagrangeCurves(vtkUnstructuredGrid* output, int 
       vtkIdType innerPointId = points->InsertNextPoint(pm.GetData());
       conn[j + 1] = innerPointId;
     }
-    output->InsertNextCell(VTK_LAGRANGE_CURVE, this->CellOrder + 1, &conn[0]);
+    output->InsertNextCell(VTK_LAGRANGE_CURVE, this->CellOrder + 1, conn.data());
   }
 }
 
@@ -1639,8 +1666,8 @@ void vtkCellTypeSource::GenerateLagrangeTris(vtkUnstructuredGrid* output, int ex
         pm = (1.0 - r) * (p3 * s + p0 * (1.0 - s)) + r * (p2 * s + p1 * (1.0 - s));
         this->Locator->InsertUniquePoint(pm.GetData(), ctb[numPtsPerCell - 1]);
       }
-      output->InsertNextCell(VTK_LAGRANGE_TRIANGLE, numPtsPerCell, &cta[0]);
-      output->InsertNextCell(VTK_LAGRANGE_TRIANGLE, numPtsPerCell, &ctb[0]);
+      output->InsertNextCell(VTK_LAGRANGE_TRIANGLE, numPtsPerCell, cta.data());
+      output->InsertNextCell(VTK_LAGRANGE_TRIANGLE, numPtsPerCell, ctb.data());
     }
   }
 }
@@ -1690,7 +1717,7 @@ void vtkCellTypeSource::GenerateLagrangeQuads(vtkUnstructuredGrid* output, int e
           conn[connidx] = innerPointId;
         }
       }
-      output->InsertNextCell(VTK_LAGRANGE_QUADRILATERAL, numPtsPerCell, &conn[0]);
+      output->InsertNextCell(VTK_LAGRANGE_QUADRILATERAL, numPtsPerCell, conn.data());
     }
   }
 }
@@ -1809,7 +1836,7 @@ void vtkCellTypeSource::GenerateLagrangeTets(vtkUnstructuredGrid* output, int ex
             this->Locator->InsertUniquePoint(pm.GetData(), innerPointId);
             conn[14] = innerPointId;
           }
-          output->InsertNextCell(VTK_LAGRANGE_TETRAHEDRON, numPtsPerCell, &conn[0]);
+          output->InsertNextCell(VTK_LAGRANGE_TETRAHEDRON, numPtsPerCell, conn.data());
         }
       }
     }
@@ -1880,7 +1907,7 @@ void vtkCellTypeSource::GenerateLagrangeHexes(vtkUnstructuredGrid* output, int e
             }
           }
         }
-        output->InsertNextCell(VTK_LAGRANGE_HEXAHEDRON, numPtsPerCell, &conn[0]);
+        output->InsertNextCell(VTK_LAGRANGE_HEXAHEDRON, numPtsPerCell, conn.data());
       } // i
     }   // j
   }     // k
@@ -2017,8 +2044,8 @@ void vtkCellTypeSource::GenerateLagrangeWedges(vtkUnstructuredGrid* output, int 
           cta[20] = innerA;
           ctb[20] = innerB;
         }
-        output->InsertNextCell(VTK_LAGRANGE_WEDGE, numPtsPerCell, &cta[0]);
-        output->InsertNextCell(VTK_LAGRANGE_WEDGE, numPtsPerCell, &ctb[0]);
+        output->InsertNextCell(VTK_LAGRANGE_WEDGE, numPtsPerCell, cta.data());
+        output->InsertNextCell(VTK_LAGRANGE_WEDGE, numPtsPerCell, ctb.data());
       }
     }
   }
@@ -2053,7 +2080,7 @@ void vtkCellTypeSource::GenerateBezierCurves(vtkUnstructuredGrid* output, int ex
       vtkIdType innerPointId = points->InsertNextPoint(pm.GetData());
       conn[j + 1] = innerPointId;
     }
-    output->InsertNextCell(VTK_BEZIER_CURVE, this->CellOrder + 1, &conn[0]);
+    output->InsertNextCell(VTK_BEZIER_CURVE, this->CellOrder + 1, conn.data());
   }
 }
 
@@ -2136,8 +2163,8 @@ void vtkCellTypeSource::GenerateBezierTris(vtkUnstructuredGrid* output, int exte
         pm = (1.0 - r) * (p3 * s + p0 * (1.0 - s)) + r * (p2 * s + p1 * (1.0 - s));
         this->Locator->InsertUniquePoint(pm.GetData(), ctb[numPtsPerCell - 1]);
       }
-      output->InsertNextCell(VTK_BEZIER_TRIANGLE, numPtsPerCell, &cta[0]);
-      output->InsertNextCell(VTK_BEZIER_TRIANGLE, numPtsPerCell, &ctb[0]);
+      output->InsertNextCell(VTK_BEZIER_TRIANGLE, numPtsPerCell, cta.data());
+      output->InsertNextCell(VTK_BEZIER_TRIANGLE, numPtsPerCell, ctb.data());
     }
   }
 }
@@ -2187,7 +2214,7 @@ void vtkCellTypeSource::GenerateBezierQuads(vtkUnstructuredGrid* output, int ext
           conn[connidx] = innerPointId;
         }
       }
-      output->InsertNextCell(VTK_BEZIER_QUADRILATERAL, numPtsPerCell, &conn[0]);
+      output->InsertNextCell(VTK_BEZIER_QUADRILATERAL, numPtsPerCell, conn.data());
     }
   }
 }
@@ -2306,7 +2333,7 @@ void vtkCellTypeSource::GenerateBezierTets(vtkUnstructuredGrid* output, int exte
             this->Locator->InsertUniquePoint(pm.GetData(), innerPointId);
             conn[14] = innerPointId;
           }
-          output->InsertNextCell(VTK_BEZIER_TETRAHEDRON, numPtsPerCell, &conn[0]);
+          output->InsertNextCell(VTK_BEZIER_TETRAHEDRON, numPtsPerCell, conn.data());
         }
       }
     }
@@ -2377,7 +2404,7 @@ void vtkCellTypeSource::GenerateBezierHexes(vtkUnstructuredGrid* output, int ext
             }
           }
         }
-        output->InsertNextCell(VTK_BEZIER_HEXAHEDRON, numPtsPerCell, &conn[0]);
+        output->InsertNextCell(VTK_BEZIER_HEXAHEDRON, numPtsPerCell, conn.data());
       } // i
     }   // j
   }     // k
@@ -2514,8 +2541,8 @@ void vtkCellTypeSource::GenerateBezierWedges(vtkUnstructuredGrid* output, int ex
           cta[20] = innerA;
           ctb[20] = innerB;
         }
-        output->InsertNextCell(VTK_BEZIER_WEDGE, numPtsPerCell, &cta[0]);
-        output->InsertNextCell(VTK_BEZIER_WEDGE, numPtsPerCell, &ctb[0]);
+        output->InsertNextCell(VTK_BEZIER_WEDGE, numPtsPerCell, cta.data());
+        output->InsertNextCell(VTK_BEZIER_WEDGE, numPtsPerCell, ctb.data());
       }
     }
   }
@@ -2589,3 +2616,4 @@ void vtkCellTypeSource::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "OutputPrecision: " << this->OutputPrecision << "\n";
   os << indent << "PolynomialFieldOrder: " << this->PolynomialFieldOrder << "\n";
 }
+VTK_ABI_NAMESPACE_END

@@ -28,6 +28,7 @@
 #include <vector>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPiecewiseFunctionItem);
 
 //------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ vtkPiecewiseFunctionItem::vtkPiecewiseFunctionItem()
 {
   this->PolyLinePen->SetLineType(vtkPen::SOLID_LINE);
   this->PiecewiseFunction = nullptr;
-  this->SetColor(1., 1., 1.);
+  this->SetColorF(1., 1., 1.);
 }
 
 //------------------------------------------------------------------------------
@@ -143,3 +144,4 @@ void vtkPiecewiseFunctionItem::ComputeTexture()
     }
   }
 }
+VTK_ABI_NAMESPACE_END

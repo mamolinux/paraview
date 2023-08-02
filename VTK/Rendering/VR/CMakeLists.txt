@@ -3,9 +3,11 @@ mark_as_advanced(VTK_ENABLE_VR_COLLABORATION)
 
 set(classes
   vtkOpenGLAvatar
+  vtkVRCamera
   vtkVRControlsHelper
   vtkVRFollower
   vtkVRHardwarePicker
+  vtkVRHMDCamera
   vtkVRInteractorStyle
   vtkVRMenuRepresentation
   vtkVRMenuWidget
@@ -16,9 +18,6 @@ set(classes
   vtkVRRenderer
   vtkVRRenderWindow
   vtkVRRenderWindowInteractor)
-
-set(headers
-  vtkVRCamera.h)
 
 set(geometry_sources)
 set(geometry_headers)
@@ -61,7 +60,6 @@ endif()
 
 vtk_module_add_module(VTK::RenderingVR
   CLASSES ${classes}
-  HEADERS ${headers}
   SOURCES ${vtk_object_factory_source} ${geometry_sources}
   PRIVATE_HEADERS ${vtk_object_factory_header} ${geometry_headers}
   )
@@ -83,3 +81,4 @@ if (VTK_ENABLE_VR_COLLABORATION)
 
   vtk_module_link(VTK::RenderingVR PRIVATE "${zmq_target}")
 endif ()
+vtk_add_test_mangling(VTK::RenderingVR)

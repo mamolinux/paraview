@@ -22,8 +22,6 @@
 #include <vtkm/exec/CellLocatorBoundingIntervalHierarchy.h>
 #include <vtkm/exec/CellLocatorMultiplexer.h>
 
-#include <vtkm/worklet/spatialstructure/BoundingIntervalHierarchy.h>
-
 namespace vtkm
 {
 namespace cont
@@ -41,6 +39,7 @@ public:
     vtkm::ListTransform<SupportedCellSets, vtkm::exec::CellLocatorBoundingIntervalHierarchy>;
 
   using ExecObjType = vtkm::ListApply<CellLocatorExecList, vtkm::exec::CellLocatorMultiplexer>;
+  using LastCell = typename ExecObjType::LastCell;
 
   VTKM_CONT
   CellLocatorBoundingIntervalHierarchy(vtkm::IdComponent numPlanes = 4,

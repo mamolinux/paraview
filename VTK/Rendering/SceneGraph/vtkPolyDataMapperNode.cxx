@@ -26,6 +26,7 @@
 #include "vtkProperty.h"
 
 //============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPolyDataMapperNode);
 
 //------------------------------------------------------------------------------
@@ -69,7 +70,7 @@ void vtkPolyDataMapperNode::TransformPoints(
       {
         pos = poly->GetPoints()->GetPoint(fixIndex--);
       }
-    } while (wasNan == true && fixIndex >= 0);
+    } while (wasNan && fixIndex >= 0);
     if (ident)
     {
       _vertices.push_back(pos[0]);
@@ -423,3 +424,4 @@ void vtkPolyDataMapperNode::MakeConnectivity(
     }
   }
 }
+VTK_ABI_NAMESPACE_END

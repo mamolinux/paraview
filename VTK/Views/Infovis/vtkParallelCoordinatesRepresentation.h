@@ -53,6 +53,7 @@
 #include "vtkRenderedRepresentation.h"
 #include "vtkViewsInfovisModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkActor2D;
 class vtkArrayData;
@@ -60,7 +61,6 @@ class vtkAxisActor2D;
 class vtkBivariateLinearTableThreshold;
 class vtkCollection;
 class vtkCoordinate;
-class vtkExtractSelectedPolyDataIds;
 class vtkFieldData;
 class vtkDataArray;
 class vtkDataObject;
@@ -100,8 +100,6 @@ public:
    * Returns the hover text at an x,y location.
    */
   virtual std::string GetHoverString(vtkView* view, int x, int y);
-  VTK_DEPRECATED_IN_9_1_0("Use std::string GetHoverString(vtkView* view, int x, int y)")
-  virtual const char* GetHoverText(vtkView* view, int x, int y);
 
   ///@{
   /**
@@ -399,4 +397,5 @@ private:
   void operator=(const vtkParallelCoordinatesRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

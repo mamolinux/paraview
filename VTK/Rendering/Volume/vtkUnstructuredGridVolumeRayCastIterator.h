@@ -36,6 +36,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingVolumeModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdList;
 class vtkDoubleArray;
 class vtkDataArray;
@@ -76,7 +77,7 @@ public:
   vtkGetVector2Macro(Bounds, double);
   ///@}
 
-  // Descrption:
+  // Description:
   // Set/get the maximum number of intersections returned with a call to
   // GetNextIntersections.  Set to 32 by default.
   vtkSetMacro(MaxNumberOfIntersections, vtkIdType);
@@ -96,4 +97,5 @@ private:
   void operator=(const vtkUnstructuredGridVolumeRayCastIterator&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkUnstructuredGridRayCastIterator_h

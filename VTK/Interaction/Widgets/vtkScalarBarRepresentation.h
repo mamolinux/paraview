@@ -46,6 +46,7 @@
 #include "vtkBorderRepresentation.h"
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkScalarBarActor;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkScalarBarRepresentation : public vtkBorderRepresentation
@@ -81,7 +82,7 @@ public:
    * These methods are necessary to make this representation behave as
    * a vtkProp.
    */
-  vtkTypeBool GetVisibility() override;
+  vtkTypeBool GetVisibility() VTK_FUTURE_CONST override;
   void SetVisibility(vtkTypeBool) override;
   void GetActors2D(vtkPropCollection* collection) override;
   void ReleaseGraphicsResources(vtkWindow* window) override;
@@ -126,4 +127,5 @@ private:
   void operator=(const vtkScalarBarRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkScalarBarRepresentation_h

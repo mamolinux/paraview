@@ -34,6 +34,7 @@
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
+#include "vtkLogger.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
@@ -43,6 +44,7 @@
 
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAttributeClustering2DLayoutStrategy::Internals
 {
 public:
@@ -643,7 +645,7 @@ void vtkAttributeClustering2DLayoutStrategy::ResolveCoincidentVertices()
   giantGrid->Delete();
 
   // Report number of collision operations just for sanity check
-  // vtkWarningMacro("Collision Ops: " << totalCollisionOps);
+  vtkLog(TRACE, "Collision Ops: " << totalCollisionOps);
 }
 
 void vtkAttributeClustering2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
@@ -661,3 +663,4 @@ void vtkAttributeClustering2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent in
   os << indent << "VertexAttribute: " << (this->VertexAttribute ? this->VertexAttribute : "(none)")
      << endl;
 }
+VTK_ABI_NAMESPACE_END

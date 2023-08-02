@@ -19,6 +19,7 @@ PRIVATE_DEPENDS
   VTK::CommonMath
   VTK::CommonSystem
   VTK::CommonTransforms
+  VTK::FiltersGeometry
   VTK::fmt
 TEST_DEPENDS
   VTK::FiltersExtraction
@@ -40,4 +41,5 @@ TEST_DEPENDS
   VTK::RenderingOpenGL2
   VTK::TestingRendering
 TEST_OPTIONAL_DEPENDS
+  VTK::AcceleratorsVTKmFilters
   VTK::IOIOSS

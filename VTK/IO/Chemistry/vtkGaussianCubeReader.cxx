@@ -27,7 +27,6 @@
 #include "vtkTransform.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnsignedIntArray.h"
-#include <vtksys/SystemTools.hxx>
 
 #include <vtksys/SystemTools.hxx>
 
@@ -35,6 +34,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGaussianCubeReader);
 
 //------------------------------------------------------------------------------
@@ -393,3 +393,4 @@ int vtkGaussianCubeReader::FillOutputPortInformation(int port, vtkInformation* i
   info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkImageData");
   return 1;
 }
+VTK_ABI_NAMESPACE_END

@@ -29,8 +29,9 @@
 
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkCompiler.h"
-#include "vtkLegacy.h"
+#include "vtkOptions.h"
 #include "vtkSystemIncludes.h"
+#include "vtksys/SystemTools.hxx"
 #include <type_traits> // for std::underlying type.
 #include <typeinfo>
 
@@ -43,6 +44,12 @@
 #if !defined(__clang__) && defined(__GNUC__) &&                                                    \
   (__GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 8))
 #error VTK requires GCC 4.8 or newer
+#endif
+
+#if VTK_USE_FUTURE_CONST
+#define VTK_FUTURE_CONST const
+#else
+#define VTK_FUTURE_CONST
 #endif
 
 // Convert a macro representing a value to a string.
@@ -72,10 +79,9 @@
   (((type) == VTK_DOUBLE) ? "double" :                                                             \
   (((type) == VTK_ID_TYPE) ? "idtype" :                                                            \
   (((type) == VTK_STRING) ? "string" :                                                             \
-  (((type) == VTK_UNICODE_STRING) ? "unicode string" :                                             \
   (((type) == VTK_VARIANT) ? "variant" :                                                           \
   (((type) == VTK_OBJECT) ? "object" :                                                             \
-  "Undefined"))))))))))))))))))))
+  "Undefined")))))))))))))))))))
 // clang-format on
 
 /* Various compiler-specific performance hints. */
@@ -122,7 +128,17 @@
 #define vtkSetMacro(name, type)                                                                    \
   virtual void Set##name(type _arg)                                                                \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " #name " to " << _arg);  \
+    vtkDebugMacro(<< " setting " #name " to " << _arg);                                            \
+    if (this->name != _arg)                                                                        \
+    {                                                                                              \
+      this->name = _arg;                                                                           \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }
+#define vtkSetMacroOverride(name, type)                                                            \
+  void Set##name(type _arg) override                                                               \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to " << _arg);                                            \
     if (this->name != _arg)                                                                        \
     {                                                                                              \
       this->name = _arg;                                                                           \
@@ -134,10 +150,9 @@
 // Get built-in type.  Creates member Get"name"() (e.g., GetVisibility());
 //
 #define vtkGetMacro(name, type)                                                                    \
-  virtual type Get##name()                                                                         \
+  virtual type Get##name() VTK_FUTURE_CONST                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " of "       \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " of " << this->name);                                    \
     return this->name;                                                                             \
   }
 
@@ -148,7 +163,18 @@
 #define vtkSetEnumMacro(name, enumType)                                                            \
   virtual void Set##name(enumType _arg)                                                            \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " #name " to "            \
+    vtkDebugMacro(<< " setting " #name " to "                                                      \
+                  << static_cast<std::underlying_type<enumType>::type>(_arg));                     \
+    if (this->name != _arg)                                                                        \
+    {                                                                                              \
+      this->name = _arg;                                                                           \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }
+#define vtkSetEnumMacroOverride(name, enumType)                                                    \
+  void Set##name(enumType _arg) override                                                           \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to "                                                      \
                   << static_cast<std::underlying_type<enumType>::type>(_arg));                     \
     if (this->name != _arg)                                                                        \
     {                                                                                              \
@@ -164,7 +190,7 @@
 #define vtkGetEnumMacro(name, enumType)                                                            \
   virtual enumType Get##name() const                                                               \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " of "       \
+    vtkDebugMacro(<< " returning " #name " of "                                                    \
                   << static_cast<std::underlying_type<enumType>::type>(this->name));               \
     return this->name;                                                                             \
   }
@@ -175,17 +201,20 @@
 //
 #define vtkSetStringMacro(name)                                                                    \
   virtual void Set##name(const char* _arg) vtkSetStringBodyMacro(name, _arg)
+#define vtkSetStringMacroOverride(name)                                                            \
+  void Set##name(const char* _arg) vtkSetStringBodyMacro(name, _arg) override
 
 // Set a file path, like vtkSetStringMacro but with VTK_FILEPATH hint.
 #define vtkSetFilePathMacro(name)                                                                  \
   virtual void Set##name(VTK_FILEPATH const char* _arg) vtkSetStringBodyMacro(name, _arg)
+#define vtkSetFilePathMacroOverride(name)                                                          \
+  void Set##name(VTK_FILEPATH const char* _arg) vtkSetStringBodyMacro(name, _arg) override
 
 // This macro defines a body of set string macro. It can be used either in
 // the header file using vtkSetStringMacro or in the implementation.
 #define vtkSetStringBodyMacro(name, _arg)                                                          \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to "         \
-                  << (_arg ? _arg : "(null)"));                                                    \
+    vtkDebugMacro(<< " setting " #name " to " << (_arg ? _arg : "(null)"));                        \
     if (this->name == nullptr && _arg == nullptr)                                                  \
     {                                                                                              \
       return;                                                                                      \
@@ -220,14 +249,15 @@
 #define vtkGetStringMacro(name) virtual char* Get##name() vtkGetStringBodyMacro(name)
 
 // Get a file path, like vtkGetStringMacro but with VTK_FILEPATH hint.
-#define vtkGetFilePathMacro(name) virtual VTK_FILEPATH char* Get##name() vtkGetStringBodyMacro(name)
+#define vtkGetFilePathMacro(name)                                                                  \
+  virtual VTK_FILEPATH VTK_FUTURE_CONST char* Get##name()                                          \
+    VTK_FUTURE_CONST vtkGetStringBodyMacro(name)
 
 // This macro defines a body of get string macro. It can be used either in
 // the header file using vtkGetStringMacro or in the implementation.
 #define vtkGetStringBodyMacro(name)                                                                \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " of "       \
-                  << (this->name ? this->name : "(null)"));                                        \
+    vtkDebugMacro(<< " returning " #name " of " << (this->name ? this->name : "(null)"));          \
     return this->name;                                                                             \
   }
 
@@ -237,11 +267,40 @@
 #define vtkSetStdStringFromCharMacro(name)                                                         \
   virtual void Set##name(const char* arg)                                                          \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to "         \
-                  << (arg ? arg : "(null)"));                                                      \
+    vtkDebugMacro(<< " setting " #name " to " << (arg ? arg : "(null)"));                          \
     if (arg)                                                                                       \
     {                                                                                              \
+      if (this->name == arg)                                                                       \
+      {                                                                                            \
+        return;                                                                                    \
+      }                                                                                            \
       this->name = arg;                                                                            \
+    }                                                                                              \
+    else if (this->name.empty())                                                                   \
+    {                                                                                              \
+      return;                                                                                      \
+    }                                                                                              \
+    else                                                                                           \
+    {                                                                                              \
+      this->name.clear();                                                                          \
+    }                                                                                              \
+    this->Modified();                                                                              \
+  }
+#define vtkSetStdStringFromCharMacroOverride(name)                                                 \
+  void Set##name(const char* arg) override                                                         \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to " << (arg ? arg : "(null)"));                          \
+    if (arg)                                                                                       \
+    {                                                                                              \
+      if (this->name == arg)                                                                       \
+      {                                                                                            \
+        return;                                                                                    \
+      }                                                                                            \
+      this->name = arg;                                                                            \
+    }                                                                                              \
+    else if (this->name.empty())                                                                   \
+    {                                                                                              \
+      return;                                                                                      \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
@@ -257,8 +316,7 @@
 #define vtkGetCharFromStdStringMacro(name)                                                         \
   virtual const char* Get##name()                                                                  \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " of "       \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " of " << this->name);                                    \
     return this->name.c_str();                                                                     \
   }
 
@@ -272,8 +330,7 @@
 #define vtkSetClampMacro(name, type, min, max)                                                     \
   virtual void Set##name(type _arg)                                                                \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to "         \
-                  << _arg);                                                                        \
+    vtkDebugMacro(<< " setting " #name " to " << _arg);                                            \
     if (this->name != (_arg < min ? min : (_arg > max ? max : _arg)))                              \
     {                                                                                              \
       this->name = (_arg < min ? min : (_arg > max ? max : _arg));                                 \
@@ -282,6 +339,18 @@
   }                                                                                                \
   virtual type Get##name##MinValue() { return min; }                                               \
   virtual type Get##name##MaxValue() { return max; }
+#define vtkSetClampMacroOverride(name, type, min, max)                                             \
+  void Set##name(type _arg) override                                                               \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to " << _arg);                                            \
+    if (this->name != (_arg < min ? min : (_arg > max ? max : _arg)))                              \
+    {                                                                                              \
+      this->name = (_arg < min ? min : (_arg > max ? max : _arg));                                 \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }                                                                                                \
+  type Get##name##MinValue() override { return min; }                                              \
+  type Get##name##MaxValue() override { return max; }
 
 //
 // This macro defines a body of set object macro. It can be used either in
@@ -292,8 +361,7 @@
 //
 #define vtkSetObjectBodyMacro(name, type, args)                                                    \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to "         \
-                  << args);                                                                        \
+    vtkDebugMacro(<< " setting " #name " to " << args);                                            \
     if (this->name != args)                                                                        \
     {                                                                                              \
       type* tempSGMacroVar = this->name;                                                           \
@@ -316,8 +384,7 @@
 //
 #define vtkSetSmartPointerBodyMacro(name, type, args)                                              \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to "         \
-                  << args);                                                                        \
+    vtkDebugMacro(<< " setting " #name " to " << args);                                            \
     if (this->name != args)                                                                        \
     {                                                                                              \
       this->name = args;                                                                           \
@@ -332,6 +399,8 @@
 //
 #define vtkSetObjectMacro(name, type)                                                              \
   virtual void Set##name(type* _arg) { vtkSetObjectBodyMacro(name, type, _arg); }
+#define vtkSetObjectMacroOverride(name, type)                                                      \
+  void Set##name(type* _arg) override { vtkSetObjectBodyMacro(name, type, _arg); }
 
 //
 // Set pointer to a smart pointer class member.
@@ -340,6 +409,8 @@
 //
 #define vtkSetSmartPointerMacro(name, type)                                                        \
   virtual void Set##name(type* _arg) { vtkSetSmartPointerBodyMacro(name, type, _arg); }
+#define vtkSetSmartPointerMacroOverride(name, type)                                                \
+  void Set##name(type* _arg) override { vtkSetSmartPointerBodyMacro(name, type, _arg); }
 
 //
 // Set pointer to object; uses vtkObject reference counting methodology.
@@ -352,15 +423,15 @@
 // The first one is just for people who already used it.
 #define vtkSetObjectImplementationMacro(class, name, type) vtkCxxSetObjectMacro(class, name, type)
 
-#define vtkCxxSetObjectMacro(class, name, type)                                                    \
-  void class ::Set##name(type* _arg) { vtkSetObjectBodyMacro(name, type, _arg); }
+#define vtkCxxSetObjectMacro(cls, name, type)                                                      \
+  void cls::Set##name(type* _arg) { vtkSetObjectBodyMacro(name, type, _arg); }
 
 //
 // Set pointer to smart pointer.
 // This macro is used to define the implementation.
 //
-#define vtkCxxSetSmartPointerMacro(class, name, type)                                              \
-  void class ::Set##name(type* _arg) { vtkSetSmartPointerBodyMacro(name, type, _arg); }
+#define vtkCxxSetSmartPointerMacro(cls, name, type)                                                \
+  void cls::Set##name(type* _arg) { vtkSetSmartPointerBodyMacro(name, type, _arg); }
 
 //
 // Get pointer to object wrapped in vtkNew.  Creates member Get"name"
@@ -369,8 +440,7 @@
 #define vtkGetNewMacro(name, type)                                                                 \
   virtual type* Get##name()                                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " #name " address "     \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " address " << this->name);                               \
     return this->name;                                                                             \
   }
 
@@ -381,8 +451,7 @@
 #define vtkGetObjectMacro(name, type)                                                              \
   virtual type* Get##name()                                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " #name " address "     \
-                  << static_cast<type*>(this->name));                                              \
+    vtkDebugMacro(<< " returning " #name " address " << static_cast<type*>(this->name));           \
     return this->name;                                                                             \
   }
 
@@ -410,8 +479,7 @@
 #define vtkSetVector2Macro(name, type)                                                             \
   virtual void Set##name(type _arg1, type _arg2)                                                   \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to ("        \
-                  << _arg1 << "," << _arg2 << ")");                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << ")");                   \
     if ((this->name[0] != _arg1) || (this->name[1] != _arg2))                                      \
     {                                                                                              \
       this->name[0] = _arg1;                                                                       \
@@ -420,12 +488,22 @@
     }                                                                                              \
   }                                                                                                \
   void Set##name(const type _arg[2]) { this->Set##name(_arg[0], _arg[1]); }
+#define vtkSetVector2MacroOverride(name, type)                                                     \
+  void Set##name(type _arg1, type _arg2) override                                                  \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << ")");                   \
+    if ((this->name[0] != _arg1) || (this->name[1] != _arg2))                                      \
+    {                                                                                              \
+      this->name[0] = _arg1;                                                                       \
+      this->name[1] = _arg2;                                                                       \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }
 
 #define vtkGetVector2Macro(name, type)                                                             \
   virtual type* Get##name() VTK_SIZEHINT(2)                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " pointer "  \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " pointer " << this->name);                               \
     return this->name;                                                                             \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
@@ -433,8 +511,7 @@
   {                                                                                                \
     _arg1 = this->name[0];                                                                         \
     _arg2 = this->name[1];                                                                         \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = ("       \
-                  << _arg1 << "," << _arg2 << ")");                                                \
+    vtkDebugMacro(<< " returning " #name " = (" << _arg1 << "," << _arg2 << ")");                  \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
   virtual void Get##name(type _arg[2]) { this->Get##name(_arg[0], _arg[1]); }
@@ -442,8 +519,7 @@
 #define vtkSetVector3Macro(name, type)                                                             \
   virtual void Set##name(type _arg1, type _arg2, type _arg3)                                       \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to ("        \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << ")");                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ")");   \
     if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3))          \
     {                                                                                              \
       this->name[0] = _arg1;                                                                       \
@@ -453,12 +529,24 @@
     }                                                                                              \
   }                                                                                                \
   virtual void Set##name(const type _arg[3]) { this->Set##name(_arg[0], _arg[1], _arg[2]); }
+#define vtkSetVector3MacroOverride(name, type)                                                     \
+  void Set##name(type _arg1, type _arg2, type _arg3) override                                      \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ")");   \
+    if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3))          \
+    {                                                                                              \
+      this->name[0] = _arg1;                                                                       \
+      this->name[1] = _arg2;                                                                       \
+      this->name[2] = _arg3;                                                                       \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }                                                                                                \
+  void Set##name(const type _arg[3]) override { this->Set##name(_arg[0], _arg[1], _arg[2]); }
 
 #define vtkGetVector3Macro(name, type)                                                             \
   virtual type* Get##name() VTK_SIZEHINT(3)                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " pointer "  \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " pointer " << this->name);                               \
     return this->name;                                                                             \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
@@ -467,8 +555,7 @@
     _arg1 = this->name[0];                                                                         \
     _arg2 = this->name[1];                                                                         \
     _arg3 = this->name[2];                                                                         \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = ("       \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << ")");                                \
+    vtkDebugMacro(<< " returning " #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << ")");  \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
   virtual void Get##name(type _arg[3]) { this->Get##name(_arg[0], _arg[1], _arg[2]); }
@@ -476,8 +563,8 @@
 #define vtkSetVector4Macro(name, type)                                                             \
   virtual void Set##name(type _arg1, type _arg2, type _arg3, type _arg4)                           \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to ("        \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << ")");                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ","     \
+                  << _arg4 << ")");                                                                \
     if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3) ||        \
       (this->name[3] != _arg4))                                                                    \
     {                                                                                              \
@@ -492,12 +579,30 @@
   {                                                                                                \
     this->Set##name(_arg[0], _arg[1], _arg[2], _arg[3]);                                           \
   }
+#define vtkSetVector4MacroOverride(name, type)                                                     \
+  void Set##name(type _arg1, type _arg2, type _arg3, type _arg4) override                          \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ","     \
+                  << _arg4 << ")");                                                                \
+    if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3) ||        \
+      (this->name[3] != _arg4))                                                                    \
+    {                                                                                              \
+      this->name[0] = _arg1;                                                                       \
+      this->name[1] = _arg2;                                                                       \
+      this->name[2] = _arg3;                                                                       \
+      this->name[3] = _arg4;                                                                       \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }                                                                                                \
+  void Set##name(const type _arg[4]) override                                                      \
+  {                                                                                                \
+    this->Set##name(_arg[0], _arg[1], _arg[2], _arg[3]);                                           \
+  }
 
 #define vtkGetVector4Macro(name, type)                                                             \
   virtual type* Get##name() VTK_SIZEHINT(4)                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " pointer "  \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " pointer " << this->name);                               \
     return this->name;                                                                             \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
@@ -507,8 +612,8 @@
     _arg2 = this->name[1];                                                                         \
     _arg3 = this->name[2];                                                                         \
     _arg4 = this->name[3];                                                                         \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = ("       \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << ")");                \
+    vtkDebugMacro(<< " returning " #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << ","    \
+                  << _arg4 << ")");                                                                \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
   virtual void Get##name(type _arg[4]) { this->Get##name(_arg[0], _arg[1], _arg[2], _arg[3]); }
@@ -516,9 +621,8 @@
 #define vtkSetVector6Macro(name, type)                                                             \
   virtual void Set##name(type _arg1, type _arg2, type _arg3, type _arg4, type _arg5, type _arg6)   \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): setting " << #name " to ("        \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << "," << _arg5 << ","  \
-                  << _arg6 << ")");                                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ","     \
+                  << _arg4 << "," << _arg5 << "," << _arg6 << ")");                                \
     if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3) ||        \
       (this->name[3] != _arg4) || (this->name[4] != _arg5) || (this->name[5] != _arg6))            \
     {                                                                                              \
@@ -535,12 +639,32 @@
   {                                                                                                \
     this->Set##name(_arg[0], _arg[1], _arg[2], _arg[3], _arg[4], _arg[5]);                         \
   }
+#define vtkSetVector6MacroOverride(name, type)                                                     \
+  void Set##name(type _arg1, type _arg2, type _arg3, type _arg4, type _arg5, type _arg6) override  \
+  {                                                                                                \
+    vtkDebugMacro(<< " setting " #name " to (" << _arg1 << "," << _arg2 << "," << _arg3 << ","     \
+                  << _arg4 << "," << _arg5 << "," << _arg6 << ")");                                \
+    if ((this->name[0] != _arg1) || (this->name[1] != _arg2) || (this->name[2] != _arg3) ||        \
+      (this->name[3] != _arg4) || (this->name[4] != _arg5) || (this->name[5] != _arg6))            \
+    {                                                                                              \
+      this->name[0] = _arg1;                                                                       \
+      this->name[1] = _arg2;                                                                       \
+      this->name[2] = _arg3;                                                                       \
+      this->name[3] = _arg4;                                                                       \
+      this->name[4] = _arg5;                                                                       \
+      this->name[5] = _arg6;                                                                       \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }                                                                                                \
+  void Set##name(const type _arg[6]) override                                                      \
+  {                                                                                                \
+    this->Set##name(_arg[0], _arg[1], _arg[2], _arg[3], _arg[4], _arg[5]);                         \
+  }
 
 #define vtkGetVector6Macro(name, type)                                                             \
   virtual type* Get##name() VTK_SIZEHINT(6)                                                        \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " pointer "  \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " pointer " << this->name);                               \
     return this->name;                                                                             \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
@@ -553,9 +677,8 @@
     _arg4 = this->name[3];                                                                         \
     _arg5 = this->name[4];                                                                         \
     _arg6 = this->name[5];                                                                         \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " = ("       \
-                  << _arg1 << "," << _arg2 << "," << _arg3 << "," << _arg4 << "," << _arg5 << ","  \
-                  << _arg6 << ")");                                                                \
+    vtkDebugMacro(<< " returning " #name " = (" << _arg1 << "," << _arg2 << "," << _arg3 << ","    \
+                  << _arg4 << "," << _arg5 << "," << _arg6 << ")");                                \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
   virtual void Get##name(type _arg[6])                                                             \
@@ -588,6 +711,26 @@
       this->Modified();                                                                            \
     }                                                                                              \
   }
+#define vtkSetVectorMacroOverride(name, type, count)                                               \
+  void Set##name(const type data[]) override                                                       \
+  {                                                                                                \
+    int i;                                                                                         \
+    for (i = 0; i < count; i++)                                                                    \
+    {                                                                                              \
+      if (data[i] != this->name[i])                                                                \
+      {                                                                                            \
+        break;                                                                                     \
+      }                                                                                            \
+    }                                                                                              \
+    if (i < count)                                                                                 \
+    {                                                                                              \
+      for (i = 0; i < count; i++)                                                                  \
+      {                                                                                            \
+        this->name[i] = data[i];                                                                   \
+      }                                                                                            \
+      this->Modified();                                                                            \
+    }                                                                                              \
+  }
 
 //
 // Get vector macro defines two methods. One returns pointer to type
@@ -598,8 +741,7 @@
 #define vtkGetVectorMacro(name, type, count)                                                       \
   virtual type* Get##name() VTK_SIZEHINT(count)                                                    \
   {                                                                                                \
-    vtkDebugMacro(<< this->GetClassName() << " (" << this << "): returning " << #name " pointer "  \
-                  << this->name);                                                                  \
+    vtkDebugMacro(<< " returning " #name " pointer " << this->name);                               \
     return this->name;                                                                             \
   }                                                                                                \
   VTK_WRAPEXCLUDE                                                                                  \
@@ -616,6 +758,7 @@
 // This is to avoid vtkObject #include of vtkOutputWindow
 // while vtkOutputWindow #includes vtkObject
 
+VTK_ABI_NAMESPACE_BEGIN
 extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayText(const char*);
 extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayErrorText(const char*);
 extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayWarningText(const char*);
@@ -633,6 +776,7 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayGenericWarningText(
   const char*, int, const char*);
 extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(
   const char*, int, const char*, vtkObject* sourceObj);
+VTK_ABI_NAMESPACE_END
 
 //
 // This macro is used for any output that may not be in an instance method
@@ -647,7 +791,8 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(
       vtkOStreamWrapper::UseEndl(endl);                                                            \
       vtkOStrStreamWrapper vtkmsg;                                                                 \
       vtkmsg << "" x;                                                                              \
-      vtkOutputWindowDisplayGenericWarningText(__FILE__, __LINE__, vtkmsg.str());                  \
+      std::string _filename = vtksys::SystemTools::GetFilenameName(__FILE__);                      \
+      vtkOutputWindowDisplayGenericWarningText(_filename.c_str(), __LINE__, vtkmsg.str());         \
       vtkmsg.rdbuf()->freeze(0);                                                                   \
     }                                                                                              \
   } while (false)
@@ -688,14 +833,15 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(
       vtkObject* _object = const_cast<vtkObject*>(static_cast<const vtkObject*>(self));            \
       if (_object)                                                                                 \
       {                                                                                            \
-        vtkmsg << _object->GetClassName() << " (" << _object << "): ";                             \
+        vtkmsg << _object->GetObjectDescription() << ": ";                                         \
       }                                                                                            \
       else                                                                                         \
       {                                                                                            \
         vtkmsg << "(nullptr): ";                                                                   \
       }                                                                                            \
       vtkmsg << "" x;                                                                              \
-      vtkOutputWindowDisplayErrorText(__FILE__, __LINE__, vtkmsg.str(), _object);                  \
+      std::string _filename = vtksys::SystemTools::GetFilenameName(__FILE__);                      \
+      vtkOutputWindowDisplayErrorText(_filename.c_str(), __LINE__, vtkmsg.str(), _object);         \
       vtkmsg.rdbuf()->freeze(0);                                                                   \
       vtkObject::BreakOnError();                                                                   \
     }                                                                                              \
@@ -719,14 +865,15 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(
       vtkObject* _object = const_cast<vtkObject*>(static_cast<const vtkObject*>(self));            \
       if (_object)                                                                                 \
       {                                                                                            \
-        vtkmsg << _object->GetClassName() << " (" << _object << "): ";                             \
+        vtkmsg << _object->GetObjectDescription() << ": ";                                         \
       }                                                                                            \
       else                                                                                         \
       {                                                                                            \
         vtkmsg << "(nullptr): ";                                                                   \
       }                                                                                            \
       vtkmsg << "" x;                                                                              \
-      vtkOutputWindowDisplayWarningText(__FILE__, __LINE__, vtkmsg.str(), _object);                \
+      std::string _filename = vtksys::SystemTools::GetFilenameName(__FILE__);                      \
+      vtkOutputWindowDisplayWarningText(_filename.c_str(), __LINE__, vtkmsg.str(), _object);       \
       vtkmsg.rdbuf()->freeze(0);                                                                   \
     }                                                                                              \
   } while (false)
@@ -755,14 +902,15 @@ extern VTKCOMMONCORE_EXPORT void vtkOutputWindowDisplayDebugText(
       vtkOStrStreamWrapper vtkmsg;                                                                 \
       if (_object)                                                                                 \
       {                                                                                            \
-        vtkmsg << _object->GetClassName() << " (" << _object << "): ";                             \
+        vtkmsg << _object->GetObjectDescription() << ": ";                                         \
       }                                                                                            \
       else                                                                                         \
       {                                                                                            \
         vtkmsg << "(nullptr): ";                                                                   \
       }                                                                                            \
       vtkmsg << "" x;                                                                              \
-      vtkOutputWindowDisplayDebugText(__FILE__, __LINE__, vtkmsg.str(), _object);                  \
+      std::string _filename = vtksys::SystemTools::GetFilenameName(__FILE__);                      \
+      vtkOutputWindowDisplayDebugText(_filename.c_str(), __LINE__, vtkmsg.str(), _object);         \
       vtkmsg.rdbuf()->freeze(0);                                                                   \
     }                                                                                              \
   } while (false)
@@ -1101,6 +1249,16 @@ public:
 
 #ifndef VTK_FALLTHROUGH
 #define VTK_FALLTHROUGH ((void)0)
+#endif
+
+// XXX(xcode-8)
+// AppleClang first supported thread_local only by Xcode 8, for older Xcodes
+// fall back to the non-standard __thread which is equivalent for many, but
+// not all, cases.  Notably, it has limitations on variable scope.
+#if defined(__apple_build_version__) && (__clang_major__ < 8)
+#define VTK_THREAD_LOCAL _Thread_local
+#else
+#define VTK_THREAD_LOCAL thread_local
 #endif
 
 //----------------------------------------------------------------------------

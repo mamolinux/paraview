@@ -43,6 +43,7 @@
 #include "vtkTextProperty.h"
 #include "vtkViewTheme.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHierarchicalGraphPipeline);
 
 vtkHierarchicalGraphPipeline::vtkHierarchicalGraphPipeline()
@@ -154,7 +155,7 @@ void vtkHierarchicalGraphPipeline::SetLabelVisibility(bool vis)
 
 bool vtkHierarchicalGraphPipeline::GetLabelVisibility()
 {
-  return (this->LabelActor->GetVisibility() ? true : false);
+  return this->LabelActor->GetVisibility() != 0;
 }
 
 void vtkHierarchicalGraphPipeline::SetLabelTextProperty(vtkTextProperty* prop)
@@ -195,7 +196,7 @@ void vtkHierarchicalGraphPipeline::SetVisibility(bool vis)
 
 bool vtkHierarchicalGraphPipeline::GetVisibility()
 {
-  return this->Actor->GetVisibility() ? true : false;
+  return this->Actor->GetVisibility() != 0;
 }
 
 void vtkHierarchicalGraphPipeline::SetSplineType(int type)
@@ -291,3 +292,4 @@ void vtkHierarchicalGraphPipeline::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "HoverArrayName: " << (this->HoverArrayName ? this->HoverArrayName : "(none)")
      << "\n";
 }
+VTK_ABI_NAMESPACE_END

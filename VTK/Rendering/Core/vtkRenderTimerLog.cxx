@@ -20,6 +20,7 @@
 #include <iomanip>
 #include <utility>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkRenderTimerLog);
 
 //------------------------------------------------------------------------------
@@ -39,7 +40,7 @@ void vtkRenderTimerLog::PrintSelf(std::ostream& os, vtkIndent indent)
 }
 
 //------------------------------------------------------------------------------
-bool vtkRenderTimerLog::IsSupported()
+bool vtkRenderTimerLog::IsSupported() VTK_FUTURE_CONST
 {
   return false;
 }
@@ -138,3 +139,4 @@ void vtkRenderTimerLog::Event::Print(
     event.Print(os, thisTime, threshMs, nextIndent);
   }
 }
+VTK_ABI_NAMESPACE_END

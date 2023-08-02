@@ -1,3 +1,34 @@
+paraview (5.11.0+dfsg-2) unstable; urgency=medium
+
+  * Drop build-dep on libnetcdf-cxx-legacy-dev: Closes: #1037814
+  * g++-13.patch:  FTBFS with g++ 13. Closes: #	1038602
+  * Srandards-Version: 4.6.2
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Wed, 02 Aug 2023 16:11:56 +0100
+
+paraview (5.11.0+dfsg-1) unstable; urgency=medium
+
+  * New upstream release
+  * Update build-dep: libfreetype6-dev -> libfreetype-dev
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Sat, 21 Jan 2023 11:41:21 +0000
+
+paraview (5.11.0~rc1+dfsg-1) unstable; urgency=medium
+
+  * New upstream release. Closes: #1010027, #1014787
+    Closes: #998119, #1017349, #641839
+  * Build -O0 to avoid segfaults in c++
+  * Not shipping some catalyst files
+  * Standards-Version: 4.6.1
+  * Point vcs-git: to debian/latest branch
+  * Include patch from Vagrant Cascadian for reproducibility. 
+    Closes: #983584
+  * F3D packaged by François Mazen. Closes: #962728
+  * Closing bug fixed in upstream, Closes: #985009
+  * Lintian: drop dep on python3-minimal in favour of python3
+
+ -- Alastair McKinstry <mckinstry@debian.org>  Wed, 31 Aug 2022 10:47:18 +0100
+
 paraview (5.10.1-2) unstable; urgency=medium
 
   * Team upload.

@@ -65,7 +65,7 @@
  *
  * @warning
  * When sampling polygons of five sides or more, the polygon is triangulated.
- * This can result in variations in point density near tesselation boudaries.
+ * This can result in variations in point density near tessellation boundaries.
  *
  * @sa
  * vtkTriangleFilter vtkImplicitModeller
@@ -79,6 +79,7 @@
 #include "vtkNew.h"                   // for data members
 #include "vtkPolyDataAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSMODELING_EXPORT vtkPolyDataPointSampler : public vtkPolyDataAlgorithm
 {
 public:
@@ -203,4 +204,5 @@ private:
   void operator=(const vtkPolyDataPointSampler&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

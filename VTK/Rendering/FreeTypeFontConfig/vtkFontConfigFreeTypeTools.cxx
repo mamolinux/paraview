@@ -24,6 +24,7 @@
 
 #include <fontconfig/fontconfig.h>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFontConfigFreeTypeTools);
 
 namespace
@@ -184,10 +185,6 @@ bool vtkFontConfigFreeTypeTools::LookupFaceFontConfig(
   FcFontSetDestroy(fontMatches);
   fontMatches = nullptr;
 
-  if (error)
-  {
-    return false;
-  }
-
-  return true;
+  return !error;
 }
+VTK_ABI_NAMESPACE_END

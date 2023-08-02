@@ -232,34 +232,23 @@ void vtkWrapPython_ClassDoc(
     comment = (char*)malloc(n);
     cp = comment;
     *cp = '\0';
+    size_t written = 0;
 
     if (file_info->Description)
     {
-      strcpy(cp, file_info->Description);
-      cp += strlen(cp);
-      *cp++ = '\n';
-      *cp++ = '\n';
-      *cp = '\0';
+      written += snprintf(cp + written, n - written, "%s\n\n", file_info->Description);
     }
 
     if (file_info->Caveats)
     {
-      sprintf(cp, ".SECTION Caveats\n\n");
-      cp += strlen(cp);
-      strcpy(cp, file_info->Caveats);
-      cp += strlen(cp);
-      *cp++ = '\n';
-      *cp++ = '\n';
-      *cp = '\0';
+      written +=
+        snprintf(cp + written, n - written, ".SECTION Caveats\n\n%s\n\n", file_info->Caveats);
     }
 
     if (file_info->SeeAlso)
     {
-      sprintf(cp, ".SECTION See Also\n\n");
-      cp += strlen(cp);
-      strcpy(cp, file_info->SeeAlso);
-      cp += strlen(cp);
-      *cp = '\0';
+      written +=
+        snprintf(cp + written, n - written, ".SECTION See Also\n\n%s\n\n", file_info->SeeAlso);
     }
 
     ccp = vtkWrapText_FormatComment(comment, 70);
@@ -368,7 +357,7 @@ static void vtkWrapPython_GenerateObjectNew(
   }
   else
   {
-    /* use of typeid() matches vtkTypeTemplate */
+    /* use of typeid() matches vtkSetGet ClassName for templated types */
     fprintf(fp, "    typeid(%s).name(),\n", data->Name);
   }
 
@@ -405,8 +394,17 @@ static void vtkWrapPython_GenerateObjectNew(
     }
     else /* superclass is in a different module */
     {
-      fprintf(
-        fp, "  pytype->tp_base = vtkPythonUtil::FindClassTypeObject(\"%s\");\n\n", superclassname);
+      if (strcmp(name, superclassname) == 0)
+      {
+        fprintf(
+          fp, "  pytype->tp_base = vtkPythonUtil::FindBaseTypeObject(\"%s\");\n\n", superclassname);
+      }
+      else /* this occurs if superclass is templated */
+      {
+        /* use of typeid() matches vtkSetGet ClassName for templated types */
+        fprintf(fp, "  pytype->tp_base = vtkPythonUtil::FindBaseTypeObject(typeid(%s).name());\n\n",
+          name);
+      }
     }
   }
 

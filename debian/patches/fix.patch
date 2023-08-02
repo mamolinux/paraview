@@ -5,39 +5,12 @@ Forwarded: no
 
 --- a/VTK/ThirdParty/ioss/vtkioss/Ioss_CodeTypes.h
 +++ b/VTK/ThirdParty/ioss/vtkioss/Ioss_CodeTypes.h
-@@ -59,10 +59,11 @@
- #ifndef MPI_COMM_SELF
- #define MPI_COMM_SELF 0
- #endif
--#ifndef MPI_COMM_WORLD
--#define MPI_COMM_WORLD 0
--using MPI_Comm       = int;
--#endif
+@@ -14,6 +14,8 @@
+ #include <string>
+ #include <vector>
+ 
 +#include <vtk_mpi.h>
-+//#ifndef MPI_COMM_WORLD
-+////#define MPI_COMM_WORLD 0
-+////using MPI_Comm       = int;
-+//#endif
- #endif
- 
- #ifdef SEACAS_HAVE_KOKKOS
---- a/Qt/ApplicationComponents/pqChartSelectionReaction.cxx
-+++ b/Qt/ApplicationComponents/pqChartSelectionReaction.cxx
-@@ -81,7 +81,7 @@
-   }
- 
-   if (update_modifier &&
--    (selectionModifier < vtkContextScene::SELECTION_NONE ||
-+    (selectionModifier < vtkContextScene::SELECTION_DEFAULT ||
-       selectionModifier > vtkContextScene::SELECTION_TOGGLE))
-   {
-     qWarning() << "Invalid selection modifier  " << selectionModifier
-@@ -166,7 +166,7 @@
-       return vtkContextScene::SELECTION_TOGGLE;
-       break;
-     default:
--      return vtkContextScene::SELECTION_NONE;
-+      return vtkContextScene::SELECTION_DEFAULT;
-       break;
-   }
- }
++
+ #if defined(WIN32) || defined(__WIN32__) || defined(_WIN32) || defined(_MSC_VER) ||                \
+     defined(__MINGW32__) || defined(_WIN64) || defined(__MINGW64__)
+ #define __IOSS_WINDOWS__ 1

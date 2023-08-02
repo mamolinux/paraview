@@ -53,12 +53,14 @@ SOFTWARE.
  */
 #ifndef vtkCIEDE2000_h
 #define vtkCIEDE2000_h
-#ifndef __VTK_WRAP__
+
+#include "vtkABINamespace.h"
 
 #include <vector> // needed for std::vector
 
 namespace CIEDE2000
 {
+VTK_ABI_NAMESPACE_BEGIN
 /**
  * Node of the color path
  */
@@ -85,8 +87,8 @@ double GetCIEDeltaE2000(const double lab1[3], const double lab2[3]);
  */
 double GetColorPath(const double rgb1[3], const double rgb2[3], std::vector<Node>& path,
   bool forceExactSupportColors);
+VTK_ABI_NAMESPACE_END
 }
 
-#endif
 #endif
 // VTK-HeaderTest-Exclude: vtkCIEDE2000.h

@@ -26,6 +26,7 @@
 #include "vtkRenderingOpenGL2Module.h" // for export macro
 #include "vtkWeakPointer.h"            // for render context
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderWindow;
 class vtkWindow;
 
@@ -54,7 +55,7 @@ public:
    * Setting the context has the side affect of initializing OpenGL
    * required extensions and allocates an OpenGL name(handle) that is
    * released when the object is destroyed. NOTE: the reference count
-   * to the passed in object is not incremented. Contex must be set
+   * to the passed in object is not incremented. Context must be set
    * prior to other use.
    */
   void SetContext(vtkRenderWindow* win);
@@ -119,4 +120,5 @@ private:
   void operator=(const vtkRenderbuffer&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

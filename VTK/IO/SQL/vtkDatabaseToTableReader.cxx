@@ -29,6 +29,7 @@
 #include "vtkDatabaseToTableReader.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkDatabaseToTableReader::vtkDatabaseToTableReader()
 {
   this->Database = nullptr;
@@ -46,7 +47,7 @@ bool vtkDatabaseToTableReader::SetDatabase(vtkSQLDatabase* db)
     return false;
   }
   this->Database = db;
-  if (this->Database->IsOpen() == false)
+  if (!this->Database->IsOpen())
   {
     vtkErrorMacro(<< "SetDatabase must be passed an open database connection");
     this->Database = nullptr;
@@ -101,3 +102,4 @@ void vtkDatabaseToTableReader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

@@ -21,6 +21,7 @@
 #include "vtkSmartPointer.h"
 #include "vtkXMLDataElement.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLMultiBlockDataWriter);
 //------------------------------------------------------------------------------
 vtkXMLMultiBlockDataWriter::vtkXMLMultiBlockDataWriter() = default;
@@ -111,7 +112,7 @@ int vtkXMLMultiBlockDataWriter::WriteComposite(
       {
         datasetXML->SetAttribute("name", name);
       }
-      vtkStdString fileName = this->CreatePieceFileName(writerIdx);
+      std::string fileName = this->CreatePieceFileName(writerIdx);
 
       this->SetProgressRange(progressRange, writerIdx, toBeWritten);
       if (this->WriteNonCompositeData(curDO, datasetXML, writerIdx, fileName.c_str()))
@@ -130,3 +131,4 @@ void vtkXMLMultiBlockDataWriter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

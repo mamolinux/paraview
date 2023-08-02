@@ -15,12 +15,12 @@
 
 #ifndef vtkOpenGLVolumeGradientOpacityTable_h
 #define vtkOpenGLVolumeGradientOpacityTable_h
-#ifndef __VTK_WRAP__
 
 #include "vtkOpenGLVolumeLookupTable.h"
 #include "vtkRenderingVolumeOpenGL2Module.h" // For export macro
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 
 //----------------------------------------------------------------------------
@@ -48,5 +48,5 @@ private:
   void operator=(const vtkOpenGLVolumeGradientOpacityTable&) = delete;
 };
 
-#endif // __VTK_WRAP__
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLVolumeGradientOpacityTable_h

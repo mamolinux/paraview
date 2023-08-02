@@ -42,6 +42,7 @@
 #include <cmath>
 #include <cstdint>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageReslice);
 vtkCxxSetObjectMacro(vtkImageReslice, InformationInput, vtkImageData);
 vtkCxxSetObjectMacro(vtkImageReslice, ResliceAxes, vtkMatrix4x4);
@@ -1181,7 +1182,7 @@ int vtkImageReslice::RequestInformationBase(
   {
     static_cast<vtkImageInterpolator*>(interpolator)->SetInterpolationMode(interpolationMode);
   }
-  int borderMode = VTK_IMAGE_BORDER_CLAMP;
+  vtkImageBorderMode borderMode = VTK_IMAGE_BORDER_CLAMP;
   borderMode = (this->Wrap ? VTK_IMAGE_BORDER_REPEAT : borderMode);
   borderMode = (this->Mirror ? VTK_IMAGE_BORDER_MIRROR : borderMode);
   interpolator->SetBorderMode(borderMode);
@@ -3082,3 +3083,4 @@ void vtkImageReslice::ThreadedRequestData(vtkInformation* vtkNotUsed(request),
       outExt, threadId, newmat, newtrans);
   }
 }
+VTK_ABI_NAMESPACE_END

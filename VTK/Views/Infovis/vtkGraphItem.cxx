@@ -33,6 +33,7 @@
 
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGraphItem);
 vtkCxxSetObjectMacro(vtkGraphItem, Graph, vtkGraph);
 
@@ -382,7 +383,7 @@ bool vtkGraphItem::MouseMoveEvent(const vtkContextMouseEvent& event)
       this->Tooltip->SetVisible(false);
       return true;
     }
-    vtkStdString text = this->VertexTooltip(v);
+    std::string text = this->VertexTooltip(v);
     if (text.empty())
     {
       this->Tooltip->SetVisible(false);
@@ -497,3 +498,4 @@ void vtkGraphItem::PrintSelf(ostream& os, vtkIndent indent)
   }
   os << "GraphBuildTime: " << this->GraphBuildTime << std::endl;
 }
+VTK_ABI_NAMESPACE_END

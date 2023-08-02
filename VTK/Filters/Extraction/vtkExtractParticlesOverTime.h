@@ -33,6 +33,7 @@
 #include <memory>                       // For smart pointers
 #include <string>                       // For channel array name
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkExtractParticlesOverTimeInternals;
 
 class VTKFILTERSEXTRACTION_EXPORT vtkExtractParticlesOverTime : public vtkDataSetAlgorithm
@@ -68,7 +69,8 @@ protected:
   /**
    * The necessary parts of the standard pipeline update mechanism
    */
-  int RequestInformation(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
+  int RequestInformation(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
   int RequestUpdateExtent(vtkInformation* request, vtkInformationVector** inputVector,
     vtkInformationVector* outputVector) override;
   int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
@@ -83,4 +85,5 @@ private:
   std::shared_ptr<vtkExtractParticlesOverTimeInternals> Internals;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

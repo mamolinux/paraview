@@ -30,9 +30,11 @@
 #define vtkMagnifierRepresentation_h
 
 #include "vtkCoordinate.h"               //Because of the viewport coordinate macro
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPropCollection;
 class vtkPoints;
 class vtkPolyData;
@@ -87,7 +89,7 @@ public:
   vtkPropCollection* GetViewProps() { return this->Props; }
   int HasViewProp(vtkProp*);
   void RemoveViewProp(vtkProp*);
-  void RemoveAllViewProps(void);
+  void RemoveAllViewProps();
   ///@{
 
   ///@{
@@ -118,11 +120,15 @@ public:
   /**
    * Define the various states that the representation can be in.
    */
-  enum _InteractionState
+  enum InteractionStateType
   {
     Invisible = 0,
     Visible
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
   ///@{
   /**
@@ -192,4 +198,5 @@ private:
   void operator=(const vtkMagnifierRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

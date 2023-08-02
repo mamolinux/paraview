@@ -34,6 +34,7 @@
 #include "vtkImageData.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkLogger.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
@@ -41,6 +42,7 @@
 #include "vtkSmartPointer.h"
 #include "vtkTree.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCommunity2DLayoutStrategy);
 
 // Cool-down function.
@@ -586,7 +588,7 @@ void vtkCommunity2DLayoutStrategy::ResolveCoincidentVertices()
   giantGrid->Delete();
 
   // Report number of collision operations just for sanity check
-  // vtkWarningMacro("Collision Ops: " << totalCollisionOps);
+  vtkLog(TRACE, "Collision Ops: " << totalCollisionOps);
 }
 
 void vtkCommunity2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
@@ -605,3 +607,4 @@ void vtkCommunity2DLayoutStrategy::PrintSelf(ostream& os, vtkIndent indent)
      << endl;
   os << indent << "CommunityStrength: " << this->CommunityStrength << endl;
 }
+VTK_ABI_NAMESPACE_END

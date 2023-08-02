@@ -28,7 +28,9 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include "vtkPropPicker.h"
 #include "vtkRenderingVRModule.h" // For export macro
+#include "vtkSmartPointer.h"      // for ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkSelection;
 
 class VTKRENDERINGVR_EXPORT vtkVRHardwarePicker : public vtkPropPicker
@@ -46,18 +48,20 @@ public:
   virtual int PickProp(double selectionPt[3], double eventWorldOrientation[4],
     vtkRenderer* renderer, vtkPropCollection* pickfrom, bool actorPassOnly);
 
-  vtkGetObjectMacro(Selection, vtkSelection);
+  // return the latest selection
+  vtkSelection* GetSelection();
 
 protected:
   vtkVRHardwarePicker() = default;
   ~vtkVRHardwarePicker() override = default;
 
   void Initialize() override;
-  vtkSelection* Selection = nullptr;
+  vtkSmartPointer<vtkSelection> Selection;
 
 private:
   vtkVRHardwarePicker(const vtkVRHardwarePicker&) = delete;
   void operator=(const vtkVRHardwarePicker&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

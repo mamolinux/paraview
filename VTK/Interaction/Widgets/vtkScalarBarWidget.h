@@ -38,6 +38,7 @@
 #include "vtkBorderWidget.h"
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkScalarBarActor;
 class vtkScalarBarRepresentation;
 
@@ -88,6 +89,12 @@ public:
    */
   void CreateDefaultRepresentation() override;
 
+  /**
+   * Reimplement ProcessEvents to use vtkAbstractWidget instead of vtkBorderWidget,
+   * for interaction with the scalar bar, even when the scalar bar's position is not AnyLocation.
+   */
+  vtkTypeBool GetProcessEvents() override;
+
 protected:
   vtkScalarBarWidget();
   ~vtkScalarBarWidget() override;
@@ -105,4 +112,5 @@ private:
   void operator=(const vtkScalarBarWidget&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

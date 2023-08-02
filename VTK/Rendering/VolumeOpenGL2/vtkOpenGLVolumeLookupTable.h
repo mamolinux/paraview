@@ -23,12 +23,12 @@ Copyright and License information
 
 #ifndef vtkOpenGLVolumeLookupTable_h
 #define vtkOpenGLVolumeLookupTable_h
-#ifndef __VTK_WRAP__
 
 #include "vtkObject.h"
 #include "vtkRenderingVolumeOpenGL2Module.h" // For export macro
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 class vtkTextureObject;
 class vtkWindow;
@@ -121,5 +121,5 @@ private:
   void operator=(const vtkOpenGLVolumeLookupTable&) = delete;
 };
 
-#endif //__VTK_WRAP__
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLVolumeLookupTable_h

@@ -28,6 +28,7 @@
 
 #include "vtkCommonInformationKeyManager.h" // Manage instances of this type.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkVariant;
 
 class VTKCOMMONCORE_EXPORT vtkInformationVariantKey : public vtkInformationKey
@@ -44,7 +45,7 @@ public:
    * name and a location. This method is provided for wrappers. Use the
    * constructor directly from C++ instead.
    */
-  static vtkInformationVariantKey* MakeKey(const char* name, const char* location)
+  static VTK_NEWINSTANCE vtkInformationVariantKey* MakeKey(const char* name, const char* location)
   {
     return new vtkInformationVariantKey(name, location);
   }
@@ -83,4 +84,5 @@ private:
   void operator=(const vtkInformationVariantKey&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

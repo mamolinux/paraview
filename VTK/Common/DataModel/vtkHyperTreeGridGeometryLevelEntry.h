@@ -36,8 +36,6 @@
 #ifndef vtkHyperTreeGridGeometryLevelEntry_h
 #define vtkHyperTreeGridGeometryLevelEntry_h
 
-#ifndef __VTK_WRAP__
-
 #include "assert.h"
 
 #include "vtkObject.h"
@@ -46,6 +44,7 @@
 #include "vtkHyperTreeGridNonOrientedGeometryCursor.h"
 #include "vtkHyperTreeGridOrientedGeometryCursor.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHyperTree;
 class vtkHyperTreeGrid;
 
@@ -266,7 +265,6 @@ private:
   double Origin[3];
 };
 
-#endif // __VTK_WRAP__
-
+VTK_ABI_NAMESPACE_END
 #endif // vtkHyperTreeGridGeometryLevelEntry
 // VTK-HeaderTest-Exclude: vtkHyperTreeGridGeometryLevelEntry.h

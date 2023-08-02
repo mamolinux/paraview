@@ -30,6 +30,7 @@
 #include <set>
 #include <utility>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMoleculeAppend);
 
 //------------------------------------------------------------------------------
@@ -85,6 +86,10 @@ int vtkMoleculeAppend::RequestData(
   // Process each input
   for (int idx = 0; idx < this->GetNumberOfInputConnections(0); ++idx)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkMolecule* input = vtkMolecule::GetData(inputVector[0], idx);
 
     // --------------------
@@ -282,3 +287,4 @@ bool vtkMoleculeAppend::CheckArrays(vtkAbstractArray* array1, vtkAbstractArray* 
 
   return true;
 }
+VTK_ABI_NAMESPACE_END

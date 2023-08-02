@@ -26,6 +26,7 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkXMLPStructuredDataReader::vtkXMLPStructuredDataReader()
 {
   this->ExtentSplitter = vtkExtentSplitter::New();
@@ -426,9 +427,10 @@ int vtkXMLPStructuredDataReader::ComputePieceSubExtents()
       }
     }
     e_with_warning_C4701 << "The UpdateExtent cannot be filled.";
-    vtkErrorMacro(<< e_with_warning_C4701.str().c_str());
+    vtkErrorMacro(<< e_with_warning_C4701.str());
     return 0;
   }
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

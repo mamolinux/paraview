@@ -17,6 +17,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkRenderWindowInteractor.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkEvent);
 
 vtkEvent::vtkEvent()
@@ -36,14 +37,7 @@ vtkEvent::~vtkEvent()
 // Comparison against event with no modifiers
 bool vtkEvent::operator==(unsigned long VTKEvent)
 {
-  if (this->EventId == VTKEvent)
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  return this->EventId == VTKEvent;
 }
 
 // Comparison against event with modifiers
@@ -138,3 +132,4 @@ void vtkEvent::PrintSelf(ostream& os, vtkIndent indent)
     os << this->KeySym << "\n";
   }
 }
+VTK_ABI_NAMESPACE_END

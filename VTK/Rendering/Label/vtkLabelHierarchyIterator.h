@@ -31,8 +31,8 @@
 #include "vtkObject.h"
 #include "vtkRenderingLabelModule.h" // For export macro
 #include "vtkStdString.h"            // for std string
-#include "vtkUnicodeString.h"        // for unicode string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdTypeArray;
 class vtkLabelHierarchy;
 class vtkPolyData;
@@ -85,12 +85,6 @@ public:
    * Retrieves the current label string.
    */
   virtual vtkStdString GetLabel();
-
-  /**
-   * Retrieves the current label as a unicode string.
-   */
-  VTK_DEPRECATED_IN_9_1_0("Use virtual vtkStdString GetLabel()")
-  virtual vtkUnicodeString GetUnicodeLabel();
 
   /**
    * Retrieves the current label orientation.
@@ -171,4 +165,5 @@ private:
   void operator=(const vtkLabelHierarchyIterator&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkLabelHierarchyIterator_h

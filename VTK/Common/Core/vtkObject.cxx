@@ -22,9 +22,11 @@
 #include "vtkWeakPointer.h"
 
 #include <algorithm>
+#include <sstream>
 #include <vector>
 
 // Initialize static member that controls warning display
+VTK_ABI_NAMESPACE_BEGIN
 static int vtkObjectGlobalWarningDisplay = 1;
 
 //------------------------------------------------------------------------------
@@ -102,8 +104,7 @@ class vtkSubjectHelper
 {
 public:
   vtkSubjectHelper()
-    : ListModified(0)
-    , Focus1(nullptr)
+    : Focus1(nullptr)
     , Focus2(nullptr)
     , Start(nullptr)
     , Count(1)
@@ -133,7 +134,17 @@ public:
   }
   void PrintSelf(ostream& os, vtkIndent indent);
 
-  int ListModified;
+  // the InvokeEvent method iterates over a list of observers and invokes
+  // callbacks which can invalidate the current or next observer. To handle
+  // this we keep track of if something has modified the list of observers.
+  // As a observer callback can inturn invoke other callbacks we may end up
+  // with multiple depths of recursion and we need to know if the
+  // "iterators" being used need to be invalidated. So we keep a stack (a
+  // vector) of indicators if the list has been modified. When something
+  // modifies the list the entire vector is marked as true (modified). Each
+  // depth of recursion then resets its entry in LostModified to false as it
+  // resets its iteration.
+  std::vector<bool> ListModified;
 
   // This is to support the GrabFocus() methods found in vtkInteractorObserver.
   vtkCommand* Focus1;
@@ -171,7 +182,7 @@ vtkObject::~vtkObject()
 
   // warn user if reference counting is on and the object is being referenced
   // by another object
-  if (this->ReferenceCount > 0)
+  if (this->GetReferenceCount() > 0)
   {
     vtkErrorMacro(<< "Trying to delete object with non-zero reference count.");
   }
@@ -351,7 +362,10 @@ void vtkSubjectHelper::RemoveObserver(unsigned long tag)
     }
   }
 
-  this->ListModified = 1;
+  if (!this->ListModified.empty())
+  {
+    this->ListModified.assign(this->ListModified.size(), true);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -387,7 +401,10 @@ void vtkSubjectHelper::RemoveObservers(unsigned long event)
     }
   }
 
-  this->ListModified = 1;
+  if (!this->ListModified.empty())
+  {
+    this->ListModified.assign(this->ListModified.size(), true);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -423,7 +440,10 @@ void vtkSubjectHelper::RemoveObservers(unsigned long event, vtkCommand* cmd)
     }
   }
 
-  this->ListModified = 1;
+  if (!this->ListModified.empty())
+  {
+    this->ListModified.assign(this->ListModified.size(), true);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -438,6 +458,11 @@ void vtkSubjectHelper::RemoveAllObservers()
     elem = next;
   }
   this->Start = nullptr;
+
+  if (!this->ListModified.empty())
+  {
+    this->ListModified.assign(this->ListModified.size(), true);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -479,12 +504,11 @@ int vtkSubjectHelper::InvokeEvent(unsigned long event, void* callData, vtkObject
   // sure that the iteration over the observers goes smoothly, we capture any
   // change to the list with the ListModified ivar.  However, an observer may
   // also do something that causes another event to be invoked in this object.
-  // That means that this method will be called recursively, which means that we
-  // will obliterate the ListModified flag that the first call is relying on.
-  // To get around this, save the previous ListModified value on the stack and
-  // then restore it before leaving.
-  int saveListModified = this->ListModified;
-  this->ListModified = 0;
+  // That means that this method will be called recursively, which is why we use
+  // a std::vector to store ListModified where the size of the vector is equal
+  // to the depth of recursion. We always push upon entry to this method and
+  // pop before returning.
+  this->ListModified.push_back(false);
 
   // We also need to save what observers we have called on the stack (lest it
   // get overridden in the event invocation).  Also make sure that we do not
@@ -539,12 +563,12 @@ int vtkSubjectHelper::InvokeEvent(unsigned long event, void* callData, vtkObject
         command->UnRegister();
       }
     }
-    if (this->ListModified)
+    if (this->ListModified.back())
     {
       vtkGenericWarningMacro(
         << "Passive observer should not call AddObserver or RemoveObserver in callback.");
       elem = this->Start;
-      this->ListModified = 0;
+      this->ListModified.back() = false;
     }
     else
     {
@@ -583,16 +607,16 @@ int vtkSubjectHelper::InvokeEvent(unsigned long event, void* callData, vtkObject
           if (command->GetAbortFlag())
           {
             command->UnRegister();
-            this->ListModified = saveListModified;
+            this->ListModified.pop_back();
             return 1;
           }
           command->UnRegister();
         }
       }
-      if (this->ListModified)
+      if (this->ListModified.back())
       {
         elem = this->Start;
-        this->ListModified = 0;
+        this->ListModified.back() = false;
       }
       else
       {
@@ -629,16 +653,16 @@ int vtkSubjectHelper::InvokeEvent(unsigned long event, void* callData, vtkObject
           if (command->GetAbortFlag())
           {
             command->UnRegister();
-            this->ListModified = saveListModified;
+            this->ListModified.pop_back();
             return 1;
           }
           command->UnRegister();
         }
       }
-      if (this->ListModified)
+      if (this->ListModified.back())
       {
         elem = this->Start;
-        this->ListModified = 0;
+        this->ListModified.back() = false;
       }
       else
       {
@@ -647,7 +671,7 @@ int vtkSubjectHelper::InvokeEvent(unsigned long event, void* callData, vtkObject
     }
   }
 
-  this->ListModified = saveListModified;
+  this->ListModified.pop_back();
   return 0;
 }
 
@@ -864,14 +888,17 @@ void vtkObject::Modified()
 void vtkObject::RegisterInternal(vtkObjectBase* o, vtkTypeBool check)
 {
   // Print debugging messages.
+  // TODO: This debug print is the only reason `RegisterInternal` is virtual.
+  // Look into moving this into `vtkObjectBase` or to some other mechanism and
+  // making the method non-virtual in the future.
   if (o)
   {
     vtkDebugMacro(<< "Registered by " << o->GetClassName() << " (" << o
-                  << "), ReferenceCount = " << this->ReferenceCount + 1);
+                  << "), ReferenceCount = " << this->GetReferenceCount() + 1);
   }
   else
   {
-    vtkDebugMacro(<< "Registered by nullptr, ReferenceCount = " << this->ReferenceCount + 1);
+    vtkDebugMacro(<< "Registered by nullptr, ReferenceCount = " << this->GetReferenceCount() + 1);
   }
 
   // Increment the reference count.
@@ -882,28 +909,32 @@ void vtkObject::RegisterInternal(vtkObjectBase* o, vtkTypeBool check)
 void vtkObject::UnRegisterInternal(vtkObjectBase* o, vtkTypeBool check)
 {
   // Print debugging messages.
+  // TODO: This debug print is the only reason `UnRegisterInternal` is virtual.
+  // Look into moving this into `vtkObjectBase` or to some other mechanism and
+  // making the method non-virtual in the future.
   if (o)
   {
     vtkDebugMacro(<< "UnRegistered by " << o->GetClassName() << " (" << o
-                  << "), ReferenceCount = " << (this->ReferenceCount - 1));
+                  << "), ReferenceCount = " << (this->GetReferenceCount() - 1));
   }
   else
   {
-    vtkDebugMacro(<< "UnRegistered by nullptr, ReferenceCount = " << (this->ReferenceCount - 1));
-  }
-
-  if (this->ReferenceCount == 1)
-  {
-    // The reference count is 1, so the object is about to be deleted.
-    // Invoke the delete event.
-    this->InvokeEvent(vtkCommand::DeleteEvent, nullptr);
-
-    // Clean out observers prior to entering destructor
-    this->RemoveAllObservers();
+    vtkDebugMacro(<< "UnRegistered by nullptr, ReferenceCount = "
+                  << (this->GetReferenceCount() - 1));
   }
 
   // Decrement the reference count.
   this->Superclass::UnRegisterInternal(o, check);
+}
+
+//------------------------------------------------------------------------------
+void vtkObject::ObjectFinalize()
+{
+  // The object is about to be deleted. Invoke the delete event.
+  this->InvokeEvent(vtkCommand::DeleteEvent, nullptr);
+
+  // Clean out observers prior to entering destructor
+  this->RemoveAllObservers();
 }
 
 //------------------------------------------------------------------------------
@@ -952,3 +983,30 @@ unsigned long vtkObject::AddTemplatedObserver(
   command->Delete();
   return id;
 }
+
+//------------------------------------------------------------------------------
+void vtkObject::SetObjectName(const std::string& objectName)
+{
+  vtkDebugMacro(<< vtkObjectBase::GetObjectDescription() << "set object name to '" << objectName
+                << "'");
+  this->ObjectName = objectName;
+}
+
+//------------------------------------------------------------------------------
+std::string vtkObject::GetObjectName() const
+{
+  return this->ObjectName;
+}
+
+//------------------------------------------------------------------------------
+std::string vtkObject::GetObjectDescription() const
+{
+  std::stringstream s;
+  s << this->Superclass::GetObjectDescription();
+  if (!this->ObjectName.empty())
+  {
+    s << " '" << this->ObjectName << "'";
+  }
+  return s.str();
+}
+VTK_ABI_NAMESPACE_END

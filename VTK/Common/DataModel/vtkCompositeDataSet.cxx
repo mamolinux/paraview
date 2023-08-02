@@ -15,17 +15,18 @@
 #include "vtkCompositeDataSet.h"
 
 #include "vtkBoundingBox.h"
+#include "vtkCompositeDataIterator.h"
 #include "vtkCompositeDataSetRange.h"
 #include "vtkDataSet.h"
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
 #include "vtkInformationStringKey.h"
 #include "vtkInformationVector.h"
+#include "vtkLegacy.h"
 #include "vtkObjectFactory.h"
 #include "vtkSmartPointer.h"
 
-#include <numeric>
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkInformationKeyMacro(vtkCompositeDataSet, NAME, String);
 vtkInformationKeyMacro(vtkCompositeDataSet, CURRENT_PROCESS_CAN_LOAD_BLOCK, Integer);
 
@@ -50,36 +51,22 @@ vtkCompositeDataSet* vtkCompositeDataSet::GetData(vtkInformationVector* v, int i
 //------------------------------------------------------------------------------
 void vtkCompositeDataSet::CopyStructure(vtkCompositeDataSet* input)
 {
-  if (input != this)
-  {
-    // copy data-information and other common stuff by calling
-    // superclass' ShallowCopy.
-    this->Superclass::ShallowCopy(input);
-  }
+  // copy data-information and other common stuff by calling
+  // superclass' ShallowCopy.
+  this->Superclass::ShallowCopy(input);
 }
 
 //------------------------------------------------------------------------------
-void vtkCompositeDataSet::ShallowCopy(vtkDataObject* src)
+void vtkCompositeDataSet::CompositeShallowCopy(vtkCompositeDataSet* src)
 {
-  if (src == this)
-  {
-    return;
-  }
-
   this->Superclass::ShallowCopy(src);
-  this->Modified();
 }
 
 //------------------------------------------------------------------------------
-void vtkCompositeDataSet::DeepCopy(vtkDataObject* src)
+void vtkCompositeDataSet::RecursiveShallowCopy(vtkDataObject* src)
 {
-  if (src == this)
-  {
-    return;
-  }
-
-  this->Superclass::DeepCopy(src);
-  this->Modified();
+  VTK_LEGACY_REPLACED_BODY(RecursiveShallowCopy, "VTK 9.3", ShallowCopy);
+  this->ShallowCopy(src);
 }
 
 //------------------------------------------------------------------------------
@@ -128,7 +115,7 @@ vtkIdType vtkCompositeDataSet::GetNumberOfElements(int type)
   {
     assert(vtkCompositeDataSet::SafeDownCast(block) == nullptr && block != nullptr);
     numElements += block->GetNumberOfElements(type);
-  };
+  }
 
   // Call superclass to ensure we don't miss field data tuples.
   return numElements += this->Superclass::GetNumberOfElements(type);
@@ -152,7 +139,23 @@ void vtkCompositeDataSet::GetBounds(double bounds[6])
 }
 
 //------------------------------------------------------------------------------
+vtkDataObject* vtkCompositeDataSet::GetDataSet(unsigned int flatIndex)
+{
+  vtkSmartPointer<vtkCompositeDataIterator> iter;
+  iter.TakeReference(this->NewIterator());
+  for (iter->GoToFirstItem(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
+  {
+    if (iter->GetCurrentFlatIndex() == flatIndex)
+    {
+      return vtkDataSet::SafeDownCast(iter->GetCurrentDataObject());
+    }
+  }
+  return nullptr;
+}
+
+//------------------------------------------------------------------------------
 void vtkCompositeDataSet::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

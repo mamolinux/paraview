@@ -53,15 +53,14 @@ PURPOSE.  See the above copyright notice for more information.
 #define vtkOpenVRRenderWindow_h
 
 #include "vtkEventData.h"             // for enums
-#include "vtkOpenGLHelper.h"          // used for ivars
 #include "vtkOpenVROverlay.h"         // used for ivars
 #include "vtkRenderingOpenVRModule.h" // For export macro
 #include "vtkSmartPointer.h"          // used for ivars
 #include "vtkVRRenderWindow.h"
 
-#include "vtk_glew.h" // used for methods
-#include <openvr.h>   // for ivars
+#include <openvr.h> // for ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMatrix4x4;
 class vtkOpenVRModel;
 
@@ -125,15 +124,6 @@ public:
    */
   vtkGetSmartPointerMacro(DashboardOverlay, vtkOpenVROverlay);
 
-  //@{
-  /**
-   * Set/Get the visibility of the base stations. Defaults to false
-   */
-  vtkGetMacro(BaseStationVisibility, bool);
-  vtkSetMacro(BaseStationVisibility, bool);
-  vtkBooleanMacro(BaseStationVisibility, bool);
-  //@}
-
   /**
    * Update the HMD pose based on hardware pose and physical to world transform.
    * VR camera properties are directly modified based on physical to world to
@@ -144,7 +134,7 @@ public:
   /**
    * Convert an OpenVR pose struct to a vtkMatrix4x4 object.
    */
-  void CreateMatrixFromVrPose(vtkMatrix4x4* result, const vr::TrackedDevicePose_t& vrPose);
+  void SetMatrixFromOpenVRPose(vtkMatrix4x4* result, const vr::TrackedDevicePose_t& vrPose);
 
   /**
    * Get the openVR Render Models
@@ -152,24 +142,12 @@ public:
   vr::IVRRenderModels* GetOpenVRRenderModels() { return this->OpenVRRenderModels; }
 
   /**
-   * Get the EventDataDevice corresponding to the OpenVR index
-   */
-  vtkEventDataDevice GetDeviceFromDeviceIndex(vr::TrackedDeviceIndex_t index);
-
-  /**
-   * Get the index corresponding to the tracked device.
-   */
-  uint32_t GetTrackedDeviceIndexForDevice(vtkEventDataDevice dev, uint32_t index = 0) override;
-
-  /**
-   * Get the number of tracked devices of the given device type.
-   */
-  uint32_t GetNumberOfTrackedDevicesForDevice(vtkEventDataDevice dev);
-
-  /**
    * Render the controller and base station models.
    */
   void RenderModels() override;
+
+  uint32_t GetDeviceHandleForOpenVRHandle(vr::TrackedDeviceIndex_t index);
+  vtkEventDataDevice GetDeviceForOpenVRHandle(vr::TrackedDeviceIndex_t ohandle);
 
 protected:
   vtkOpenVRRenderWindow();
@@ -192,7 +170,6 @@ protected:
    */
   vtkOpenVRModel* FindOrLoadRenderModel(const char* modelName);
 
-  bool BaseStationVisibility = false;
   vtkSmartPointer<vtkOpenVROverlay> DashboardOverlay;
   vr::IVRSystem* HMD = nullptr;
   vr::IVRRenderModels* OpenVRRenderModels = nullptr;
@@ -202,4 +179,5 @@ private:
   void operator=(const vtkOpenVRRenderWindow&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

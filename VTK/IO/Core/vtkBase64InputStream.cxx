@@ -17,6 +17,7 @@
 #include "vtkObjectFactory.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBase64InputStream);
 
 //------------------------------------------------------------------------------
@@ -74,7 +75,7 @@ int vtkBase64InputStream::Seek(vtkTypeInt64 offset)
     return 0;
   }
 
-  // Decode the first triplet if it is paritally skipped.
+  // Decode the first triplet if it is partially skipped.
   if (skipLength == 0)
   {
     this->BufferLength = 0;
@@ -164,3 +165,4 @@ size_t vtkBase64InputStream::Read(void* data_in, size_t length)
 
   return (out - data);
 }
+VTK_ABI_NAMESPACE_END

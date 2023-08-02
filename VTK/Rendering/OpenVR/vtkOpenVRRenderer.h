@@ -25,6 +25,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkRenderingOpenVRModule.h" // For export macro
 #include "vtkVRRenderer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGOPENVR_EXPORT vtkOpenVRRenderer : public vtkVRRenderer
 {
 public:
@@ -34,7 +35,7 @@ public:
   /**
    * Create a new Camera suitable for use with this type of Renderer.
    */
-  vtkCamera* MakeCamera() override;
+  VTK_NEWINSTANCE vtkCamera* MakeCamera() override;
 
 protected:
   vtkOpenVRRenderer() = default;
@@ -45,4 +46,5 @@ private:
   void operator=(const vtkOpenVRRenderer&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

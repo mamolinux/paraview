@@ -14,7 +14,7 @@
 =========================================================================*/
 /**
  * @class   vtkTriQuadraticPyramid
- * @brief   cell represents a parabolic, 13-node isoparametric pyramid
+ * @brief   cell represents a parabolic, 19-node isoparametric pyramid
  *
  * vtkTriQuadraticPyramid is a concrete implementation of vtkNonLinearCell to
  * represent a second order three-dimensional isoparametric 19-node pyramid.
@@ -94,6 +94,7 @@
 #include "vtkNew.h"                   // initialize cells that are used for the implementation
 #include "vtkNonLinearCell.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkQuadraticEdge;
 class vtkBiQuadraticQuad;
 class vtkBiQuadraticTriangle;
@@ -226,4 +227,5 @@ inline int vtkTriQuadraticPyramid::GetParametricCenter(double pcoords[3])
   return 0;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

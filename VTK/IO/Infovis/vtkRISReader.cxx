@@ -21,7 +21,6 @@
 #include "vtkRISReader.h"
 #include "vtkCommand.h"
 #include "vtkObjectFactory.h"
-#include "vtkStdString.h"
 #include "vtkStringArray.h"
 #include "vtkTable.h"
 #include "vtkVariant.h"
@@ -30,6 +29,7 @@
 #include <map>
 #include <string>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRISReader);
 
 // Not all platforms support std::getline(istream&, std::string) so
@@ -183,7 +183,7 @@ int vtkRISReader::RequestData(
     // Loop through every line in the file ...
     std::string tag;
     std::string tag_type;
-    vtkStdString tag_value;
+    std::string tag_value;
     bool explicit_tag;
     for(my_getline(file, line_buffer); file; my_getline(file, line_buffer))
       {
@@ -237,7 +237,7 @@ int vtkRISReader::RequestData(
         }
 
       // Set the table value ...
-      vtkStdString old_value = table->GetValue(record_count, columns[tag_type]).ToString();
+      std::string old_value = table->GetValue(record_count, columns[tag_type]).ToString();
       if(old_value.empty())
         {
         table->SetValue(record_count, columns[tag_type], tag_value);
@@ -289,3 +289,4 @@ static istream& my_getline(istream& input, std::string& output, char delimiter)
 
   return input;
 }
+VTK_ABI_NAMESPACE_END

@@ -32,14 +32,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkWidgetRepresentation.h"
 #include <deque> // for ivar
 
-class vtkActor;
-class vtkProperty;
-class vtkPolyData;
-class vtkPolyDataMapper;
-class vtkCellArray;
-class vtkPoints;
-class vtkTextActor3D;
-
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGVR_EXPORT vtkVRMenuRepresentation : public vtkWidgetRepresentation
 {
 public:
@@ -110,4 +103,5 @@ private:
   void operator=(const vtkVRMenuRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

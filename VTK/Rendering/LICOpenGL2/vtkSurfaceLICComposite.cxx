@@ -31,12 +31,12 @@ using std::vector;
 #define vtkSurfaceLICCompositeDEBUG 0
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkSurfaceLICComposite);
 
 //------------------------------------------------------------------------------
 vtkSurfaceLICComposite::vtkSurfaceLICComposite()
   : Pass(0)
-  , WindowExt()
   , Strategy(COMPOSITE_AUTO)
   , StepSize(0)
   , NumberOfSteps(0)
@@ -385,3 +385,4 @@ ostream& operator<<(ostream& os, vtkSurfaceLICComposite& ss)
   }
   return os;
 }
+VTK_ABI_NAMESPACE_END

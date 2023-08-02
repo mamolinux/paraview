@@ -21,6 +21,7 @@
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkLabelSizeCalculator::Internals
 {
 public:
@@ -235,7 +236,7 @@ vtkIntArray* vtkLabelSizeCalculator::LabelSizesForArray(
     if (this->GetDebug())
     {
       cout << "LSC: " << bds[0] << " " << bds[1] << " " << bds[2] << " " << bds[3] << " \""
-           << labels->GetVariantValue(i).ToString().c_str() << "\"\n";
+           << labels->GetVariantValue(i).ToString() << "\"\n";
     }
 
     bds += 4;
@@ -243,3 +244,4 @@ vtkIntArray* vtkLabelSizeCalculator::LabelSizesForArray(
 
   return lsz;
 }
+VTK_ABI_NAMESPACE_END

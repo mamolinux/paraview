@@ -31,6 +31,7 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkStdString.h"        // needed for vtkStdString definition
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkStringArrayLookup;
 
 class VTKCOMMONCORE_EXPORT vtkStringArray : public vtkAbstractArray
@@ -106,6 +107,9 @@ public:
    * Note that memory allocation is performed as necessary to hold the data.
    */
   void InsertTuples(vtkIdList* dstIds, vtkIdList* srcIds, vtkAbstractArray* source) override;
+
+  void InsertTuplesStartingAt(
+    vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source) override;
 
   /**
    * Copy n consecutive tuples starting at srcStart from the source array to
@@ -366,4 +370,5 @@ private:
   void UpdateLookup();
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

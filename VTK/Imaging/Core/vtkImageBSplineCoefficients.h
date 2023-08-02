@@ -49,6 +49,7 @@
 #include "vtkImagingCoreModule.h"        // For export macro
 #include "vtkThreadedImageAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKIMAGINGCORE_EXPORT vtkImageBSplineCoefficients : public vtkThreadedImageAlgorithm
 {
 public:
@@ -69,18 +70,18 @@ public:
   ///@{
   /**
    * Set the border mode.  The filter that is used to create the
-   * coefficients must repeat the image somehow to make a theoritically
+   * coefficients must repeat the image somehow to make a theoretically
    * infinite input.  The default is to clamp values that are off the
    * edge of the image, to the value at the closest point on the edge.
    * The other ways of virtually extending the image are to produce
    * mirrored copies, which results in optimal smoothness at the boundary,
    * or to repeat the image, which results in a cyclic or periodic spline.
    */
-  vtkSetClampMacro(BorderMode, int, VTK_IMAGE_BORDER_CLAMP, VTK_IMAGE_BORDER_MIRROR);
+  vtkSetClampMacro(BorderMode, vtkImageBorderMode, VTK_IMAGE_BORDER_CLAMP, VTK_IMAGE_BORDER_MIRROR);
   void SetBorderModeToClamp() { this->SetBorderMode(VTK_IMAGE_BORDER_CLAMP); }
   void SetBorderModeToRepeat() { this->SetBorderMode(VTK_IMAGE_BORDER_REPEAT); }
   void SetBorderModeToMirror() { this->SetBorderMode(VTK_IMAGE_BORDER_MIRROR); }
-  vtkGetMacro(BorderMode, int);
+  vtkGetMacro(BorderMode, vtkImageBorderMode);
   const char* GetBorderModeAsString();
   ///@}
 
@@ -145,7 +146,7 @@ protected:
     vtkImageData* inData, vtkImageData* outData, int outExt[6], int threadId) override;
 
   int SplineDegree;
-  int BorderMode;
+  vtkImageBorderMode BorderMode;
   int OutputScalarType;
   vtkTypeBool Bypass;
   int DataWasPassed;
@@ -156,4 +157,5 @@ private:
   void operator=(const vtkImageBSplineCoefficients&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

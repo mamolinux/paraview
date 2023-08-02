@@ -25,13 +25,13 @@
 #include "vtkPointData.h"
 #include "vtkSparseArray.h"
 #include "vtkTable.h"
-#include "vtkmFilterPolicy.h"
 
 #include "vtkmlib/ArrayConverters.h"
 #include "vtkmlib/DataSetConverters.h"
 
-#include <vtkm/filter/NDHistogram.h>
+#include <vtkm/filter/density_estimate/NDHistogram.h>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmNDHistogram);
 
 //------------------------------------------------------------------------------
@@ -126,7 +126,7 @@ int vtkmNDHistogram::RequestData(vtkInformation* vtkNotUsed(request),
   {
     vtkm::cont::DataSet in = tovtkm::Convert(input, tovtkm::FieldsFlag::PointsAndCells);
 
-    vtkm::filter::NDHistogram filter;
+    vtkm::filter::density_estimate::NDHistogram filter;
     for (size_t i = 0; i < this->FieldNames.size(); i++)
     {
       filter.AddFieldAndBin(this->FieldNames[i], this->NumberOfBins[i]);
@@ -199,3 +199,4 @@ int vtkmNDHistogram::RequestData(vtkInformation* vtkNotUsed(request),
   }
   return 1;
 }
+VTK_ABI_NAMESPACE_END

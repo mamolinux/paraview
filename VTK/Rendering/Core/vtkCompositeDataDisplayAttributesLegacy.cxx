@@ -22,6 +22,7 @@
 #include "vtkMultiPieceDataSet.h"
 #include "vtkObjectFactory.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCompositeDataDisplayAttributesLegacy);
 
 vtkCompositeDataDisplayAttributesLegacy::vtkCompositeDataDisplayAttributesLegacy() = default;
@@ -247,7 +248,7 @@ void vtkCompositeDataDisplayAttributesLegacy::ComputeVisibleBoundsInternal(
         cda, child, flat_index, bbox, blockVisible);
     }
   }
-  else if (dobj && blockVisible == true)
+  else if (dobj && blockVisible)
   {
     vtkDataSet* ds = vtkDataSet::SafeDownCast(dobj);
     if (ds)
@@ -258,3 +259,4 @@ void vtkCompositeDataDisplayAttributesLegacy::ComputeVisibleBoundsInternal(
     }
   }
 }
+VTK_ABI_NAMESPACE_END

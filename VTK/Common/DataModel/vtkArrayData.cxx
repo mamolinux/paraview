@@ -32,6 +32,7 @@
 // Standard functions
 //
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkArrayData);
 
 class vtkArrayData::implementation
@@ -149,7 +150,7 @@ vtkArray* vtkArrayData::GetArrayByName(const char* name)
   for (vtkIdType ctr = 0; ctr < this->GetNumberOfArrays(); ctr++)
   {
     temp = this->GetArray(ctr);
-    if (temp && !strcmp(name, temp->GetName()))
+    if (temp && name == temp->GetName())
     {
       break;
     }
@@ -188,3 +189,4 @@ void vtkArrayData::DeepCopy(vtkDataObject* other)
 
   Superclass::DeepCopy(other);
 }
+VTK_ABI_NAMESPACE_END

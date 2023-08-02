@@ -4,6 +4,7 @@ vtk_add_test_cxx(vtkImagingCoreCxxTests tests
   ImageAccumulateLarge.cxx,NO_VALID,NO_DATA,NO_OUTPUT 32
   ImageAutoRange.cxx
   ImageBSplineCoefficients.cxx
+  ImageDifference.cxx,NO_VALID
   ImageGenericInterpolateSlidingWindow3D.cxx
   ImageHistogram.cxx
   ImageHistogramStatistics.cxx,NO_VALID
@@ -49,5 +50,6 @@ ExternalData_add_test(${_vtk_build_TEST_DATA_TARGET}
     -V DATA{../Data/Baseline/TestClipStencilData.png,:})
 
 vtk_test_cxx_executable(vtkImagingCoreCxxTests tests
+  DISABLE_FLOATING_POINT_EXCEPTIONS
   RENDERING_FACTORY
   )

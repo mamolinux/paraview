@@ -47,6 +47,7 @@
 #define VTK_WIREFRAME 1
 #define VTK_SURFACE 2
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkInformation;
 class vtkRenderer;
@@ -666,7 +667,7 @@ public:
 
   /**
    * Set the emissive texture. When present, this RGB texture provides location and color to the
-   * shader where the vtkPolyData should emit light. Emited light is scaled by EmissiveFactor.
+   * shader where the vtkPolyData should emit light. Emitted light is scaled by EmissiveFactor.
    * This is only supported by PBR interpolation model.
    * This texture must be in sRGB color space.
    * @sa SetInterpolationToPBR SetEmissiveFactor vtkTexture::UseSRGBColorSpaceOn
@@ -854,4 +855,5 @@ inline const char* vtkProperty::GetRepresentationAsString()
   }
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

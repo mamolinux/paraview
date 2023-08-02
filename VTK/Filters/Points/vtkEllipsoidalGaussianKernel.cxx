@@ -22,6 +22,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkEllipsoidalGaussianKernel);
 
 //------------------------------------------------------------------------------
@@ -79,7 +80,7 @@ void vtkEllipsoidalGaussianKernel::Initialize(
     this->ScalarsArray = pd->GetScalars();
     if (!this->ScalarsArray)
     {
-      this->ScalarsArray = pd->GetArray(this->ScalarsArrayName);
+      this->ScalarsArray = pd->GetArray(this->ScalarsArrayName.c_str());
     }
     if (this->ScalarsArray && this->ScalarsArray->GetNumberOfComponents() == 1)
     {
@@ -97,7 +98,7 @@ void vtkEllipsoidalGaussianKernel::Initialize(
     this->NormalsArray = pd->GetNormals();
     if (!this->NormalsArray)
     {
-      this->NormalsArray = pd->GetArray(this->NormalsArrayName);
+      this->NormalsArray = pd->GetArray(this->NormalsArrayName.c_str());
     }
     if (this->NormalsArray)
     {
@@ -212,3 +213,4 @@ void vtkEllipsoidalGaussianKernel::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Sharpness: " << this->GetSharpness() << endl;
   os << indent << "Eccentricity: " << this->GetEccentricity() << endl;
 }
+VTK_ABI_NAMESPACE_END

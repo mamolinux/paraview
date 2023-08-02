@@ -45,6 +45,7 @@
 #include "vtkOutlineGlowUpscalePassFS.h"
 #include "vtkTextureObjectVS.h" // a pass through shader
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOutlineGlowPass);
 
 // ----------------------------------------------------------------------------
@@ -239,7 +240,7 @@ void vtkOutlineGlowPass::Render(const vtkRenderState* s)
       renWin->GetShaderCache()->ReadyShaderProgram(this->BlurProgram->Program);
     }
 
-    if (!this->BlurProgram->Program || this->BlurProgram->Program->GetCompiled() != true)
+    if (!this->BlurProgram->Program || !this->BlurProgram->Program->GetCompiled())
     {
       vtkErrorMacro("Couldn't build the shader program. At this point , it can be an error in a "
                     "shader or a driver bug.");
@@ -498,3 +499,4 @@ void vtkOutlineGlowPass::ReleaseGraphicsResources(vtkWindow* w)
     this->BlurPass2 = nullptr;
   }
 }
+VTK_ABI_NAMESPACE_END

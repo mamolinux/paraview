@@ -31,6 +31,7 @@
 #include "vtkFiltersSourcesModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSSOURCES_EXPORT vtkArrowSource : public vtkPolyDataAlgorithm
 {
 public:
@@ -55,7 +56,7 @@ public:
   ///@{
   /**
    * Set the resolution of the tip.  The tip behaves the same as a cone.
-   * Resoultion 1 gives a single triangle, 2 gives two crossed triangles.
+   * Resolution 1 gives a single triangle, 2 gives two crossed triangles.
    */
   vtkSetClampMacro(TipResolution, int, 1, 128);
   vtkGetMacro(TipResolution, int);
@@ -128,4 +129,5 @@ private:
   void operator=(const vtkArrowSource&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

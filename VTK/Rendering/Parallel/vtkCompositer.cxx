@@ -20,6 +20,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkUnsignedCharArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCompositer);
 
 //------------------------------------------------------------------------------
@@ -43,20 +44,12 @@ vtkCompositer::~vtkCompositer()
 //------------------------------------------------------------------------------
 void vtkCompositer::SetController(vtkMultiProcessController* mpc)
 {
-  if (this->Controller == mpc)
-  {
-    return;
-  }
+  vtkSetObjectBodyMacro(Controller, vtkMultiProcessController, mpc);
+
   if (mpc)
   {
-    mpc->Register(this);
     this->NumberOfProcesses = mpc->GetNumberOfProcesses();
   }
-  if (this->Controller)
-  {
-    this->Controller->UnRegister(this);
-  }
-  this->Controller = mpc;
 }
 
 //------------------------------------------------------------------------------
@@ -139,3 +132,4 @@ void vtkCompositer::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Controller: (" << this->Controller << ")\n";
   os << indent << "NumberOfProcesses: " << this->NumberOfProcesses << endl;
 }
+VTK_ABI_NAMESPACE_END

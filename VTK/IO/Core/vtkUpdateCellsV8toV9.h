@@ -30,6 +30,7 @@
 #include "vtkNew.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 inline void vtkUpdateCellsV8toV9(vtkUnstructuredGrid* output)
 {
   vtkNew<vtkIdList> oldpts, newpts;
@@ -72,12 +73,12 @@ inline void vtkUpdateCellsV8toV9(vtkUnstructuredGrid* output)
   }
 }
 
-inline bool vtkNeedsNewFileVersionV8toV9(vtkCellTypes* cellTypes)
+inline bool vtkNeedsNewFileVersionV8toV9(vtkUnsignedCharArray* distinctCellTypes)
 {
-  int nCellTypes = cellTypes->GetNumberOfTypes();
+  vtkIdType nCellTypes = distinctCellTypes->GetNumberOfValues();
   for (vtkIdType i = 0; i < nCellTypes; ++i)
   {
-    unsigned char type = cellTypes->GetCellType(i);
+    unsigned char type = distinctCellTypes->GetValue(i);
     if (type == VTK_HIGHER_ORDER_HEXAHEDRON || type == VTK_LAGRANGE_HEXAHEDRON ||
       type == VTK_BEZIER_HEXAHEDRON)
     {
@@ -87,5 +88,6 @@ inline bool vtkNeedsNewFileVersionV8toV9(vtkCellTypes* cellTypes)
   return false;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkUpdateCellsV8toV9_h
 // VTK-HeaderTest-Exclude: vtkUpdateCellsV8toV9.h

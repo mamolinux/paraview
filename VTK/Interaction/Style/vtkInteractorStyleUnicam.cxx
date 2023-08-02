@@ -36,19 +36,24 @@
 #include "vtkTransform.h"
 #include "vtkWorldPointPicker.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkInteractorStyleUnicam);
 
 // define 'TheTime()' function-- returns time in elapsed seconds
 #if defined(_WIN32)
+VTK_ABI_NAMESPACE_END
 #include "vtkWindows.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 static double TheTime()
 {
   return GetTickCount() / 1000.0;
 }
 #else
+VTK_ABI_NAMESPACE_END
 #include <sys/time.h>
 
+VTK_ABI_NAMESPACE_BEGIN
 static double TheTime()
 {
   struct timeval ts;
@@ -107,7 +112,7 @@ void vtkInteractorStyleUnicam::PrintSelf(ostream& os, vtkIndent indent)
 
 void vtkInteractorStyleUnicam::OnTimer()
 {
-  ; // timer just keeps ticking since we are using repeating timers
+  // timer just keeps ticking since we are using repeating timers
 }
 
 void vtkInteractorStyleUnicam::SetWorldUpVector(double x, double y, double z)
@@ -356,7 +361,7 @@ void vtkInteractorStyleUnicam::ChooseXY(int X, int Y)
   }
 }
 
-// define some utilty functions
+// define some utility functions
 template <class Type>
 inline Type clamp(const Type a, const Type b, const Type c)
 {
@@ -678,3 +683,4 @@ void vtkInteractorStyleUnicam::MyTranslateCamera(double v[3])
     this->CurrentRenderer->ResetCameraClippingRange();
   }
 }
+VTK_ABI_NAMESPACE_END

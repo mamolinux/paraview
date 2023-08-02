@@ -40,6 +40,7 @@
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMarchingCubes);
 
 // Description:
@@ -171,7 +172,7 @@ struct ComputeGradientWorker
     vtkIdType sliceSize;
     static const int CASE_MASK[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
     vtkMarchingCubesTriangleCases *triCase, *triCases;
-    EDGE_LIST* edge;
+    int* edge;
     int contNum, jOffset, ii, index, *vert;
     vtkIdType kOffset, idx;
     vtkIdType ptIds[3];
@@ -217,7 +218,7 @@ struct ComputeGradientWorker
     for (k = 0; k < (dims[2] - 1); k++)
     {
       self->UpdateProgress(k / static_cast<double>(dims[2] - 1));
-      if (self->GetAbortExecute())
+      if (self->CheckAbort())
       {
         break;
       }
@@ -606,3 +607,4 @@ void vtkMarchingCubes::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Locator: (none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

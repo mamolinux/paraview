@@ -19,10 +19,9 @@
 #include "afxwin.h"
 #include "vtkGUISupportMFCModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkWin32OpenGLRenderWindow;
 class vtkRenderWindowInteractor;
-
-#include "vtkMFCConfigure.h"
 
 //! class to display a VTK window in an MFC window
 class VTKGUISUPPORTMFC_EXPORT vtkMFCWindow : public CWnd
@@ -78,6 +77,7 @@ protected:
   DECLARE_MESSAGE_MAP()
 };
 
+VTK_ABI_NAMESPACE_END
 #endif
 
 // VTK-HeaderTest-Exclude: vtkMFCWindow.h

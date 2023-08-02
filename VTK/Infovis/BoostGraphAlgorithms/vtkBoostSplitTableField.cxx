@@ -26,6 +26,7 @@
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/tokenizer.hpp>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBoostSplitTableField);
 
 /// Ecapsulates private implementation details of vtkBoostSplitTableField
@@ -147,7 +148,7 @@ int vtkBoostSplitTableField::RequestData(
       if (this->Fields->GetValue(field) == input->GetColumn(column)->GetName())
       {
         tokenizers[column] = new implementation::tokenizer_t(
-          std::string(), implementation::delimiter_t(this->Delimiters->GetValue(field)));
+          std::string(), implementation::delimiter_t(this->Delimiters->GetValue(field).c_str()));
         break;
       }
     }
@@ -175,3 +176,4 @@ int vtkBoostSplitTableField::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

@@ -37,6 +37,7 @@
 #include "vtkMultiBlockDataSetAlgorithm.h"
 #include <vector> // For STL vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkInformation;
 class vtkInformationVector;
 class vtkUniformGrid;
@@ -128,8 +129,8 @@ public:
   /**
    * Set & Get macro for the multi-process controller
    */
-  vtkSetMacro(Controller, vtkMultiProcessController*);
-  vtkGetMacro(Controller, vtkMultiProcessController*);
+  virtual void SetController(vtkMultiProcessController*);
+  vtkGetObjectMacro(Controller, vtkMultiProcessController);
   ///@}
 
   // Standard pipeline routines
@@ -376,4 +377,5 @@ private:
   void operator=(const vtkAMRResampleFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkAMRResampleFilter_h */

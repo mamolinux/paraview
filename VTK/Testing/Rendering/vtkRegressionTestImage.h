@@ -14,7 +14,6 @@
 =========================================================================*/
 #ifndef vtkRegressionTestImage_h
 #define vtkRegressionTestImage_h
-#ifndef __VTK_WRAP__
 
 // Includes and a macro necessary for saving the image produced by a cxx
 // example program. This capability is critical for regression testing.
@@ -22,6 +21,7 @@
 
 #include "vtkTesting.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRegressionTester : public vtkTesting
 {
 protected:
@@ -40,6 +40,6 @@ private:
 
 #define vtkRegressionTestImageThreshold(rw, t) vtkTesting::Test(argc, argv, rw, t)
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif // vtkRegressionTestImage_h
 // VTK-HeaderTest-Exclude: vtkRegressionTestImage.h

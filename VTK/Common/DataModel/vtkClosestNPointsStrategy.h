@@ -32,6 +32,7 @@
 #include "vtkClosestPointStrategy.h"
 #include "vtkCommonDataModelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONDATAMODEL_EXPORT vtkClosestNPointsStrategy : public vtkClosestPointStrategy
 {
 public:
@@ -65,6 +66,14 @@ public:
   vtkGetMacro(ClosestNPoints, int);
   ///@}
 
+  /**
+   * Copy essential parameters between instances of this class. This
+   * generally is used to copy from instance prototype to another, or to copy
+   * strategies between thread instances.  Sub-classes can contribute to
+   * the parameter copying process via chaining.
+   */
+  void CopyParameters(vtkFindCellStrategy* from) override;
+
 protected:
   vtkClosestNPointsStrategy();
   ~vtkClosestNPointsStrategy() override;
@@ -76,4 +85,5 @@ private:
   void operator=(const vtkClosestNPointsStrategy&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

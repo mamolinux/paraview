@@ -34,6 +34,7 @@
 #include "vtkNew.h"               // For vtkCompositeDataProbeFilter member variable
 #include "vtkPassInputTypeAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractCellLocator;
 class vtkCompositeDataProbeFilter;
 class vtkDataSet;
@@ -118,9 +119,9 @@ public:
   void SetPassPartialArrays(bool arg);
   bool GetPassPartialArrays();
   vtkBooleanMacro(PassPartialArrays, bool);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set the tolerance used to compute whether a point in the
    * source is in a cell of the input.  This value is only used
@@ -134,7 +135,7 @@ public:
   /**
    * Set whether to use the Tolerance field or precompute the tolerance.
    * When on, the tolerance will be computed and the field
-   * value is ignored. Off by default.
+   * value is ignored. On by default.
    */
   void SetComputeTolerance(bool arg);
   bool GetComputeTolerance();
@@ -149,6 +150,20 @@ public:
   vtkSetMacro(MarkBlankPointsAndCells, bool);
   vtkGetMacro(MarkBlankPointsAndCells, bool);
   vtkBooleanMacro(MarkBlankPointsAndCells, bool);
+  ///@}
+
+  ///@{
+  /**
+   * Set/Get whether to snap to the cell with the closest point, if no cell has been found while
+   * FindCell is executed.
+   *
+   * Default is off.
+   *
+   * Note: This is useful only when the source is a vtkPointSet.
+   */
+  void SetSnapToCellWithClosestPoint(bool arg);
+  bool GetSnapToCellWithClosestPoint();
+  vtkBooleanMacro(SnapToCellWithClosestPoint, bool);
   ///@}
 
   ///@{
@@ -191,4 +206,5 @@ private:
   void operator=(const vtkResampleWithDataSet&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkResampleWithDataSet_h

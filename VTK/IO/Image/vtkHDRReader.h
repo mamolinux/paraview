@@ -28,6 +28,7 @@
 #include <string> // for std::string
 #include <vector> // for std::vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKIOIMAGE_EXPORT vtkHDRReader : public vtkImageReader
 {
 public:
@@ -137,13 +138,13 @@ protected:
 
   /**
    * Read the file from is into outPtr with no RLE encoding.
-   * Return false if a reading error occured, else true.
+   * Return false if a reading error occurred, else true.
    */
   bool ReadAllFileNoRLE(istream* is, float* outPtr, int decrPtr, int* outExt);
 
   /**
    * Read a line of the file from is into lineBuffer with RLE encoding.
-   * Return false if a reading error occured, else true.
+   * Return false if a reading error occurred, else true.
    */
   bool ReadLineRLE(istream* is, unsigned char* lineBufferPtr);
 
@@ -163,4 +164,5 @@ private:
   vtkHDRReader(const vtkHDRReader&) = delete;
   void operator=(const vtkHDRReader&) = delete;
 };
+VTK_ABI_NAMESPACE_END
 #endif

@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdlib>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCollection);
 
 // Construct with empty list.
@@ -336,18 +337,6 @@ vtkCollectionIterator* vtkCollection::NewIterator()
 }
 
 //------------------------------------------------------------------------------
-void vtkCollection::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
-void vtkCollection::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
 void vtkCollection::ReportReferences(vtkGarbageCollector* collector)
 {
   this->Superclass::ReportReferences(collector);
@@ -356,3 +345,4 @@ void vtkCollection::ReportReferences(vtkGarbageCollector* collector)
     vtkGarbageCollectorReport(collector, elem->Item, "Element");
   }
 }
+VTK_ABI_NAMESPACE_END

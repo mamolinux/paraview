@@ -34,6 +34,7 @@
 
 #include <locale> // For locale settings
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkDataArray;
 class vtkDataSet;
@@ -82,7 +83,7 @@ public:
 
   ///@{
   /**
-   * Specify the VTK file version to write. See the enum documentaion above
+   * Specify the VTK file version to write. See the enum documentation above
    * (VTKFileVersion) for additional information about supported versions.
    * It is possible to get the file major and minor versions separately.  See
    * also vtkDataReader for related methods. (Note, the parsing of the
@@ -382,4 +383,5 @@ private:
   void operator=(const vtkDataWriter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -379,7 +379,8 @@
     _vtk_add_event(Clip3DEvent)                                                                    \
     _vtk_add_event(PositionProp3DEvent)                                                            \
     _vtk_add_event(Pick3DEvent)                                                                    \
-    _vtk_add_event(Select3DEvent)
+    _vtk_add_event(Select3DEvent)                                                                  \
+    _vtk_add_event(Elevation3DEvent)
 // clang-format on
 
 #define vtkEventDeclarationMacro(_enum_name)                                                       \
@@ -390,6 +391,7 @@
   }
 
 // The superclass that all commands should be subclasses of
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkCommand : public vtkObjectBase
 {
 public:
@@ -401,7 +403,7 @@ public:
    * count by 1).
    */
   void UnRegister();
-  void UnRegister(vtkObjectBase*) override { this->UnRegister(); }
+  using Superclass::UnRegister;
 
   /**
    * All derived classes of vtkCommand must implement this
@@ -475,8 +477,12 @@ protected:
   {
   }
   void operator=(const vtkCommand&) {}
+
+private:
+  const char* GetDebugClassName() const final;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkCommand_h */
 
 // VTK-HeaderTest-Exclude: vtkCommand.h

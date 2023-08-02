@@ -43,9 +43,11 @@
 #include "vtkFiltersHyperTreeModule.h" // For export macro
 #include "vtkHyperTreeGridAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkBitArray;
 class vtkCellArray;
 class vtkHyperTreeGrid;
+class vtkIdTypeArray;
 class vtkPoints;
 class vtkUnstructuredGrid;
 class vtkHyperTreeGridNonOrientedGeometryCursor;
@@ -57,6 +59,15 @@ public:
   static vtkHyperTreeGridToUnstructuredGrid* New();
   vtkTypeMacro(vtkHyperTreeGridToUnstructuredGrid, vtkHyperTreeGridAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
+
+  ///@{
+  /**
+   * Add a cell array with original HTG ids
+   */
+  vtkGetMacro(AddOriginalIds, bool);
+  vtkSetMacro(AddOriginalIds, bool);
+  vtkBooleanMacro(AddOriginalIds, bool);
+  ///@}
 
 protected:
   vtkHyperTreeGridToUnstructuredGrid();
@@ -99,9 +110,13 @@ protected:
   unsigned int Orientation;
   const unsigned int* Axes;
 
+  bool AddOriginalIds;
+  vtkIdTypeArray* OriginalIds;
+
 private:
   vtkHyperTreeGridToUnstructuredGrid(const vtkHyperTreeGridToUnstructuredGrid&) = delete;
   void operator=(const vtkHyperTreeGridToUnstructuredGrid&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkHyperTreeGridToUnstructuredGrid_h */

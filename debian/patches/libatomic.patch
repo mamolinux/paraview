@@ -1,8 +1,6 @@
-Index: paraview-5.9.0~rc1/ThirdParty/protobuf/vtkprotobuf/src/CMakeLists.txt
-===================================================================
---- paraview-5.9.0~rc1.orig/ThirdParty/protobuf/vtkprotobuf/src/CMakeLists.txt
-+++ paraview-5.9.0~rc1/ThirdParty/protobuf/vtkprotobuf/src/CMakeLists.txt
-@@ -310,10 +310,16 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+--- a/ThirdParty/protobuf/vtkprotobuf/src/CMakeLists.txt
++++ b/ThirdParty/protobuf/vtkprotobuf/src/CMakeLists.txt
+@@ -313,10 +313,16 @@
    endif ()
  endif ()
  

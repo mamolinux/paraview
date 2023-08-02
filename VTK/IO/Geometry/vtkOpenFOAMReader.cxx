@@ -204,7 +204,6 @@
 #include "vtkTypeUInt8Array.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkVertex.h"
-#include "vtkWeakPointer.h"
 #include "vtkWedge.h"
 
 #if !(defined(_WIN32) && !defined(__CYGWIN__) || defined(__LIBCATAMOUNT__))
@@ -227,14 +226,17 @@
 #include <vector>
 
 #if VTK_FOAMFILE_OMIT_CRCCHECK
+VTK_ABI_NAMESPACE_BEGIN
 uLong ZEXPORT crc32(uLong, const Bytef*, uInt)
 {
   return 0;
 }
+VTK_ABI_NAMESPACE_END
 #endif
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenFOAMReader);
 
 #if VTK_FOAMFILE_FINITE_AREA
@@ -318,7 +320,7 @@ void appendUniq(vtkStringArray* list, vtkStringArray* items)
 {
   for (int i = 0; i < items->GetNumberOfTuples(); ++i)
   {
-    vtkStdString& str = items->GetValue(i);
+    std::string& str = items->GetValue(i);
     if (list->LookupValue(str) == -1)
     {
       list->InsertNextValue(str);
@@ -2047,7 +2049,7 @@ public:
 
 //------------------------------------------------------------------------------
 // class vtkFoamFile
-// Read and tokenize the input. Retains format and label/scalar size informatio
+// Read and tokenize the input. Retains format and label/scalar size information
 struct vtkFoamFile
   : public vtkFoamStreamOption
   , public vtkFoamFileStack
@@ -4242,7 +4244,7 @@ void vtkFoamEntryValue::ReadDimensionSet(vtkFoamIOobject& io)
     {
       // Some unknown token type (eg, encountered human-readable units)
       // - skip until ']'
-      while ((goodInput = io.Read(tok)) == true)
+      while ((goodInput = io.Read(tok)))
       {
         if (tok.IsPunctuation() && (tok == expectEnding))
         {
@@ -7303,12 +7305,12 @@ void vtkOpenFOAMReaderPrivate::InsertCellsToGrid(
       }
     }
 
-    // Cell shape constructor based on the one implementd by Terry
+    // Cell shape constructor based on the one implemented by Terry
     // Jordan, with lots of improvements. Not as elegant as the one in
     // OpenFOAM but it's simple and works reasonably fast.
 
     // Note: faces are flipped around their 0 point (as per OpenFOAM)
-    // to keep predicable face point ordering
+    // to keep predictable face point ordering
 
     // OpenFOAM "hex" | vtkHexahedron
     if (cellType == VTK_HEXAHEDRON)
@@ -10572,7 +10574,7 @@ int vtkOpenFOAMReaderPrivate::RequestData(vtkMultiBlockDataSet* output)
   if (createEulerians && recreateInternalMesh && this->Parent->GetReadZones())
   {
     vtkSmartPointer<vtkPoints> tmpPoints; // Localized vtkPoints storage
-    vtkWeakPointer<vtkPoints> points;
+    vtkPoints* points;
 
     if (this->InternalMesh != nullptr)
     {
@@ -10667,7 +10669,7 @@ int vtkOpenFOAMReaderPrivate::RequestData(vtkMultiBlockDataSet* output)
   if (createEulerians && moveInternalPoints)
   {
     vtkSmartPointer<vtkPoints> tmpPoints; // Localized vtkPoints storage
-    vtkWeakPointer<vtkPoints> points;
+    vtkPoints* points;
 
     if (this->InternalMesh != nullptr)
     {
@@ -11149,8 +11151,7 @@ int vtkOpenFOAMReader::RequestInformation(vtkInformation* vtkNotUsed(request),
     // vtkPOpenFOAMReader
     this->NumberOfReaders = 0;
 
-    if (!this->MakeInformationVector(outputVector, vtkStdString("")) ||
-      !this->MakeMetaDataAtTimeStep(true))
+    if (!this->MakeInformationVector(outputVector, {}) || !this->MakeMetaDataAtTimeStep(true))
     {
       return 0;
     }
@@ -11652,3 +11653,4 @@ void vtkOpenFOAMReader::UpdateProgress(double amount)
     (static_cast<double>(this->Parent->CurrentReaderIndex) + amount) /
     static_cast<double>(this->Parent->NumberOfReaders));
 }
+VTK_ABI_NAMESPACE_END

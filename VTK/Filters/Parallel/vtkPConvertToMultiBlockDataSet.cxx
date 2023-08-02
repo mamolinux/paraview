@@ -22,10 +22,12 @@
 #include "vtkPartitionedDataSetCollection.h"
 #include "vtkSmartPointer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkPConvertToMultiBlockDataSet);
-vtkCxxSetObjectMacro(vtkPConvertToMultiBlockDataSet, Controller, vtkMultiProcessController)
-  //----------------------------------------------------------------------------
-  vtkPConvertToMultiBlockDataSet::vtkPConvertToMultiBlockDataSet()
+vtkCxxSetObjectMacro(vtkPConvertToMultiBlockDataSet, Controller, vtkMultiProcessController);
+
+//----------------------------------------------------------------------------
+vtkPConvertToMultiBlockDataSet::vtkPConvertToMultiBlockDataSet()
   : Controller(nullptr)
 {
   this->SetController(vtkMultiProcessController::GetGlobalController());
@@ -63,7 +65,7 @@ int vtkPConvertToMultiBlockDataSet::RequestData(
 
   // ensure that we have exactly the same number of partitions on all ranks.
   vtkNew<vtkPartitionedDataSetCollection> clone;
-  clone->ShallowCopy(input);
+  clone->CompositeShallowCopy(input);
 
   const auto count = input->GetNumberOfPartitionedDataSets();
   std::vector<unsigned int> piece_counts(count);
@@ -76,7 +78,7 @@ int vtkPConvertToMultiBlockDataSet::RequestData(
 
   std::vector<unsigned int> result(piece_counts.size());
   this->Controller->AllReduce(
-    &piece_counts[0], &result[0], static_cast<vtkIdType>(count), vtkCommunicator::MAX_OP);
+    piece_counts.data(), result.data(), static_cast<vtkIdType>(count), vtkCommunicator::MAX_OP);
 
   for (unsigned int cc = 0; cc < count; ++cc)
   {
@@ -97,3 +99,4 @@ void vtkPConvertToMultiBlockDataSet::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

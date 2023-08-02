@@ -29,6 +29,7 @@
 #include <string> // for std::string.
 #include <vector> // for std::vector.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOverlappingAMR;
 class vtkAMReXGridReaderInternal;
 
@@ -94,12 +95,9 @@ protected:
 
   /**
    * See vtkAMRBaseReader::GetAMRGridData
+   * Note: currently, nodal data is only supported in extra multifabs
    */
-  void GetAMRGridPointData(const int vtkNotUsed(blockIdx), vtkUniformGrid* vtkNotUsed(block),
-    const char* vtkNotUsed(field)) override
-  {
-    ;
-  }
+  void GetAMRGridPointData(const int blockIdx, vtkUniformGrid* block, const char* field) override;
 
   /**
    * See vtkAMRBaseReader::SetUpDataArraySelections
@@ -118,4 +116,5 @@ private:
   vtkAMReXGridReaderInternal* Internal;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

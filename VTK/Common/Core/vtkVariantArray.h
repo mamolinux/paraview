@@ -35,8 +35,6 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkVariant.h"          // For variant type
 
-class vtkVariantArrayLookup;
-
 /// Forward declaration required for Boost serialization
 namespace boost
 {
@@ -45,6 +43,9 @@ namespace serialization
 class access;
 }
 }
+
+VTK_ABI_NAMESPACE_BEGIN
+class vtkVariantArrayLookup;
 
 class VTKCOMMONCORE_EXPORT vtkVariantArray : public vtkAbstractArray
 {
@@ -129,6 +130,9 @@ public:
    * Note that memory allocation is performed as necessary to hold the data.
    */
   void InsertTuples(vtkIdList* dstIds, vtkIdList* srcIds, vtkAbstractArray* source) override;
+
+  void InsertTuplesStartingAt(
+    vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source) override;
 
   /**
    * Copy n consecutive tuples starting at srcStart from the source array to
@@ -348,4 +352,5 @@ private:
   void UpdateLookup();
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

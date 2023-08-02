@@ -43,6 +43,7 @@
 #include "vtkFiltersHyperTreeModule.h" // For export macro
 #include "vtkHyperTreeGridAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkCutter;
 class vtkIdList;
@@ -191,7 +192,7 @@ protected:
   vtkBitArray* InMask;
 
   /**
-   * Flag computed at plane creation to know wether it is aligned with x, y or z axis
+   * Flag computed at plane creation to know whether it is aligned with x, y or z axis
    */
   int AxisAlignment;
 
@@ -200,4 +201,5 @@ private:
   void operator=(const vtkHyperTreeGridPlaneCutter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkHyperTreeGridPlaneCutter_h */

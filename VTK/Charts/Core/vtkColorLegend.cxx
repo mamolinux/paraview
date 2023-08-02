@@ -29,6 +29,7 @@
 #include "vtkTransform2D.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkColorLegend);
 
 //------------------------------------------------------------------------------
@@ -37,6 +38,7 @@ vtkColorLegend::vtkColorLegend()
   this->Interpolate = true;
   this->Axis = vtkSmartPointer<vtkAxis>::New();
   this->Axis->SetPosition(vtkAxis::RIGHT);
+  this->Axis->SetRangeLabelsVisible(true);
   this->AddItem(this->Axis);
   this->SetInline(false);
   this->SetHorizontalAlignment(vtkChartLegend::RIGHT);
@@ -105,6 +107,8 @@ void vtkColorLegend::Update()
   if (bounds[0] != axisBounds[0] || bounds[1] != axisBounds[1])
   {
     this->Axis->SetUnscaledRange(bounds[0], bounds[1]);
+    this->Axis->SetUnscaledMinimumLimit(bounds[0]);
+    this->Axis->SetUnscaledMaximumLimit(bounds[1]);
   }
 
   this->Axis->Update();
@@ -272,10 +276,6 @@ void vtkColorLegend::ComputeTexture()
     return;
   }
 
-  // Set the axis up
-  this->Axis->SetUnscaledRange(bounds[0], bounds[1]);
-  // this->Axis->AutoScale();
-
   // Could depend on the screen resolution
   const int dimension = 256;
   double* values = new double[dimension];
@@ -368,3 +368,4 @@ bool vtkColorLegend::MouseMoveEvent(const vtkContextMouseEvent& mouse)
   this->UpdateAxisPosition();
   return retval;
 }
+VTK_ABI_NAMESPACE_END

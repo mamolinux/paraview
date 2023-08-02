@@ -25,6 +25,7 @@
 
 #include "vtkHyperTreeGridNonOrientedGeometryCursor.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridToUnstructuredGrid);
 
 //------------------------------------------------------------------------------
@@ -34,6 +35,8 @@ vtkHyperTreeGridToUnstructuredGrid::vtkHyperTreeGridToUnstructuredGrid()
   , Dimension(0)
   , Orientation(0)
   , Axes(nullptr)
+  , AddOriginalIds(true)
+  , OriginalIds(nullptr)
 {
 }
 
@@ -79,6 +82,14 @@ int vtkHyperTreeGridToUnstructuredGrid::ProcessTrees(
   this->OutData = output->GetCellData();
   this->OutData->CopyAllocate(this->InData);
 
+  if (this->AddOriginalIds)
+  {
+    this->OriginalIds = vtkIdTypeArray::New();
+    this->OriginalIds->SetName("OriginalIds");
+    this->OriginalIds->SetNumberOfComponents(1);
+    this->OriginalIds->SetNumberOfTuples(input->GetNumberOfLeaves());
+  }
+
   // Iterate over all hyper trees
   vtkIdType index;
   vtkHyperTreeGrid::vtkHyperTreeGridIterator it;
@@ -86,6 +97,10 @@ int vtkHyperTreeGridToUnstructuredGrid::ProcessTrees(
   vtkNew<vtkHyperTreeGridNonOrientedGeometryCursor> cursor;
   while (it.GetNextTree(index))
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     // Initialize new geometric cursor at root of current tree
     input->InitializeNonOrientedGeometryCursor(cursor, index);
 
@@ -112,6 +127,13 @@ int vtkHyperTreeGridToUnstructuredGrid::ProcessTrees(
     default:
       break;
   } // switch ( this->Dimension )
+
+  if (this->AddOriginalIds)
+  {
+    this->OutData->AddArray(this->OriginalIds);
+    this->OriginalIds->FastDelete();
+    this->OriginalIds = nullptr;
+  }
 
   this->Points->FastDelete();
   this->Cells->FastDelete();
@@ -146,6 +168,10 @@ void vtkHyperTreeGridToUnstructuredGrid::RecursivelyProcessTree(
     int numChildren = cursor->GetNumberOfChildren();
     for (int ichild = 0; ichild < numChildren; ++ichild)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       cursor->ToChild(ichild);
       // Recurse
       this->RecursivelyProcessTree(cursor);
@@ -265,4 +291,11 @@ void vtkHyperTreeGridToUnstructuredGrid::AddCell(vtkIdType inId, double* origin,
 
   // Copy output data from input
   this->OutData->CopyData(this->InData, inId, outId);
+
+  // And the global id if needed
+  if (this->AddOriginalIds)
+  {
+    this->OriginalIds->SetTuple1(outId, inId);
+  }
 }
+VTK_ABI_NAMESPACE_END

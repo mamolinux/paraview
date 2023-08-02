@@ -26,10 +26,12 @@
 
 #include "vtkChartsCoreModule.h" // For export macro
 #include "vtkContextItem.h"
+#include "vtkContextScene.h" // For SelectionModifier
 #include "vtkRect.h"         // For vtkRectf
 #include "vtkSmartPointer.h" // For SP ivars
 #include "vtkStdString.h"    // For vtkStdString ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTransform2D;
 class vtkContextScene;
 class vtkPlot;
@@ -271,7 +273,7 @@ public:
    * width and height of the chart. The borders will be laid out within the
    * specified rectangle.
    */
-  void SetSize(const vtkRectf& rect);
+  virtual void SetSize(const vtkRectf& rect);
 
   /**
    * Get the current size of the chart.
@@ -366,10 +368,10 @@ public:
   ///@{
   /**
    * Set/get the Selection Mode that will be used by the chart while doing
-   * selection. The only valid enums are vtkContextScene::SELECTION_NONE,
-   * SELECTION_DEFAULT, SELECTION_ADDITION, SELECTION_SUBTRACTION, SELECTION_TOGGLE
+   * selection. The only valid enums are vtkContextScene::SelectionModifier.
    */
-  virtual void SetSelectionMode(int);
+  vtkSetClampMacro(
+    SelectionMode, int, vtkContextScene::SELECTION_DEFAULT, vtkContextScene::SELECTION_TOGGLE);
   vtkGetMacro(SelectionMode, int);
   ///@}
 
@@ -416,6 +418,11 @@ protected:
    * The position of the upper right corner of the chart.
    */
   int Point2[2];
+
+  /**
+   * The borders around the chart.
+   */
+  int Borders[4];
 
   /**
    * Display the legend?
@@ -489,4 +496,5 @@ private:
   void operator=(const vtkChart&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkChart_h

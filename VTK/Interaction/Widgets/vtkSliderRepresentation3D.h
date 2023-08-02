@@ -30,9 +30,11 @@
 #define vtkSliderRepresentation3D_h
 
 #include "vtkCoordinate.h"               // For vtkViewportCoordinateMacro
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkSliderRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkPolyDataMapper;
 class vtkSphereSource;
@@ -157,10 +159,10 @@ public:
    * Methods supporting the rendering process.
    */
   double* GetBounds() VTK_SIZEHINT(6) override;
-  void GetActors(vtkPropCollection*) override;
-  void ReleaseGraphicsResources(vtkWindow*) override;
-  int RenderOpaqueGeometry(vtkViewport*) override;
-  int RenderTranslucentPolygonalGeometry(vtkViewport*) override;
+  void GetActors(vtkPropCollection* propCollection) override;
+  void ReleaseGraphicsResources(vtkWindow* window) override;
+  int RenderOpaqueGeometry(vtkViewport* viewport) override;
+  int RenderTranslucentPolygonalGeometry(vtkViewport* viewport) override;
   vtkTypeBool HasTranslucentPolygonalGeometry() override;
   ///@}
 
@@ -243,15 +245,20 @@ protected:
   vtkTransform* Transform;
 
   // Manage the state of the widget
-  enum _SliderShape
+  enum SliderShapeType
   {
     SphereShape,
     CylinderShape
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef SliderShapeType _SliderShape;
+#endif
 
 private:
   vtkSliderRepresentation3D(const vtkSliderRepresentation3D&) = delete;
   void operator=(const vtkSliderRepresentation3D&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -32,6 +32,7 @@
 
 namespace vtx
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 // PUBLIC
 void VTXSchemaManager::Update(
@@ -156,8 +157,9 @@ bool VTXSchemaManager::InitReaderXMLVTK()
     this->Reader.reset(new schema::VTXvtkVTU(xmlContents, this->IO, this->Engine));
   }
 
-  const bool success = this->Reader ? true : false;
+  const bool success = static_cast<bool>(this->Reader);
   return success;
 }
 
-} // end var namespace
+VTK_ABI_NAMESPACE_END
+} // end vtx namespace

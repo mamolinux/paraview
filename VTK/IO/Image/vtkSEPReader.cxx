@@ -34,9 +34,11 @@
 #include <vtksys/SystemTools.hxx>
 
 #include <algorithm>
+#include <cstdint>
 
 namespace details
 {
+VTK_ABI_NAMESPACE_BEGIN
 static constexpr std::size_t DataFormatSize[] = { 4, 4, 8 };
 
 inline void SwapByteOrder4(char* data)
@@ -81,7 +83,10 @@ bool DimensionIsInRange(int dim)
 {
   return dim >= 0 && dim < SEP_READER_MAX_DIMENSION;
 }
+VTK_ABI_NAMESPACE_END
 }
+
+VTK_ABI_NAMESPACE_BEGIN
 
 std::ostream& operator<<(std::ostream& os, details::EndiannessType& type)
 {
@@ -450,7 +455,7 @@ bool vtkSEPReader::ReadData(vtkImageData* imageData, int updateExtents[6])
     new char[nbPoints * details::DataFormatSize[static_cast<std::size_t>(this->DataFormat)]];
 
   int DimensionsOffset[details::SEP_READER_MAX_DIMENSION];
-  vtkIdType acc = 1;
+  uint64_t acc = 1;
   for (int t = 0; t < details::SEP_READER_MAX_DIMENSION; t++)
   {
     DimensionsOffset[t] = acc;
@@ -572,3 +577,4 @@ bool vtkSEPReader::CanReadFile(const char* filename)
   std::string extension = vtksys::SystemTools::GetFilenameLastExtension(filename);
   return extension == ".H";
 }
+VTK_ABI_NAMESPACE_END

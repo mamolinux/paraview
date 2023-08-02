@@ -17,7 +17,7 @@
  * @brief   Implement a post-processing Gaussian blur
  * render pass.
  *
- * Blur the image renderered by its delegate. Blurring uses a Gaussian low-pass
+ * Blur the image rendered by its delegate. Blurring uses a Gaussian low-pass
  * filter with a 5x5 kernel.
  *
  * This pass expects an initialized depth buffer and color buffer.
@@ -52,6 +52,7 @@
 #include "vtkImageProcessingPass.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDepthPeelingPassLayerList; // Pimpl
 class vtkOpenGLFramebufferObject;
 class vtkOpenGLHelper;
@@ -104,4 +105,5 @@ private:
   void operator=(const vtkGaussianBlurPass&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -28,6 +28,7 @@
 
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkLocationSelector::vtkInternals
 {
 public:
@@ -134,7 +135,7 @@ public:
       int subId;
 
       double pcoords[3];
-      auto cid = dataset->FindCell(coords, nullptr, cell, 0, 0.0, subId, pcoords, &weights[0]);
+      auto cid = dataset->FindCell(coords, nullptr, cell, 0, 0.0, subId, pcoords, weights.data());
       if (cid >= 0 && cid < numCells)
       {
         insidednessArray->SetValue(cid, 1);
@@ -227,3 +228,4 @@ void vtkLocationSelector::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

@@ -23,6 +23,7 @@
 #include "vtkQuad.h"
 #include "vtkQuadraticEdge.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadraticQuad);
 
 //------------------------------------------------------------------------------
@@ -236,8 +237,12 @@ void vtkQuadraticQuad::InterpolateAttributes(
     this->PointData->CopyData(inPd, this->PointIds->GetId(i), i);
     this->CellScalars->SetValue(i, cellScalars->GetTuple1(i));
   }
-  // copy the cell data over to the linear cell
-  this->CellData->CopyData(inCd, cellId, 0);
+
+  // copy the cell data over to the linear cells
+  for (i = 0; i < 4; i++)
+  {
+    this->CellData->CopyData(inCd, cellId, i);
+  }
 
   // Interpolate new values
   double p[3];
@@ -577,3 +582,4 @@ void vtkQuadraticQuad::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalars:\n";
   this->Scalars->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

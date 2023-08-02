@@ -28,6 +28,7 @@
 #include <algorithm>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPlotHistogram2D);
 
 //------------------------------------------------------------------------------
@@ -39,9 +40,32 @@ vtkPlotHistogram2D::vtkPlotHistogram2D()
 //------------------------------------------------------------------------------
 vtkPlotHistogram2D::~vtkPlotHistogram2D() = default;
 
+//------------------------------------------------------------------------------
 void vtkPlotHistogram2D::Update()
 {
-  this->GenerateHistogram();
+  if (!this->Visible)
+  {
+    return;
+  }
+  // Check if we have an input image
+  if (!this->Input)
+  {
+    vtkDebugMacro(<< "Update event called with no input image.");
+    return;
+  }
+
+  bool dataUpdated = false;
+  if (this->Input->GetMTime() > this->BuildTime)
+  {
+    dataUpdated = true;
+  }
+
+  if (dataUpdated || this->CacheRequiresUpdate())
+  {
+    vtkDebugMacro(<< "Updating cached values.");
+    this->UpdateCache();
+    this->BuildTime.Modified();
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -156,8 +180,8 @@ vtkStdString vtkPlotHistogram2D::GetTooltipLabel(
 {
   // This does not call the Superclass vtkPlot::GetTooltipLabel(), since the
   // format tags internally refer to different values
-  vtkStdString tooltipLabel;
-  vtkStdString& format =
+  std::string tooltipLabel;
+  std::string& format =
     this->TooltipLabelFormat.empty() ? this->TooltipDefaultLabelFormat : this->TooltipLabelFormat;
 
   if (!this->Input)
@@ -230,11 +254,11 @@ vtkStdString vtkPlotHistogram2D::GetTooltipLabel(
 }
 
 //------------------------------------------------------------------------------
-void vtkPlotHistogram2D::GenerateHistogram()
+bool vtkPlotHistogram2D::UpdateCache()
 {
   if (!this->Input)
   {
-    return;
+    return false;
   }
   if (!this->Output)
   {
@@ -252,6 +276,8 @@ void vtkPlotHistogram2D::GenerateHistogram()
   {
     this->TransferFunction->MapScalarsThroughTable2(input, output, inputType, dimension, 1, 4);
   }
+
+  return true;
 }
 
 //------------------------------------------------------------------------------
@@ -259,3 +285,4 @@ void vtkPlotHistogram2D::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

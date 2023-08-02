@@ -22,6 +22,7 @@
 #include "vtkUniformGrid.h"
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAMRDataSetCache);
 
 vtkAMRDataSetCache::vtkAMRDataSetCache() = default;
@@ -172,14 +173,7 @@ bool vtkAMRDataSetCache::HasAMRBlockCellData(int compositeIdx, const char* name)
     vtkCellData* CD = gridPtr->GetCellData();
     assert("pre: cell data is nullptr" && (CD != nullptr));
 
-    if (CD->HasArray(name))
-    {
-      return true;
-    }
-    else
-    {
-      return false;
-    }
+    return CD->HasArray(name) != 0;
   }
   return false;
 }
@@ -197,14 +191,7 @@ bool vtkAMRDataSetCache::HasAMRBlockPointData(int compositeIdx, const char* name
     vtkPointData* PD = gridPtr->GetPointData();
     assert("pre: point data is nullptr" && (PD != nullptr));
 
-    if (PD->HasArray(name))
-    {
-      return true;
-    }
-    else
-    {
-      return false;
-    }
+    return PD->HasArray(name) != 0;
   }
   return false;
 }
@@ -229,3 +216,4 @@ bool vtkAMRDataSetCache::HasAMRBlock(int compositeIdx)
   vtkTimerLog::MarkEndEvent("AMRCache::CheckIfBlockExists");
   return false;
 }
+VTK_ABI_NAMESPACE_END

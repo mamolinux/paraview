@@ -20,10 +20,12 @@
 #ifndef vtkImageInterpolatorInternals_h
 #define vtkImageInterpolatorInternals_h
 
+#include "vtkAbstractImageInterpolator.h"
 #include "vtkEndian.h"
 #include "vtkMath.h"
 
 // The interpolator info struct
+VTK_ABI_NAMESPACE_BEGIN
 struct vtkInterpolationInfo
 {
   const void* Pointer;
@@ -31,7 +33,7 @@ struct vtkInterpolationInfo
   vtkIdType Increments[3];
   int ScalarType;
   int NumberOfComponents;
-  int BorderMode;
+  vtkImageBorderMode BorderMode;
   int InterpolationMode;
   void* ExtraInfo;
 
@@ -227,5 +229,6 @@ inline int vtkInterpolationMath::Mirror(int a, int b, int c)
 #endif
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkImageInterpolatorInternals.h

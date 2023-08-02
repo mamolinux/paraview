@@ -32,6 +32,7 @@
 
 #include <algorithm>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTableToArray::implementation
 {
 public:
@@ -133,8 +134,7 @@ int vtkTableToArray::RequestData(
         table->GetColumnByName(this->Implementation->Columns[i].ToString().c_str()));
       if (!columns.back())
       {
-        vtkErrorMacro(<< "Missing table column: "
-                      << this->Implementation->Columns[i].ToString().c_str());
+        vtkErrorMacro(<< "Missing table column: " << this->Implementation->Columns[i].ToString());
         return 0;
       }
     }
@@ -177,3 +177,4 @@ int vtkTableToArray::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

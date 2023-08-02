@@ -34,6 +34,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMultiThreshold);
 
 // Prevent lots of error messages on the inner loop of the filter by keeping track of how many we
@@ -193,7 +194,7 @@ void vtkMultiThreshold::Interval::PrintNode(ostream& os)
   }
   else
   {
-    os << this->Norm.Name.c_str();
+    os << this->Norm.Name;
   }
   if (this->Norm.Component < 0)
   {
@@ -534,7 +535,7 @@ int vtkMultiThreshold::RequestData(
   // II. C. Keep a generic cell handy for when we need to copy the input to the output
   vtkGenericCell* cell = vtkGenericCell::New();
 
-  // III. Loop over each cell, copying it to output meshes as required. The stategy here is:
+  // III. Loop over each cell, copying it to output meshes as required. The strategy here is:
   //      For each cell C_i in the mesh,
   //         setStates <- setStatesInit
   //         unresolvedOutputs <- unresolvedOutputsInit
@@ -555,6 +556,10 @@ int vtkMultiThreshold::RequestData(
   // For each cell in the mesh:
   for (inCell = 0; inCell < in->GetNumberOfCells(); ++inCell)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     in->GetCell(inCell, cell);
     unresolvedOutputs.clear();
     for (i = 0; i < this->NumberOfOutputs; ++i)
@@ -566,7 +571,7 @@ int vtkMultiThreshold::RequestData(
     // For each norm of an attribute defined over the mesh:
     int normIdx = 0;
     for (aacn = this->IntervalRules.begin();
-         (unresolvedOutputs.size()) && (aacn != this->IntervalRules.end()); ++aacn, ++normIdx)
+         !unresolvedOutputs.empty() && (aacn != this->IntervalRules.end()); ++aacn, ++normIdx)
     {
       double cellNorm[2]; // min,max used if aacn is a point array. otherwise, just min is used.
       Interval* ival;
@@ -574,7 +579,7 @@ int vtkMultiThreshold::RequestData(
       aacn->first.ComputeNorm(inCell, cell, NormArrays[normIdx], cellNorm);
 
       // For each interval test associated with the current norm:
-      for (iival = 0; (unresolvedOutputs.size()) && (iival < (int)aacn->second.size()); ++iival)
+      for (iival = 0; !unresolvedOutputs.empty() && (iival < (int)aacn->second.size()); ++iival)
       {
         ival = aacn->second[iival];
         // See if the intervals overlap properly
@@ -788,3 +793,4 @@ void vtkMultiThreshold::PrintGraph(ostream& os)
   }
   os << "}" << endl;
 }
+VTK_ABI_NAMESPACE_END

@@ -22,6 +22,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDataObjectAlgorithm);
 
 //------------------------------------------------------------------------------
@@ -164,8 +165,8 @@ bool vtkDataObjectAlgorithm::SetOutputDataObject(
 
   auto dobj = vtkDataObject::GetData(outInfo);
   if (dobj == nullptr ||
-    (exact == false && vtkDataObjectTypes::TypeIdIsA(dobj->GetDataObjectType(), dataType)) ||
-    (exact == true && dobj->GetDataObjectType() != dataType))
+    (!exact && vtkDataObjectTypes::TypeIdIsA(dobj->GetDataObjectType(), dataType)) ||
+    (exact && dobj->GetDataObjectType() != dataType))
   {
     dobj = vtkDataObjectTypes::NewDataObject(dataType);
     if (!dobj)
@@ -179,3 +180,4 @@ bool vtkDataObjectAlgorithm::SetOutputDataObject(
   }
   return true;
 }
+VTK_ABI_NAMESPACE_END

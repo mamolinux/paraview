@@ -21,6 +21,7 @@
 
 #include "vtkLargeInteger.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 const unsigned int BIT_INCREMENT = 32;
 
 static int maximum(int a, int b)
@@ -351,7 +352,7 @@ bool vtkLargeInteger::IsGreater(const vtkLargeInteger& n) const
 
 bool vtkLargeInteger::operator<(const vtkLargeInteger& n) const
 {
-  if (this->Negative && !n.Negative) // try to make judgement using signs
+  if (this->Negative && !n.Negative) // try to make judgment using signs
     return true;
   else if ((!this->Negative) && n.Negative)
     return false;
@@ -869,3 +870,4 @@ istream& operator>>(istream& s, vtkLargeInteger& n)
   }
   return s;
 }
+VTK_ABI_NAMESPACE_END

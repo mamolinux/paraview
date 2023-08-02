@@ -14,22 +14,15 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 
 #include "vtkVRMenuWidget.h"
-#include "vtkVRMenuRepresentation.h"
 
-#include "vtkAssemblyPath.h"
 #include "vtkCallbackCommand.h"
-#include "vtkCamera.h"
 #include "vtkEventData.h"
-#include "vtkInteractorStyle3D.h"
-#include "vtkNew.h"
 #include "vtkObjectFactory.h"
-#include "vtkPropPicker.h"
-#include "vtkRenderWindowInteractor.h"
+#include "vtkVRMenuRepresentation.h"
 #include "vtkWidgetCallbackMapper.h"
 #include "vtkWidgetEvent.h"
 
-#include <map>
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkVRMenuWidget);
 
 class vtkVRMenuWidget::InternalElement
@@ -257,3 +250,4 @@ void vtkVRMenuWidget::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "WidgetState: " << this->WidgetState << "\n";
 }
+VTK_ABI_NAMESPACE_END

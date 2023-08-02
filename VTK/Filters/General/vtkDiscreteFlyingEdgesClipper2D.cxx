@@ -21,6 +21,7 @@
 #include "vtkImageTransform.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
+#include "vtkLabelMapLookup.h"
 #include "vtkObjectFactory.h"
 #include "vtkPolyData.h"
 #include "vtkSMPTools.h"
@@ -32,138 +33,12 @@
 #include <set>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDiscreteFlyingEdgesClipper2D);
 
 //============================================================================
 namespace
 { // anonymous
-
-// Determine whether an image label/value is a specified contour
-// value. Different data structures are used depending on the
-// number of contour values. A cache is used for the common case
-// of repeated queries for the same contour value.
-template <typename T>
-struct ContourMap
-{
-  T CachedValue;
-  T CachedOutValue;
-  bool CachedOutValueInitialized;
-
-  ContourMap(double* values, int vtkNotUsed(numValues))
-  {
-    this->CachedValue = static_cast<T>(values[0]);
-    this->CachedOutValue = static_cast<T>(values[0]);
-    this->CachedOutValueInitialized = false;
-  }
-  virtual ~ContourMap() = default;
-  virtual bool IsContourValue(T label) = 0;
-  bool IsContourValueInCache(T label, bool& inContourSet)
-  {
-    if (label == this->CachedValue)
-    {
-      inContourSet = true;
-      return true;
-    }
-    else if (this->CachedOutValueInitialized && label == this->CachedOutValue)
-    {
-      inContourSet = false;
-      return true;
-    }
-    else
-    {
-      return false;
-    }
-  }
-};
-
-// Cache a single contour value
-template <typename T>
-struct SingleContourValue : public ContourMap<T>
-{
-  SingleContourValue(double* values)
-    : ContourMap<T>(values, 1)
-  {
-  }
-  bool IsContourValue(T label) override { return (label == this->CachedValue ? true : false); }
-};
-
-// Represent a few contour values
-template <typename T>
-struct ContourVector : public ContourMap<T>
-{
-  std::vector<T> Map;
-
-  ContourVector(double* values, int numValues)
-    : ContourMap<T>(values, numValues)
-  {
-    for (int vidx = 0; vidx < numValues; vidx++)
-    {
-      Map.push_back(static_cast<T>(values[vidx]));
-    }
-  }
-  bool IsContourValue(T label) override
-  {
-    bool inContourSet;
-    if (this->IsContourValueInCache(label, inContourSet))
-    {
-      return inContourSet;
-    }
-
-    else
-    {
-      if (std::find(this->Map.begin(), this->Map.end(), label) != this->Map.end())
-      {
-        this->CachedValue = label;
-        return true;
-      }
-      else
-      {
-        this->CachedOutValue = label;
-        this->CachedOutValueInitialized = true;
-        return false;
-      }
-    }
-  }
-};
-
-// Represent many contour values
-template <typename T>
-struct ContourSet : public ContourMap<T>
-{
-  std::set<T> Map;
-
-  ContourSet(double* values, int numValues)
-    : ContourMap<T>(values, numValues)
-  {
-    for (int vidx = 0; vidx < numValues; vidx++)
-    {
-      Map.insert(static_cast<T>(values[vidx]));
-    }
-  }
-  bool IsContourValue(T label) override
-  {
-    bool inContourSet;
-    if (this->IsContourValueInCache(label, inContourSet))
-    {
-      return inContourSet;
-    }
-
-    else
-    {
-      if (this->Map.find(label) != this->Map.end())
-      {
-        this->CachedValue = label;
-        return true;
-      }
-      else
-      {
-        this->CachedOutValue = label;
-        this->CachedOutValueInitialized = true;
-        return false;
-      }
-    }
-  }
-};
 
 // This templated class is the heart of the algorithm. Templated across
 // scalar type T. vtkDiscreteFlyingEdgesClipper2D populates the information
@@ -211,7 +86,7 @@ public:
   int Max1;
   int Inc1;
   int Axis2;
-  ContourMap<T>* CMap;
+  vtkLabelMapLookup<T>* LMap;
 
   // Output data. Threads write to partitioned memory.
   T* Scalars;
@@ -282,8 +157,20 @@ public:
           conn->SetValue(cellConnBegin++, static_cast<ValueType>(ptIds[vid]));
         }
       }
-      // Write the last offset:
-      offsets->SetValue(cellOffsetBegin, cellConnBegin);
+    }
+  };
+  // Finalize the polygons cell array: after all the polys are inserted,
+  // the last offset has to be added to complete the offsets array.
+  struct FinalizePolysImpl
+  {
+    template <typename CellStateT>
+    void operator()(CellStateT& state, vtkIdType numPolys, vtkIdType connSize)
+    {
+      using ValueType = typename CellStateT::ValueType;
+      auto* offsets = state.GetOffsets();
+      auto offsetRange = vtk::DataArrayValueRange<1>(offsets);
+      auto offsetIter = offsetRange.begin() + numPolys;
+      *offsetIter = static_cast<ValueType>(connSize);
     }
   };
   void GeneratePolys(unsigned char dCase, unsigned char numPolys, vtkIdType ptIds[9],
@@ -342,13 +229,27 @@ public:
   class Pass1
   {
   public:
-    Pass1(vtkDiscreteClipperAlgorithm<TT>* algo) { this->Algo = algo; }
+    Pass1(vtkDiscreteClipperAlgorithm<TT>* algo, vtkDiscreteFlyingEdgesClipper2D* filter)
+    {
+      this->Algo = algo;
+      this->Filter = filter;
+    }
     vtkDiscreteClipperAlgorithm<TT>* Algo;
+    vtkDiscreteFlyingEdgesClipper2D* Filter;
     void operator()(vtkIdType row, vtkIdType end)
     {
       TT* rowPtr = this->Algo->Scalars + row * this->Algo->Inc1;
+      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
+        if (isFirst)
+        {
+          this->Filter->CheckAbort();
+        }
+        if (this->Filter->GetAbortOutput())
+        {
+          break;
+        }
         this->Algo->ClassifyXEdges(rowPtr, row);
         rowPtr += this->Algo->Inc1;
       } // for all rows in this batch
@@ -358,13 +259,27 @@ public:
   class Pass2
   {
   public:
-    Pass2(vtkDiscreteClipperAlgorithm<TT>* algo) { this->Algo = algo; }
+    Pass2(vtkDiscreteClipperAlgorithm<TT>* algo, vtkDiscreteFlyingEdgesClipper2D* filter)
+    {
+      this->Algo = algo;
+      this->Filter = filter;
+    }
     vtkDiscreteClipperAlgorithm<TT>* Algo;
+    vtkDiscreteFlyingEdgesClipper2D* Filter;
     void operator()(vtkIdType row, vtkIdType end)
     {
       TT* rowPtr = this->Algo->Scalars + row * this->Algo->Inc1;
+      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
+        if (isFirst)
+        {
+          this->Filter->CheckAbort();
+        }
+        if (this->Filter->GetAbortOutput())
+        {
+          break;
+        }
         this->Algo->ClassifyYEdges(rowPtr, row);
         rowPtr += this->Algo->Inc1;
       } // for all rows in this batch
@@ -374,13 +289,27 @@ public:
   class Pass4
   {
   public:
-    Pass4(vtkDiscreteClipperAlgorithm<TT>* algo) { this->Algo = algo; }
+    Pass4(vtkDiscreteClipperAlgorithm<TT>* algo, vtkDiscreteFlyingEdgesClipper2D* filter)
+    {
+      this->Algo = algo;
+      this->Filter = filter;
+    }
     vtkDiscreteClipperAlgorithm<TT>* Algo;
+    vtkDiscreteFlyingEdgesClipper2D* Filter;
     void operator()(vtkIdType row, vtkIdType end)
     {
       T* rowPtr = this->Algo->Scalars + row * this->Algo->Inc1;
+      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
+        if (isFirst)
+        {
+          this->Filter->CheckAbort();
+        }
+        if (this->Filter->GetAbortOutput())
+        {
+          break;
+        }
         this->Algo->GenerateOutput(rowPtr, row);
         rowPtr += this->Algo->Inc1;
       } // for all rows in this batch
@@ -1163,7 +1092,7 @@ void vtkDiscreteClipperAlgorithm<T>::ClassifyXEdges(T* inPtr, vtkIdType row)
   vtkIdType* eMD = this->EdgeMetaData + row * 6;
   unsigned char* dPtr = this->DyadCases + row * nxcells;
   T s0, sx = (*inPtr);
-  bool isCV0, isCVx = this->CMap->IsContourValue(sx);
+  bool isCV0, isCVx = this->LMap->IsLabelValue(sx);
 
   // run along the entire x-edge classifying dyad x and y axes
   std::fill_n(eMD, 6, 0);
@@ -1180,7 +1109,7 @@ void vtkDiscreteClipperAlgorithm<T>::ClassifyXEdges(T* inPtr, vtkIdType row)
     else
     {
       sx = static_cast<T>(*(inPtr + (i + 1) * this->Inc0));
-      isCVx = this->CMap->IsContourValue(sx);
+      isCVx = this->LMap->IsLabelValue(sx);
     }
 
     // Is the current vertex a contour value?
@@ -1249,7 +1178,6 @@ void vtkDiscreteClipperAlgorithm<T>::ClassifyYEdges(T* inPtr0, vtkIdType row)
   // Grab the dyad cases bounding this pixel. Remember this is trimmed.
   inPtr0 += xL;
   T* inPtr1 = inPtr0 + this->Inc1;
-  ;
   T* inPtr0x = inPtr0 + 1;
   T* inPtr1x = inPtr0x + this->Inc1;
 
@@ -1501,18 +1429,7 @@ void vtkDiscreteClipperAlgorithm<T>::ContourImage(vtkDiscreteFlyingEdgesClipper2
   // requiring a fast lookup as to whether a data value is a contour value.
   // Depending on the number of contours, different lookup strategies are
   // used.
-  if (numContours == 1)
-  {
-    algo.CMap = new SingleContourValue<T>(values);
-  }
-  else if (numContours < 10)
-  {
-    algo.CMap = new ContourVector<T>(values, numContours);
-  }
-  else
-  {
-    algo.CMap = new ContourSet<T>(values, numContours);
-  }
+  algo.LMap = vtkLabelMapLookup<T>::CreateLabelLookup(values, numContours);
 
   // The algorithm is separated into multiple passes. The first pass detects
   // intersections on row edges, counting the number of intersected edges as
@@ -1526,17 +1443,17 @@ void vtkDiscreteClipperAlgorithm<T>::ContourImage(vtkDiscreteFlyingEdgesClipper2
   // PASS 1: Traverse all rows identifying intersections and classifying the
   // dyads. Also accumulate information necessary for later allocation.  For
   // example the number of output points is computed.
-  Pass1<T> pass1(&algo);
+  Pass1<T> pass1(&algo, self);
   vtkSMPTools::For(0, algo.Dims[1], pass1);
 
   // PASS 2: Traverse all rows and process interior information. Continue building
   // dyad case table from this information.
-  Pass2<T> pass2(&algo);
+  Pass2<T> pass2(&algo, self);
   vtkSMPTools::For(0, algo.Dims[1] - 1, pass2);
 
   // PASS 3: Now allocate output. First we have to update the x-Edge meta
   // data to partition the output into separate pieces so independent threads
-  // can write into separate memory partititions. Once allocation is
+  // can write into separate memory partitions. Once allocation is
   // complete, process on a row by row basis and produce output points and
   // polygon primitives, (if necessary).
   vtkIdType numXPts, numYPts, numPolys, connLen;
@@ -1572,6 +1489,7 @@ void vtkDiscreteClipperAlgorithm<T>::ContourImage(vtkDiscreteFlyingEdgesClipper2
     newPts->GetData()->WriteVoidPointer(0, 3 * totalPts);
     algo.NewPoints = static_cast<float*>(newPts->GetVoidPointer(0));
     newPolys->ResizeExact(numOutPolys, outConnLen - numOutPolys);
+    newPolys->Visit(FinalizePolysImpl{}, numOutPolys, outConnLen - numOutPolys);
     algo.NewPolys = newPolys;
     if (newScalars)
     {
@@ -1581,14 +1499,14 @@ void vtkDiscreteClipperAlgorithm<T>::ContourImage(vtkDiscreteFlyingEdgesClipper2
 
     // PASS 4: Now process each x-pixel-row and produce the output
     // primitives.
-    Pass4<T> pass4(&algo);
+    Pass4<T> pass4(&algo, self);
     vtkSMPTools::For(0, algo.Dims[1] - 1, pass4);
   } // if output generated
 
   // Clean up and return
   delete[] algo.DyadCases;
   delete[] algo.EdgeMetaData;
-  delete algo.CMap;
+  delete algo.LMap;
 }
 
 } // anonymous namespace
@@ -1667,14 +1585,14 @@ int vtkDiscreteFlyingEdgesClipper2D::RequestData(vtkInformation* vtkNotUsed(requ
 
   // Create necessary objects to hold output. We will defer the
   // actual allocation to a later point.
-  vtkCellArray* newPolys = vtkCellArray::New();
-  vtkPoints* newPts = vtkPoints::New();
+  vtkNew<vtkCellArray> newPolys;
+  vtkNew<vtkPoints> newPts;
   newPts->SetDataTypeToFloat();
-  vtkDataArray* newScalars = nullptr;
+  vtkSmartPointer<vtkDataArray> newScalars;
 
   if (this->ComputeScalars)
   {
-    newScalars = inScalars->NewInstance();
+    newScalars.TakeReference(inScalars->NewInstance());
     newScalars->SetNumberOfComponents(1);
     newScalars->SetName(inScalars->GetName());
   }
@@ -1692,16 +1610,12 @@ int vtkDiscreteFlyingEdgesClipper2D::RequestData(vtkInformation* vtkNotUsed(requ
 
   // Update ourselves.
   output->SetPoints(newPts);
-  newPts->Delete();
-
   output->SetPolys(newPolys);
-  newPolys->Delete();
 
   if (newScalars)
   {
     int idx = output->GetCellData()->AddArray(newScalars);
     output->GetCellData()->SetActiveAttribute(idx, vtkDataSetAttributes::SCALARS);
-    newScalars->Delete();
   }
 
   vtkImageTransform::TransformPointSet(input, output);
@@ -1726,3 +1640,4 @@ void vtkDiscreteFlyingEdgesClipper2D::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Compute Scalars: " << (this->ComputeScalars ? "On\n" : "Off\n");
   os << indent << "ArrayComponent: " << this->ArrayComponent << endl;
 }
+VTK_ABI_NAMESPACE_END

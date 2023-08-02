@@ -18,7 +18,7 @@
  *
  *  A concrete implementation of vtkMultiBlockDataSetAlgorithm that provides
  *  functionality for partitioning a VTK rectilinear dataset. The partitioning
- *  methd used is Recursive Coordinate Bisection (RCB) where each time the
+ *  method used is Recursive Coordinate Bisection (RCB) where each time the
  *  longest dimension is split.
  *
  * @sa
@@ -31,6 +31,7 @@
 #include "vtkFiltersGeometryModule.h" // For export macro
 #include "vtkMultiBlockDataSetAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkInformation;
 class vtkInformationVector;
 class vtkIndent;
@@ -90,4 +91,5 @@ private:
   void operator=(const vtkRectilinearGridPartitioner&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkRectilinearGridPartitioner_h */

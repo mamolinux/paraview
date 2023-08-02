@@ -84,10 +84,12 @@
  * the surface may shrink towards the centroid. Enabling FeatureEdgeSmoothing
  * helps reduce this effect, but cannot entirely eliminate it. You may also
  * wish to try vtkWindowedSincPolyDataFilter. It does a better job of
- * minimizing shrinkage.
+ * minimizing shrinkage. Another option is vtkConstrainedSmoothingFilter
+ * which limits the distance that points can move.
  *
  * @sa
- * vtkWindowedSincPolyDataFilter vtkDecimate vtkDecimatePro
+ * vtkWindowedSincPolyDataFilter vtkConstrainedSmoothingFilter
+ * vtkDecimate vtkDecimatePro
  */
 
 #ifndef vtkSmoothPolyDataFilter_h
@@ -95,15 +97,14 @@
 
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
+#include <memory> // For std::unique_ptr<>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkSmoothPoints;
 
 class VTKFILTERSCORE_EXPORT vtkSmoothPolyDataFilter : public vtkPolyDataAlgorithm
 {
 public:
-  vtkTypeMacro(vtkSmoothPolyDataFilter, vtkPolyDataAlgorithm);
-  void PrintSelf(ostream& os, vtkIndent indent) override;
-
   /**
    * Construct object with number of iterations 20; relaxation factor .01;
    * feature edge smoothing turned off; feature
@@ -112,6 +113,15 @@ public:
    * convergence criterion is 0.0 of the bounding box diagonal.
    */
   static vtkSmoothPolyDataFilter* New();
+
+  ///@{
+  /**
+   * Standard methods to obtain type information, and print the
+   * state of a class instance.
+   */
+  vtkTypeMacro(vtkSmoothPolyDataFilter, vtkPolyDataAlgorithm);
+  void PrintSelf(ostream& os, vtkIndent indent) override;
+  ///@}
 
   ///@{
   /**
@@ -217,7 +227,7 @@ public:
 
 protected:
   vtkSmoothPolyDataFilter();
-  ~vtkSmoothPolyDataFilter() override = default;
+  ~vtkSmoothPolyDataFilter() override;
 
   int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
   int FillInputPortInformation(int port, vtkInformation* info) override;
@@ -233,11 +243,12 @@ protected:
   vtkTypeBool GenerateErrorVectors;
   int OutputPointsPrecision;
 
-  vtkSmoothPoints* SmoothPoints;
+  std::unique_ptr<vtkSmoothPoints> SmoothPoints;
 
 private:
   vtkSmoothPolyDataFilter(const vtkSmoothPolyDataFilter&) = delete;
   void operator=(const vtkSmoothPolyDataFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

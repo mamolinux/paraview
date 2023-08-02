@@ -28,6 +28,7 @@
 #include "vtkChartsCoreModule.h" // For export macro
 #include "vtkNew.h"              // For vtkNew
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdTypeArray;
 class vtkStdString;
 class vtkStringArray;
@@ -55,6 +56,11 @@ public:
    * Paint event for the chart, called whenever the chart needs to be drawn
    */
   bool Paint(vtkContext2D* painter) override;
+
+  /**
+   * Draw a rect on a specific axis
+   */
+  bool PaintRect(vtkContext2D* painter, int axis, float min, float max);
 
   /**
    * Set the visibility of the specified column.
@@ -149,6 +155,12 @@ public:
    */
   bool MouseWheelEvent(const vtkContextMouseEvent& mouse, int delta) override;
 
+  /**
+   * Update the selection of an axis based on the current selectionMode we
+   * have previously set.
+   */
+  void UpdateCurrentAxisSelection(int axisId);
+
 protected:
   vtkChartParallelCoordinates();
   ~vtkChartParallelCoordinates() override;
@@ -157,7 +169,7 @@ protected:
   /**
    * Private storage object - where we hide all of our STL objects...
    */
-  class Private;
+  struct Private;
   Private* Storage;
   ///@}
 
@@ -179,7 +191,7 @@ protected:
   vtkTimeStamp BuildTime;
 
   void ResetSelection();
-  bool ResetAxeSelection(int axe);
+  void ResetAxeSelection(int axe);
   void ResetAxesSelection();
   void UpdateGeometry();
   void CalculatePlotTransform();
@@ -190,4 +202,5 @@ private:
   void operator=(const vtkChartParallelCoordinates&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkChartParallelCoordinates_h

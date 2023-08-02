@@ -38,7 +38,6 @@
 #include "vtkMultiBlockDataSet.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
-#include "vtkStdString.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 #include "vtkSmartPointer.h"
@@ -47,6 +46,7 @@
 #include <functional>
 
 //=============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTemporalStatistics);
 
 namespace
@@ -58,11 +58,11 @@ const char* const MINIMUM_SUFFIX = "minimum";
 const char* const MAXIMUM_SUFFIX = "maximum";
 const char* const STANDARD_DEVIATION_SUFFIX = "stddev";
 
-inline vtkStdString vtkTemporalStatisticsMangleName(const char* originalName, const char* suffix)
+inline std::string vtkTemporalStatisticsMangleName(const char* originalName, const char* suffix)
 {
   if (!originalName)
     return suffix;
-  return vtkStdString(originalName) + "_" + vtkStdString(suffix);
+  return std::string(originalName) + "_" + suffix;
 }
 
 //------------------------------------------------------------------------------
@@ -293,7 +293,8 @@ int vtkTemporalStatistics::RequestData(
 
   this->CurrentTimeIndex++;
 
-  if (this->CurrentTimeIndex < inInfo->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS()))
+  if (this->CurrentTimeIndex < inInfo->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS()) &&
+    !this->CheckAbort())
   {
     // There is still more to do.
     request->Set(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING(), 1);
@@ -400,6 +401,10 @@ void vtkTemporalStatistics::InitializeArrays(vtkFieldData* inFd, vtkFieldData* o
   int numArrays = inFd->GetNumberOfArrays();
   for (int i = 0; i < numArrays; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkDataArray* array = inFd->GetArray(i);
     if (!array)
       continue; // Array not numeric.
@@ -419,7 +424,7 @@ void vtkTemporalStatistics::InitializeArray(vtkDataArray* array, vtkFieldData* o
     newArray.TakeReference(
       vtkArrayDownCast<vtkDataArray>(vtkAbstractArray::CreateArray(array->GetDataType())));
     newArray->DeepCopy(array);
-    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), AVERAGE_SUFFIX));
+    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), AVERAGE_SUFFIX).c_str());
     if (outFd->HasArray(newArray->GetName()))
     {
       vtkWarningMacro(<< "Input has two arrays named " << array->GetName()
@@ -435,7 +440,7 @@ void vtkTemporalStatistics::InitializeArray(vtkDataArray* array, vtkFieldData* o
     newArray.TakeReference(
       vtkArrayDownCast<vtkDataArray>(vtkAbstractArray::CreateArray(array->GetDataType())));
     newArray->DeepCopy(array);
-    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), MINIMUM_SUFFIX));
+    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), MINIMUM_SUFFIX).c_str());
     outFd->AddArray(newArray);
   }
 
@@ -445,7 +450,7 @@ void vtkTemporalStatistics::InitializeArray(vtkDataArray* array, vtkFieldData* o
     newArray.TakeReference(
       vtkArrayDownCast<vtkDataArray>(vtkAbstractArray::CreateArray(array->GetDataType())));
     newArray->DeepCopy(array);
-    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), MAXIMUM_SUFFIX));
+    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), MAXIMUM_SUFFIX).c_str());
     outFd->AddArray(newArray);
   }
 
@@ -454,7 +459,8 @@ void vtkTemporalStatistics::InitializeArray(vtkDataArray* array, vtkFieldData* o
     vtkSmartPointer<vtkDataArray> newArray;
     newArray.TakeReference(
       vtkArrayDownCast<vtkDataArray>(vtkAbstractArray::CreateArray(array->GetDataType())));
-    newArray->SetName(vtkTemporalStatisticsMangleName(array->GetName(), STANDARD_DEVIATION_SUFFIX));
+    newArray->SetName(
+      vtkTemporalStatisticsMangleName(array->GetName(), STANDARD_DEVIATION_SUFFIX).c_str());
 
     newArray->SetNumberOfComponents(array->GetNumberOfComponents());
     newArray->CopyComponentNames(array);
@@ -525,6 +531,10 @@ void vtkTemporalStatistics::AccumulateArrays(vtkFieldData* inFd, vtkFieldData* o
   int numArrays = inFd->GetNumberOfArrays();
   for (int i = 0; i < numArrays; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkDataArray* inArray = inFd->GetArray(i);
     vtkDataArray* outArray;
     if (!inArray)
@@ -651,6 +661,10 @@ void vtkTemporalStatistics::FinishArrays(vtkFieldData* inFd, vtkFieldData* outFd
   int numArrays = inFd->GetNumberOfArrays();
   for (int i = 0; i < numArrays; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkDataArray* inArray = inFd->GetArray(i);
     vtkDataArray* outArray;
     if (!inArray)
@@ -699,7 +713,7 @@ void vtkTemporalStatistics::FinishArrays(vtkFieldData* inFd, vtkFieldData* outFd
 vtkDataArray* vtkTemporalStatistics::GetArray(
   vtkFieldData* fieldData, vtkDataArray* inArray, const char* nameSuffix)
 {
-  vtkStdString outArrayName = vtkTemporalStatisticsMangleName(inArray->GetName(), nameSuffix);
+  std::string outArrayName = vtkTemporalStatisticsMangleName(inArray->GetName(), nameSuffix);
   vtkDataArray* outArray = fieldData->GetArray(outArrayName.c_str());
   if (!outArray)
     return nullptr;
@@ -721,3 +735,4 @@ vtkDataArray* vtkTemporalStatistics::GetArray(
 
   return outArray;
 }
+VTK_ABI_NAMESPACE_END

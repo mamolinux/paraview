@@ -32,6 +32,7 @@
 //------------------------------------------------------------------------------
 // class vtkDirectedGraph
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDirectedGraph);
 //------------------------------------------------------------------------------
 vtkDirectedGraph::vtkDirectedGraph() = default;
@@ -93,7 +94,7 @@ bool vtkDirectedGraph::IsStructureValid(vtkGraph* g)
   }
   for (vtkIdType i = 0; i < g->GetNumberOfEdges(); ++i)
   {
-    if (in[i] == false || out[i] == false)
+    if (!in[i] || !out[i])
     {
       return false;
     }
@@ -107,3 +108,4 @@ void vtkDirectedGraph::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

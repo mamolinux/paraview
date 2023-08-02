@@ -24,6 +24,7 @@
 #include "vtkSMPTools.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkShepardMethod);
 
 //------------------------------------------------------------------------------
@@ -197,7 +198,7 @@ public:
       {
         if (sum[ptId] >= VTK_DOUBLE_MAX)
         {
-          ; // previously set, precise hit
+          // previously set, precise hit
         }
         else if (sum[ptId] != 0.0)
         {
@@ -541,3 +542,4 @@ void vtkShepardMethod::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Power Parameter: " << this->PowerParameter << "\n";
 }
+VTK_ABI_NAMESPACE_END

@@ -22,11 +22,15 @@
 #include "vtkDataAssembly.h"
 #include "vtkDataSet.h"
 #include "vtkExtractGrid.h"
+#include "vtkHexahedron.h"
 #include "vtkIdList.h"
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
 #include "vtkInformationVector.h"
 #include "vtkIntArray.h"
+#include "vtkLagrangeHexahedron.h"
+#include "vtkLagrangeInterpolation.h"
+#include "vtkLagrangeQuadrilateral.h"
 #include "vtkLogger.h"
 #include "vtkMultiProcessController.h"
 #include "vtkMultiProcessStream.h"
@@ -35,12 +39,14 @@
 #include "vtkPartitionedDataSet.h"
 #include "vtkPartitionedDataSetCollection.h"
 #include "vtkPointData.h"
+#include "vtkQuad.h"
 #include "vtkRemoveUnusedPoints.h"
 #include "vtkSmartPointer.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStringArray.h"
 #include "vtkStructuredData.h"
 #include "vtkStructuredGrid.h"
+#include "vtkTriangle.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkVector.h"
@@ -72,6 +78,7 @@
 #include <array>
 #include <cassert>
 #include <cctype>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -80,6 +87,7 @@
 #include <string>
 #include <utility>
 
+VTK_ABI_NAMESPACE_BEGIN
 struct DatabaseParitionInfo
 {
   int ProcessCount = 0;
@@ -96,7 +104,6 @@ using DatabaseHandle = std::pair<std::string, int>;
 
 namespace
 {
-
 template <typename T>
 bool Synchronize(vtkMultiProcessController* controller, T& data, T& result)
 {
@@ -182,74 +189,22 @@ vtkSmartPointer<vtkAbstractArray> JoinArrays(
   assert(offset == numTuples);
   return result;
 }
-}
 
-struct DGInformation
-{
-  // list of element types ordered with blocks
-  // assumes each block will have a single element type
-  std::map<std::string, std::string> elementTypes;
-
-  // list of fields present on each block
-  std::map<std::string, std::vector<std::string>> fields;
-
-  bool BlockIsDG(std::string name) { return elementTypes.count(name); }
-};
-
-std::vector<std::string> split(const std::string& inString, const std::string& delimeter)
-{
-  std::vector<std::string> subStrings;
-  size_t sIdx = 0;
-  size_t eIdx = 0;
-  while ((eIdx = inString.find(delimeter, sIdx)) < inString.size())
-  {
-    subStrings.push_back(inString.substr(sIdx, eIdx - sIdx));
-    sIdx = eIdx + delimeter.size();
-  }
-  if (sIdx < inString.size())
-  {
-    subStrings.push_back(inString.substr(sIdx));
-  }
-  return subStrings;
-}
-
-void parseDGInfo(DGInformation& dgInfo, const std::vector<std::string>& info_records)
-{
-  for (auto& record : info_records)
-  {
-    auto data = split(record, "::");
-    // check if the row in the record is a DG callout
-    if (data.size() < 4 || data[0] != "DG")
-    {
-      continue;
-    }
-
-    // get the block associated with that callout
-    std::string name = data[1];
-
-    // get if its a basis or a field
-    if (data[2] == "basis")
-    {
-      dgInfo.elementTypes[name] = data[3];
-    }
-    else if (data[2] == "field")
-    {
-      dgInfo.fields[name].push_back(data[3]);
-    }
-  }
-}
+} // end of namespace {}
 
 class vtkIOSSReader::vtkInternals
 {
   // it's okay to instantiate this multiple times.
   Ioss::Init::Initializer io;
 
+  double DisplacementMagnitude = 1.;
+
   using DatabaseNamesType = std::map<std::string, DatabaseParitionInfo>;
   DatabaseNamesType UnfilteredDatabaseNames;
   DatabaseNamesType DatabaseNames;
   vtkTimeStamp DatabaseNamesMTime;
 
-  std::map<std::string, std::set<double>> DatabaseTimes;
+  std::map<std::string, std::vector<std::pair<int, double>>> DatabaseTimes;
   std::vector<double> TimestepValues;
   vtkTimeStamp TimestepValuesMTime;
 
@@ -258,7 +213,7 @@ class vtkIOSSReader::vtkInternals
     EntityNames;
   vtkTimeStamp SelectionsMTime;
 
-  // Keeps track of idx of a paritioned dataset in the output.
+  // Keeps track of idx of a partitioned dataset in the output.
   std::map<std::pair<Ioss::EntityType, std::string>, unsigned int> DatasetIndexMap;
 
   std::map<DatabaseHandle, std::shared_ptr<Ioss::Region>> RegionMap;
@@ -270,8 +225,6 @@ class vtkIOSSReader::vtkInternals
 
   vtkSmartPointer<vtkDataAssembly> Assembly;
   vtkTimeStamp AssemblyMTime;
-
-  DGInformation DGInfo;
 
 public:
   vtkInternals(vtkIOSSReader* reader)
@@ -288,7 +241,10 @@ public:
   const std::vector<double>& GetTimeSteps() const { return this->TimestepValues; }
   vtkIOSSUtilities::DatabaseFormatType GetFormat() const { return this->Format; }
 
-  //@{
+  void SetDisplacementMagnitude(double s) { this->DisplacementMagnitude = s; }
+  double GetDisplacementMagnitude() { return this->DisplacementMagnitude; }
+
+  ///@{
   /**
    * Cache related API.
    */
@@ -308,7 +264,7 @@ public:
         break;
     }
   }
-  //@}
+  ///@}
 
   /**
    * Processes filenames to populate names for Ioss databases to read.
@@ -334,7 +290,7 @@ public:
    *
    * This is called after successful call to `UpdateDatabaseNames` which should
    * populate the list of Ioss databases. This method iterates over all
-   * databases and gathers informations about timesteps available in those
+   * databases and gathers information about timesteps available in those
    * databases. When running in parallel, only the root node opens the Ioss
    * databases and reads the time information. That information is then
    * exchanged with all ranks thus at the end of this method all ranks should
@@ -450,12 +406,23 @@ public:
   }
 
   /**
+   * Little more aggressive than `ReleaseHandles` but less intense than `Reset`,
+   * releases all IOSS regions and thus all the meta-data IOSS may have cached
+   * as well.
+   */
+  void ReleaseRegions() { this->RegionMap.clear(); }
+
+  /**
    * Clear all regions, databases etc.
    */
   void Reset()
   {
     this->Cache.Clear();
     this->RegionMap.clear();
+    this->DatabaseNames.clear();
+    this->IOSSReader->RemoveAllSelections();
+    this->DatabaseNamesMTime = vtkTimeStamp();
+    this->SelectionsMTime = vtkTimeStamp();
     this->TimestepValuesMTime = vtkTimeStamp();
   }
 
@@ -467,7 +434,7 @@ private:
     return this->GetRegion(handle.first, handle.second);
   }
 
-  //@{
+  ///@{
   /**
    * Reads a field with name `fieldname` from entity block or set with chosen name
    * (`blockname`) and type (`vtk_entity_type`). Field may be a result
@@ -482,7 +449,7 @@ private:
   vtkSmartPointer<vtkAbstractArray> GetField(const std::string& fieldname, Ioss::Region* region,
     Ioss::GroupingEntity* group_entity, const DatabaseHandle& handle, int timestep,
     vtkIdTypeArray* ids_to_extract = nullptr, const std::string& cache_key_suffix = std::string());
-  //@}
+  ///@}
 
   /**
    * Fill up the `grid` with connectivity information for the entity block (or
@@ -544,36 +511,12 @@ private:
     vtkIOSSReader::EntityType vtk_entity_type, const DatabaseHandle& handle);
 
   /**
-   * Add "id" array to the dataset using the id for the groupping entity, if
+   * Add "id" array to the dataset using the id for the grouping entity, if
    * any. The array named "object_id" is added as a cell-data array to follow
    * the pattern used by vtkExodusIIReader.
    */
   bool GenerateEntityIdArray(vtkDataSet* grid, const std::string& blockname,
     vtkIOSSReader::EntityType vtk_entity_type, const DatabaseHandle& handle);
-
-  /**
-   * @brief FieldIsDG
-   *
-   * @param blockname = name of the block this field is on
-   * @param fieldname = name of the field
-   * @return true if the field is a DG field
-   */
-  bool FieldIsDG(std::string blockname, std::string fieldname);
-  /**
-   * @brief like GetFields and GetNodalFields, but uses DG info records to parse
-   * which fields are DG fields, and properly reinterprets these fields as nodal
-   * fields on the DG mesh
-   *
-   * @param ds = output mesh
-   * @param selection = selection of arrays to parse
-   * @param region = the region of the mesh to read data on
-   * @param group_entity = the Ioss entity in question
-   * @param handle = database handle
-   * @param timestep = time step to read from
-   * @return true on successful parsing of field
-   */
-  bool GetDGFields(vtkUnstructuredGrid* ds, vtkDataArraySelection* selection, Ioss::Region* region,
-    Ioss::GroupingEntity* group_entity, const DatabaseHandle& handle, int timestep);
 
   /**
    * Reads selected field arrays for the given entity block or set.
@@ -688,7 +631,7 @@ std::vector<int> vtkIOSSReader::vtkInternals::GetFileIds(
 
   // this logic is same as diy::ContiguousAssigner::local_gids(..)
   // the goal is split the available set of files into number of ranks in
-  // continguous chunks.
+  // contiguous chunks.
   const int div = nfiles / numRanks;
   const int mod = nfiles % numRanks;
 
@@ -913,7 +856,8 @@ bool vtkIOSSReader::vtkInternals::UpdateTimeInformation(vtkIOSSReader* self)
   if (rank == 0)
   {
     // time values for each database.
-    std::map<std::string, std::set<double>> dbase_times;
+    auto& dbase_times = this->DatabaseTimes;
+    dbase_times.clear();
 
     // read all databases to collect timestep information.
     for (const auto& pair : this->DatabaseNames)
@@ -927,7 +871,7 @@ bool vtkIOSSReader::vtkInternals::UpdateTimeInformation(vtkIOSSReader* self)
       try
       {
         auto region = this->GetRegion(pair.first, fileids.front());
-        dbase_times[pair.first] = vtkIOSSUtilities::GetTimeValues(region);
+        dbase_times[pair.first] = vtkIOSSUtilities::GetTime(region);
       }
       catch (std::runtime_error& e)
       {
@@ -937,8 +881,6 @@ bool vtkIOSSReader::vtkInternals::UpdateTimeInformation(vtkIOSSReader* self)
         break;
       }
     }
-
-    this->DatabaseTimes.swap(dbase_times);
   }
 
   if (numRanks > 1)
@@ -966,7 +908,9 @@ bool vtkIOSSReader::vtkInternals::UpdateTimeInformation(vtkIOSSReader* self)
   std::set<double> times_set;
   for (auto& pair : this->DatabaseTimes)
   {
-    std::copy(pair.second.begin(), pair.second.end(), std::inserter(times_set, times_set.end()));
+    std::transform(pair.second.begin(), pair.second.end(),
+      std::inserter(times_set, times_set.end()),
+      [](const std::pair<int, double>& otherPair) { return otherPair.second; });
   }
   this->TimestepValues.resize(times_set.size());
   std::copy(times_set.begin(), times_set.end(), this->TimestepValues.begin());
@@ -1073,7 +1017,7 @@ bool vtkIOSSReader::vtkInternals::UpdateEntityAndFieldSelections(vtkIOSSReader* 
 
   if (numRanks > 1)
   {
-    //// sync selections across all ranks.
+    // sync selections across all ranks.
     ::Synchronize(controller, entity_names, entity_names);
     ::Synchronize(controller, field_names, field_names);
 
@@ -1089,9 +1033,14 @@ bool vtkIOSSReader::vtkInternals::UpdateEntityAndFieldSelections(vtkIOSSReader* 
   for (int cc = ENTITY_START; cc < ENTITY_END; ++cc)
   {
     auto entitySelection = self->GetEntitySelection(cc);
+    auto& entityIdMap = self->EntityIdMap[cc];
     for (auto& name : entity_names[cc])
     {
       entitySelection->AddArray(name.second.c_str(), vtkIOSSReader::GetEntityTypeIsBlock(cc));
+      if (name.first != 0)
+      {
+        entityIdMap[name.second] = name.first;
+      }
     }
 
     auto fieldSelection = self->GetFieldSelection(cc);
@@ -1343,15 +1292,22 @@ Ioss::Region* vtkIOSSReader::vtkInternals::GetRegion(const std::string& dbasenam
       properties.add(Ioss::Property("processor_count", iter->second.ProcessCount));
     }
 
-    // fixme: should this be configurable? it won't really work if we made it
-    // configurable since our vtkDataArraySelection object would need to purged
-    // and refilled.
-    properties.add(Ioss::Property("FIELD_SUFFIX_SEPARATOR", ""));
-
     // tell the reader to read all blocks, even if empty. necessary to avoid
     // having to read all files to gather metadata, if possible
     // see paraview/paraview#20873.
     properties.add(Ioss::Property("RETAIN_EMPTY_BLOCKS", "on"));
+
+    // strip trailing underscores in CGNS files to turn separate fields into
+    // vectors with components.
+    // see https://github.com/gsjaardema/seacas/issues/265
+    properties.add(Ioss::Property("FIELD_STRIP_TRAILING_UNDERSCORE", "on"));
+
+    // Do not convert variable names to lower case. The default is on.
+    // For ex: this resolves a misunderstanding b/w T (temperature) vs t (time)
+    properties.add(Ioss::Property("LOWER_CASE_VARIABLE_NAMES", "off"));
+
+    // Only read timestep information from 0th file.
+    properties.add(Ioss::Property("EXODUS_CALL_GET_ALL_TIMES", processor == 0 ? "on" : "off"));
 
     // Fillup with user-specified properties.
     Ioss::NameList names;
@@ -1381,10 +1337,39 @@ Ioss::Region* vtkIOSSReader::vtkInternals::GetRegion(const std::string& dbasenam
         break;
     }
 
+    if (vtkLogger::GetCurrentVerbosityCutoff() >= vtkLogger::VERBOSITY_TRACE)
+    {
+      vtkLogScopeF(TRACE, "Set IOSS database properties");
+      for (const auto& name : properties.describe())
+      {
+        switch (properties.get(name).get_type())
+        {
+          case Ioss::Property::BasicType::POINTER:
+            vtkLog(TRACE, << name << " : " << properties.get(name).get_pointer());
+            break;
+          case Ioss::Property::BasicType::INTEGER:
+            vtkLog(TRACE, << name << " : " << std::to_string(properties.get(name).get_int()));
+            break;
+          case Ioss::Property::BasicType::INVALID:
+            vtkLog(TRACE, << name << " : "
+                          << "invalid type");
+            break;
+          case Ioss::Property::BasicType::REAL:
+            vtkLog(TRACE, << name << " : " << std::to_string(properties.get(name).get_real()));
+            break;
+          case Ioss::Property::BasicType::STRING:
+            vtkLog(TRACE, << name << " : " << properties.get(name).get_string());
+            break;
+          default:
+            break;
+        }
+      }
+    }
+
     auto dbase = std::unique_ptr<Ioss::DatabaseIO>(Ioss::IOFactory::create(
       this->IOSSReader->DatabaseTypeOverride ? std::string(this->IOSSReader->DatabaseTypeOverride)
                                              : dtype,
-      dbasename, Ioss::READ_RESTART, MPI_COMM_WORLD, properties));
+      dbasename, Ioss::READ_RESTART, Ioss::ParallelUtils::comm_world(), properties));
     if (dbase == nullptr || !dbase->ok(/*write_message=*/true))
     {
       throw std::runtime_error(
@@ -1425,14 +1410,16 @@ std::vector<DatabaseHandle> vtkIOSSReader::vtkInternals::GetDatabaseHandles(
     // find the right database in a set of restarts;
     for (const auto& pair : this->DatabaseTimes)
     {
-      if (pair.second.find(time) != pair.second.end())
+      const auto& vector = pair.second;
+      auto iter = std::find_if(vector.begin(), vector.end(),
+        [&time](const std::pair<int, double>& otherPair) { return otherPair.second == time; });
+      if (iter != vector.end())
       {
         // if multiple databases provide the same timestep, we opt to choose
         // the one with a newer end timestep. this follows from the fact that
         // often a restart may be started after "rewinding" a bit to overcome
         // some bad timesteps.
-        if (dbasename.empty() ||
-          (*this->DatabaseTimes.at(dbasename).rbegin() < *pair.second.rbegin()))
+        if (dbasename.empty() || (*this->DatabaseTimes.at(dbasename).rbegin() < *vector.rbegin()))
         {
           dbasename = pair.first;
         }
@@ -1523,8 +1510,6 @@ std::vector<vtkSmartPointer<vtkDataSet>> vtkIOSSReader::vtkInternals::GetExodusD
   assert(fieldSelection != nullptr);
   this->GetFields(dataset->GetCellData(), fieldSelection, region, group_entity, handle, timestep,
     self->GetReadIds());
-
-  this->GetDGFields(dataset, fieldSelection, region, group_entity, handle, timestep);
 
   auto nodeFieldSelection = self->GetNodeBlockFieldSelection();
   assert(nodeFieldSelection != nullptr);
@@ -1685,57 +1670,6 @@ std::vector<vtkSmartPointer<vtkDataSet>> vtkIOSSReader::vtkInternals::GetCGNSDat
 }
 
 //----------------------------------------------------------------------------
-bool ExplodeDGMesh(vtkUnstructuredGrid* dataset, bool vtkNotUsed(remove_unused_points))
-{
-  auto old_points = dataset->GetPoints();
-  vtkNew<vtkPoints> exploded_points;
-  vtkNew<vtkCellArray> exploded_cells;
-  vtkNew<vtkIdList> original_ids;
-
-  const vtkIdType nCells = dataset->GetCells()->GetNumberOfCells();
-
-  // TO DO: Get the actual number of points in each element
-  const vtkIdType nPtsPerCell = dataset->GetCells()->GetCellSize(0);
-  const vtkIdType nPts = nCells * nPtsPerCell;
-
-  exploded_points->SetNumberOfPoints(nPts);
-  exploded_cells->AllocateExact(nCells, nPtsPerCell);
-  original_ids->SetNumberOfIds(nPts);
-
-  // loop over cell connectivity, redo the connectivity so that each cell is
-  // disconnected from other cells and then copy associated points into the
-  // point array
-  vtkIdType ind = 0;
-  auto iter = vtk::TakeSmartPointer(dataset->GetCells()->NewIterator());
-  for (iter->GoToFirstCell(); !iter->IsDoneWithTraversal(); iter->GoToNextCell())
-  {
-    // get next cell in original dataset
-    vtkIdList* cellIds = iter->GetCurrentCell();
-
-    exploded_cells->InsertNextCell(nPtsPerCell);
-    for (vtkIdType i = 0; i < nPtsPerCell; ++i)
-    {
-      vtkVector3d coords{ 0.0 };
-      vtkIdType o_id = cellIds->GetId(i);
-      original_ids->SetId(ind, o_id);
-      old_points->GetPoint(o_id, coords.GetData());
-      exploded_points->InsertPoint(ind, coords.GetData());
-      exploded_cells->InsertCellPoint(ind);
-      ind++;
-    }
-  }
-
-  dataset->SetPoints(exploded_points);
-  dataset->SetCells(dataset->GetCellTypesArray(), exploded_cells);
-
-  vtkNew<vtkIdTypeArray> opids;
-  opids->SetName("__vtk_mesh_original_pt_ids__");
-  opids->SetArray(original_ids->Release(), nPts, /*save=*/0, vtkIdTypeArray::VTK_DATA_ARRAY_DELETE);
-  dataset->GetPointData()->AddArray(opids);
-  return true;
-}
-
-//----------------------------------------------------------------------------
 bool vtkIOSSReader::vtkInternals::GetMesh(vtkUnstructuredGrid* dataset,
   const std::string& blockname, vtkIOSSReader::EntityType vtk_entity_type,
   const DatabaseHandle& handle, bool remove_unused_points)
@@ -1762,21 +1696,7 @@ bool vtkIOSSReader::vtkInternals::GetMesh(vtkUnstructuredGrid* dataset,
     return false;
   }
 
-  // if the block is a DG block, we explode the connectivity and points array so each
-  // cell is disconnected from every other cell
-  if (this->DGInfo.BlockIsDG(blockname))
-  {
-    ExplodeDGMesh(dataset, remove_unused_points);
-    if (remove_unused_points)
-    {
-      if (auto originalIds = dataset->GetPointData()->GetArray("__vtk_mesh_original_pt_ids__"))
-      {
-        cache.Insert(group_entity, "__vtk_mesh_original_pt_ids__", originalIds);
-      }
-    }
-  }
-
-  if (remove_unused_points && !this->DGInfo.BlockIsDG(blockname))
+  if (remove_unused_points)
   {
     // let's prune unused points.
     vtkNew<vtkRemoveUnusedPoints> pruner;
@@ -2019,10 +1939,10 @@ bool vtkIOSSReader::vtkInternals::GetGeometry(
 //----------------------------------------------------------------------------
 vtkSmartPointer<vtkAbstractArray> vtkIOSSReader::vtkInternals::GetField(
   const std::string& fieldname, Ioss::Region* region, Ioss::GroupingEntity* group_entity,
-  const DatabaseHandle& vtkNotUsed(handle), int timestep, vtkIdTypeArray* ids_to_extract,
+  const DatabaseHandle& handle, int timestep, vtkIdTypeArray* ids_to_extract,
   const std::string& cache_key_suffix)
 {
-  const auto get_field = [&fieldname, &region, &timestep, this](
+  const auto get_field = [&fieldname, &region, &timestep, &handle, this](
                            Ioss::GroupingEntity* entity) -> vtkSmartPointer<vtkAbstractArray> {
     if (!entity->field_exists(fieldname))
     {
@@ -2036,27 +1956,23 @@ vtkSmartPointer<vtkAbstractArray> vtkIOSSReader::vtkInternals::GetField(
     }
 
     // determine state for transient data.
-    const auto max = region->get_max_time();
-    if (max.first <= 0)
+    const auto& stateVector = this->DatabaseTimes[handle.first];
+    if (stateVector.empty())
     {
       // see paraview/paraview#20658 for why this is needed.
       return nullptr;
     }
 
-    const auto min = region->get_min_time();
-    int state = -1;
-    for (int cc = min.first; cc <= max.first; ++cc)
-    {
-      if (region->get_state_time(cc) == this->TimestepValues[timestep])
-      {
-        state = cc;
-        break;
-      }
-    }
-    if (state == -1)
+    auto iter =
+      std::find_if(stateVector.begin(), stateVector.end(), [&](const std::pair<int, double>& pair) {
+        return pair.second == this->TimestepValues[timestep];
+      });
+
+    if (iter == stateVector.end())
     {
       throw std::runtime_error("Invalid timestep chosen: " + std::to_string(timestep));
     }
+    const int state = iter->first;
     region->begin_state(state);
     try
     {
@@ -2157,9 +2073,11 @@ bool vtkIOSSReader::vtkInternals::GetFields(vtkDataSetAttributes* dsa,
       case Ioss::EntityType::EDGEBLOCK:
       case Ioss::EntityType::FACEBLOCK:
       case Ioss::EntityType::ELEMENTBLOCK:
-      case Ioss::EntityType::NODESET:
         fieldnames.emplace_back("ids");
         globalIdsFieldName = "ids";
+        break;
+
+      case Ioss::EntityType::NODESET:
         break;
 
       case Ioss::EntityType::STRUCTUREDBLOCK:
@@ -2188,8 +2106,7 @@ bool vtkIOSSReader::vtkInternals::GetFields(vtkDataSetAttributes* dsa,
   }
   for (int cc = 0; selection != nullptr && cc < selection->GetNumberOfArrays(); ++cc)
   {
-    if (selection->GetArraySetting(cc) &&
-      !this->FieldIsDG(group_entity->name(), selection->GetArrayName(cc)))
+    if (selection->GetArraySetting(cc))
     {
       fieldnames.emplace_back(selection->GetArrayName(cc));
     }
@@ -2203,105 +2120,21 @@ bool vtkIOSSReader::vtkInternals::GetFields(vtkDataSetAttributes* dsa,
       {
         dsa->SetGlobalIds(vtkDataArray::SafeDownCast(array));
       }
+      else if (fieldname == vtkDataSetAttributes::GhostArrayName())
+      {
+        // Handle vtkGhostType attribute specially. Convert it to the expected vtkUnsignedCharArray.
+        vtkNew<vtkUnsignedCharArray> ghostArray;
+        ghostArray->SetName(vtkDataSetAttributes::GhostArrayName());
+        ghostArray->SetNumberOfComponents(1);
+        ghostArray->SetNumberOfTuples(array->GetNumberOfTuples());
+
+        ghostArray->CopyComponent(0, vtkDataArray::SafeDownCast(array), 0);
+        dsa->AddArray(ghostArray);
+      }
       else
       {
         dsa->AddArray(array);
       }
-    }
-  }
-
-  return true;
-}
-
-//----------------------------------------------------------------------------
-// nodalData <out>: nodal DG field interpolated from dgData
-// dgData <in>: cell centered, 1 component per nodal dof
-// ds <in>: the mesh dataset. idk if we need this here
-// rule <in>: this string indicates what element type is being used in this
-//            DG block
-void interpolateDGFieldToNodes(
-  vtkDataArray* nodalData, vtkDataArray* dgData, const std::string& rule)
-{
-  const vtkIdType nNodes = dgData->GetNumberOfComponents();
-  const vtkIdType nCells = dgData->GetNumberOfTuples();
-
-  if (rule == "HGRAD")
-  {
-    for (vtkIdType i = 0; i < nNodes; ++i)
-    {
-      for (vtkIdType j = 0; j < nCells; ++j)
-      {
-        const vtkIdType ptId = i + nNodes * j;
-        nodalData->SetTuple1(ptId, dgData->GetComponent(j, i));
-      }
-    }
-  }
-}
-
-//----------------------------------------------------------------------------
-bool vtkIOSSReader::vtkInternals::FieldIsDG(std::string blockname, std::string fieldname)
-{
-  auto dgFields = this->DGInfo.fields[blockname];
-  for (const auto& field : dgFields)
-  {
-    if (fieldname.find(field) != std::string::npos)
-    {
-      return true;
-    }
-    // fields with uppercase characters sometimes get set to lower case in the
-    // selection array
-    std::string lowerCaseField = field;
-    std::transform(lowerCaseField.begin(), lowerCaseField.end(), lowerCaseField.begin(),
-      [](unsigned char c) { return std::tolower(c); });
-    if (lowerCaseField.find(field) != std::string::npos)
-    {
-      return true;
-    }
-  }
-  return false;
-}
-
-//----------------------------------------------------------------------------
-bool vtkIOSSReader::vtkInternals::GetDGFields(vtkUnstructuredGrid* ds,
-  vtkDataArraySelection* selection, Ioss::Region* region, Ioss::GroupingEntity* group_entity,
-  const DatabaseHandle& handle, int timestep)
-{
-  std::vector<std::string> fieldnames;
-
-  for (int cc = 0; selection != nullptr && cc < selection->GetNumberOfArrays(); ++cc)
-  {
-    if (selection->GetArraySetting(cc) &&
-      this->FieldIsDG(group_entity->name(), selection->GetArrayName(cc)))
-    {
-      fieldnames.emplace_back(selection->GetArrayName(cc));
-    }
-  }
-
-  auto dgFields = this->DGInfo.fields[group_entity->name()];
-  for (const auto& fieldname : fieldnames)
-  {
-    if (auto array =
-          this->GetField(fieldname, region, group_entity, handle, timestep, nullptr, std::string()))
-    {
-      vtkDataArray* dgData = reinterpret_cast<vtkDataArray*>(array.Get());
-
-      // hard coding the rule until we have example of other exotic element flavors
-      // TO DO: interpret rule from DGInformation::elementTypes
-      const std::string rule = "HGRAD";
-
-      // create a new vtkDataArray to store the single processed DG field
-      vtkNew<vtkDoubleArray> nodalData;
-      // each dgData field has nNodes components and components of
-      // vector fields are broken into individual scalar fields
-      // we start by interpolating all scalar fields individually
-      nodalData->SetNumberOfComponents(1);
-      nodalData->SetNumberOfTuples(ds->GetNumberOfPoints());
-      nodalData->SetName(fieldname.c_str());
-      // interpolate the dg data onto the nodes
-      interpolateDGFieldToNodes(nodalData, dgData, rule);
-
-      // add the nodal field array
-      ds->GetPointData()->AddArray(nodalData);
     }
   }
 
@@ -2399,7 +2232,8 @@ bool vtkIOSSReader::vtkInternals::ApplyDisplacements(vtkPointSet* grid, Ioss::Re
   }
 
   auto& cache = this->Cache;
-  const auto xformPtsCacheKey = "__vtk_xformed_pts_" + std::to_string(timestep);
+  const auto xformPtsCacheKey = "__vtk_xformed_pts_" + std::to_string(timestep) +
+    std::to_string(std::hash<double>{}(this->DisplacementMagnitude));
   if (auto xformedPts = vtkPoints::SafeDownCast(cache.Find(group_entity, xformPtsCacheKey)))
   {
     assert(xformedPts->GetNumberOfPoints() == grid->GetNumberOfPoints());
@@ -2460,6 +2294,10 @@ bool vtkIOSSReader::vtkInternals::ApplyDisplacements(vtkPointSet* grid, Ioss::Re
     {
       pts->GetPoint(cc, coords.GetData());
       array->GetTuple(cc, displ.GetData());
+      for (int i = 0; i < 3; ++i)
+      {
+        displ[i] *= this->DisplacementMagnitude;
+      }
       xformedPts->SetPoint(cc, (coords + displ).GetData());
     }
 
@@ -2503,9 +2341,6 @@ bool vtkIOSSReader::vtkInternals::GetQAAndInformationRecords(
   {
     info_records->InsertNextValue(n);
   }
-
-  // parse potential info about DG blocks
-  parseDGInfo(this->DGInfo, info);
 
   fd->AddArray(info_records);
   fd->AddArray(qa_records);
@@ -2563,6 +2398,10 @@ vtkIOSSReader::vtkIOSSReader()
   , Internals(new vtkIOSSReader::vtkInternals(this))
 {
   this->SetController(vtkMultiProcessController::GetGlobalController());
+  // default - treat numeric suffixes as separate vtk data arrays.
+  this->AddProperty("IGNORE_REALN_FIELDS", "on");
+  // default - empty field suffix separators, fieldX, fieldY, fieldZ are recognized
+  this->AddProperty("FIELD_SUFFIX_SEPARATOR", "");
 }
 
 //----------------------------------------------------------------------------
@@ -2578,6 +2417,49 @@ int vtkIOSSReader::FillOutputPortInformation(int vtkNotUsed(port), vtkInformatio
 {
   info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkPartitionedDataSetCollection");
   return 1;
+}
+
+//----------------------------------------------------------------------------
+void vtkIOSSReader::SetDisplacementMagnitude(double magnitude)
+{
+  const double oldMagnitude = this->Internals->GetDisplacementMagnitude();
+  this->Internals->SetDisplacementMagnitude(magnitude);
+  if (magnitude != oldMagnitude)
+  {
+    this->Modified();
+  }
+}
+//----------------------------------------------------------------------------
+double vtkIOSSReader::GetDisplacementMagnitude()
+{
+  return this->Internals->GetDisplacementMagnitude();
+}
+
+//----------------------------------------------------------------------------
+void vtkIOSSReader::SetGroupNumericVectorFieldComponents(bool value)
+{
+  // invert the property - group implies considering realN fields.
+  // not grouping implies ignoring realN fields.
+  this->AddProperty("IGNORE_REALN_FIELDS", value ? "off" : "on");
+}
+
+//----------------------------------------------------------------------------
+bool vtkIOSSReader::GetGroupNumericVectorFieldComponents()
+{
+  return this->Internals->DatabaseProperties.get("IGNORE_REALN_FIELDS").get_string() == "off";
+}
+
+//----------------------------------------------------------------------------
+void vtkIOSSReader::SetFieldSuffixSeparator(const char* value)
+{
+  vtkDebugMacro("Setting FIELD_SUFFIX_SEPARATOR " << (value ? "on" : "off"));
+  this->AddProperty("FIELD_SUFFIX_SEPARATOR", value);
+}
+
+//----------------------------------------------------------------------------
+std::string vtkIOSSReader::GetFieldSuffixSeparator()
+{
+  return this->Internals->DatabaseProperties.get("FIELD_SUFFIX_SEPARATOR").get_string();
 }
 
 //----------------------------------------------------------------------------
@@ -2664,6 +2546,8 @@ int vtkIOSSReader::GetNumberOfFileNames() const
 int vtkIOSSReader::ReadMetaData(vtkInformation* metadata)
 {
   vtkLogScopeF(TRACE, "ReadMetaData");
+  vtkIOSSUtilities::CaptureNonErrorMessages captureMessagesRAII;
+
   auto& internals = (*this->Internals);
   if (!internals.UpdateDatabaseNames(this))
   {
@@ -2681,7 +2565,7 @@ int vtkIOSSReader::ReadMetaData(vtkInformation* metadata)
     const auto& timesteps = internals.GetTimeSteps();
     if (!timesteps.empty())
     {
-      metadata->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &timesteps[0],
+      metadata->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), timesteps.data(),
         static_cast<int>(timesteps.size()));
       double time_range[2] = { timesteps.front(), timesteps.back() };
       metadata->Set(vtkStreamingDemandDrivenPipeline::TIME_RANGE(), time_range, 2);
@@ -2716,6 +2600,7 @@ int vtkIOSSReader::ReadMesh(
   int piece, int npieces, int vtkNotUsed(nghosts), int timestep, vtkDataObject* output)
 {
   auto& internals = (*this->Internals);
+  vtkIOSSUtilities::CaptureNonErrorMessages captureMessagesRAII;
 
   if (!internals.UpdateDatabaseNames(this))
   {
@@ -2814,10 +2699,11 @@ int vtkIOSSReader::ReadMesh(
           "Error reading entity block (or set) named '%s' from '%s'; skipping. Details: %s",
           blockname.c_str(), internals.GetRawFileName(handle).c_str(), e.what());
       }
-
-      internals.ReleaseHandles();
+      // Note: Consider using the inner ReleaseHandles (and not the outer) for debugging purposes
+      // internals.ReleaseHandles();
     }
   }
+  internals.ReleaseHandles();
 
   if (numRanks > 1)
   {
@@ -2841,6 +2727,7 @@ int vtkIOSSReader::ReadMesh(
   }
 
   internals.ClearCacheUnused();
+  internals.ReleaseRegions();
   return 1;
 }
 
@@ -2870,6 +2757,47 @@ vtkDataArraySelection* vtkIOSSReader::GetFieldSelection(int type)
     return nullptr;
   }
   return this->EntityFieldSelection[type];
+}
+
+//----------------------------------------------------------------------------
+const std::map<std::string, vtkTypeInt64>& vtkIOSSReader::GetEntityIdMap(int type) const
+{
+  if (type < 0 || type >= NUMBER_OF_ENTITY_TYPES)
+  {
+    vtkErrorMacro("Invalid type '" << type
+                                   << "'. Supported values are "
+                                      "vtkIOSSReader::NODEBLOCK (0), ... vtkIOSSReader::SIDESET ("
+                                   << vtkIOSSReader::SIDESET << ").");
+    return this->EntityIdMap[NUMBER_OF_ENTITY_TYPES];
+  }
+
+  return this->EntityIdMap[type];
+}
+
+//----------------------------------------------------------------------------
+vtkStringArray* vtkIOSSReader::GetEntityIdMapAsString(int type) const
+{
+  if (type < 0 || type >= NUMBER_OF_ENTITY_TYPES)
+  {
+    vtkErrorMacro("Invalid type '" << type
+                                   << "'. Supported values are "
+                                      "vtkIOSSReader::NODEBLOCK (0), ... vtkIOSSReader::SIDESET ("
+                                   << vtkIOSSReader::SIDESET << ").");
+    return this->EntityIdMapStrings[NUMBER_OF_ENTITY_TYPES];
+  }
+
+  const auto& map = this->GetEntityIdMap(type);
+  auto& strings = this->EntityIdMapStrings[type];
+  strings->SetNumberOfTuples(map.size() * 2);
+
+  vtkIdType index = 0;
+  for (const auto& pair : map)
+  {
+    strings->SetValue(index++, pair.first);
+    strings->SetValue(index++, std::to_string(pair.second));
+  }
+
+  return strings;
 }
 
 //----------------------------------------------------------------------------
@@ -3124,6 +3052,7 @@ void vtkIOSSReader::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "ReadIds: " << this->ReadIds << endl;
   os << indent << "RemoveUnusedPoints: " << this->RemoveUnusedPoints << endl;
   os << indent << "ApplyDisplacements: " << this->ApplyDisplacements << endl;
+  os << indent << "DisplacementMagnitude: " << this->Internals->GetDisplacementMagnitude() << endl;
   os << indent << "ReadGlobalFields: " << this->ReadGlobalFields << endl;
   os << indent << "ReadQAAndInformationRecords: " << this->ReadQAAndInformationRecords << endl;
   os << indent << "DatabaseTypeOverride: "
@@ -3155,3 +3084,4 @@ void vtkIOSSReader::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "NodeSetFieldSelection: " << endl;
   this->GetNodeSetFieldSelection()->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

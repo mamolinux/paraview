@@ -4,12 +4,10 @@ set(classes
   vtkExpandMarkedElements
   vtkExtractBlock
   vtkExtractBlockUsingDataAssembly
-  vtkExtractCells
   vtkExtractCellsByType
   vtkExtractDataArraysOverTime
   vtkExtractDataOverTime
   vtkExtractDataSets
-  vtkExtractEdges
   vtkExtractExodusGlobalTemporalVariables
   vtkExtractGeometry
   vtkExtractGrid
@@ -39,3 +37,4 @@ set(classes
 
 vtk_module_add_module(VTK::FiltersExtraction
   CLASSES ${classes})
+vtk_add_test_mangling(VTK::FiltersExtraction)

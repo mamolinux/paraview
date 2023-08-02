@@ -24,6 +24,17 @@
 #include <algorithm>
 #include <cctype>
 
+namespace
+{
+void rtrim(std::string& s)
+{
+  s.erase(
+    std::find_if(s.rbegin(), s.rend(), [](unsigned char ch) { return !std::isspace(ch); }).base(),
+    s.end());
+}
+}
+
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkIOSSFilesScanner);
 //----------------------------------------------------------------------------
 vtkIOSSFilesScanner::vtkIOSSFilesScanner() = default;
@@ -42,9 +53,10 @@ bool vtkIOSSFilesScanner::IsMetaFile(const std::string& filename)
 
   std::string s;
   std::getline(metafile, s);
+  rtrim(s); // strip trailing white-spaces
   if (s.empty() ||
     s.size() != static_cast<size_t>(std::count_if(s.begin(), s.end(), [](unsigned char c) {
-      return std::isprint(c);
+      return std::isprint(c) || std::isspace(c);
     })))
   {
     return false;
@@ -73,6 +85,7 @@ std::set<std::string> vtkIOSSFilesScanner::GetFilesFromMetaFile(const std::strin
   {
     std::string fname;
     std::getline(metafile, fname);
+    rtrim(fname);
     if (!fname.empty())
     {
       fname = vtksys::SystemTools::CollapseFullPath(fname, metafile_path);
@@ -96,6 +109,8 @@ std::set<std::string> vtkIOSSFilesScanner::GetRelatedFiles(
   // where `-s{RS}` and/or `.{NUMRANKS}.{RANK}` is optional.
   vtksys::RegularExpression extensionRegexExodus(
     R"(^(.*\.[eg][^-.]*)(-s.[0-9]+)?(\.[0-9]+(\.[0-9]+)?)?$)");
+  vtksys::RegularExpression extensionRegexExodus2(
+    R"(^(.*\.exo[^-.]*)(-s.[0-9]+)?(\.[0-9]+(\.[0-9]+)?)?$)");
   vtksys::RegularExpression extensionRegexCGNS(
     R"(^(.*\.cgns[^-.]*)(-s.[0-9]+)?(\.[0-9]+(\.[0-9]+)?)?$)");
 
@@ -124,7 +139,13 @@ std::set<std::string> vtkIOSSFilesScanner::GetRelatedFiles(
       // this happens if the unix_fname was not a full path.
       fname_wo_path = unix_fname;
     }
-    if (extensionRegexExodus.find(fname_wo_path))
+
+    if (extensionRegexExodus2.find(fname_wo_path))
+    {
+      prefixes.insert(
+        std::make_pair(extensionRegexExodus2.match(1), getProcessCount(fname_wo_path)));
+    }
+    else if (extensionRegexExodus.find(fname_wo_path))
     {
       prefixes.insert(
         std::make_pair(extensionRegexExodus.match(1), getProcessCount(fname_wo_path)));
@@ -204,6 +225,20 @@ bool vtkIOSSFilesScanner::DoTestFilePatternMatching()
     return false;
   }
 
+  if (!verify({ "mysimoutput.exo-s.000" },
+        { "mysimoutput.exo-s.000", "mysimoutput.exo-s.001", "mysimoutput.exo-s.002" },
+        { "mysimoutput.exo-s.000", "mysimoutput.exo-s.001", "mysimoutput.exo-s.002" }))
+  {
+    return false;
+  }
+
+  if (!verify({ "mysimoutput.exo-s00" },
+        { "mysimoutput.exo-s00", "mysimoutput.exo-s01", "mysimoutput.exo-s02" },
+        { "mysimoutput.exo-s00", "mysimoutput.exo-s01", "mysimoutput.exo-s02" }))
+  {
+    return false;
+  }
+
   if (!verify({ "/tmp/mysimoutput.e-s.000" },
         { "mysimoutput.e-s.000", "mysimoutput.e-s.001", "mysimoutput.e-s.002" },
         { "/tmp/mysimoutput.e-s.000", "/tmp/mysimoutput.e-s.001", "/tmp/mysimoutput.e-s.002" }))
@@ -250,3 +285,4 @@ void vtkIOSSFilesScanner::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

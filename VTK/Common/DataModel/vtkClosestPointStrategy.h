@@ -38,8 +38,9 @@
 #include "vtkGenericCell.h" //inline SelectCell
 #include "vtkPointSet.h"    //inline SelectCell
 
-#include <set> // For tracking visited cells
+#include <vector> // For tracking visited cells
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdList;
 class vtkAbstractPointLocator;
 
@@ -74,6 +75,18 @@ public:
   vtkIdType FindCell(double x[3], vtkCell* cell, vtkGenericCell* gencell, vtkIdType cellId,
     double tol2, int& subId, double pcoords[3], double* weights) override;
 
+  /**
+   * Implement the specific strategy. This method should only be called
+   * after the Initialize() method has been invoked.
+   */
+  vtkIdType FindClosestPointWithinRadius(double x[3], double radius, double closestPoint[3],
+    vtkGenericCell* cell, vtkIdType& cellId, int& subId, double& dist2, int& inside) override;
+
+  /**
+   * Implement the specific strategy.
+   */
+  bool InsideCellBounds(double x[3], vtkIdType cellId) override;
+
   ///@{
   /**
    * Set / get an instance of vtkAbstractPointLocator which is used to
@@ -90,18 +103,27 @@ public:
    */
   vtkCell* SelectCell(vtkPointSet* self, vtkIdType cellId, vtkCell* cell, vtkGenericCell* gencell);
 
+  /**
+   * Copy essential parameters between instances of this class. This
+   * generally is used to copy from instance prototype to another, or to copy
+   * strategies between thread instances.  Sub-classes can contribute to
+   * the parameter copying process via chaining.
+   */
+  void CopyParameters(vtkFindCellStrategy* from) override;
+
 protected:
   vtkClosestPointStrategy();
   ~vtkClosestPointStrategy() override;
 
-  std::set<vtkIdType> VisitedCells;
-  vtkIdList* PointIds;
-  vtkIdList* Neighbors;
-  vtkIdList* CellIds;
-  vtkIdList* NearPointIds;
+  std::vector<unsigned char> VisitedCells; // boolean array to track visited cells
+  vtkNew<vtkIdList> VisitedCellIds;        // list of visited cell ids to reset boolean array
+  vtkNew<vtkIdList> PointIds;
+  vtkNew<vtkIdList> Neighbors;
+  vtkNew<vtkIdList> CellIds;
+  vtkNew<vtkIdList> NearPointIds;
+  std::vector<double> Weights;
 
   vtkAbstractPointLocator* PointLocator;
-  bool OwnsLocator; // was the locator specified? or taken from associated point set
 
 private:
   vtkClosestPointStrategy(const vtkClosestPointStrategy&) = delete;
@@ -127,4 +149,5 @@ inline vtkCell* vtkClosestPointStrategy::SelectCell(
   return cell;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

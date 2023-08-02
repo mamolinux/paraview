@@ -29,6 +29,7 @@
 #include "vtkTexturedActor2D.h"
 #include "vtkWindow.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkLogoRepresentation);
 
 vtkCxxSetObjectMacro(vtkLogoRepresentation, Image, vtkImageData);
@@ -82,7 +83,7 @@ vtkLogoRepresentation::vtkLogoRepresentation()
   this->Position2Coordinate->SetValue(0.04 * size[0], 0.04 * size[1]);
   this->ProportionalResize = 1;
   this->Moving = 1;
-  this->SetShowBorder(vtkBorderRepresentation::BORDER_ACTIVE);
+  this->SetShowBorderToActive();
   this->PositionCoordinate->SetValue(0.9, 0.025);
   this->Position2Coordinate->SetValue(0.075, 0.075);
 }
@@ -235,3 +236,4 @@ void vtkLogoRepresentation::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Image Property: (none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

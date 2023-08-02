@@ -32,6 +32,7 @@
 #include <sstream>
 #include <vtksys/SystemTools.hxx>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQtSQLDatabase);
 
 int vtkQtSQLDatabase::id = 0;
@@ -114,12 +115,8 @@ bool vtkQtSQLDatabase::Open(const char* password)
   {
     this->QtDatabase.setPort(this->DbPort);
   }
-  if (this->QtDatabase.open(this->UserName, password))
-  {
-    return true;
-  }
 
-  return false;
+  return this->QtDatabase.open(this->UserName, password);
 }
 
 void vtkQtSQLDatabase::Close()
@@ -326,3 +323,4 @@ vtkStdString vtkQtSQLDatabase::GetURL()
   url += this->GetDatabaseName();
   return url;
 }
+VTK_ABI_NAMESPACE_END

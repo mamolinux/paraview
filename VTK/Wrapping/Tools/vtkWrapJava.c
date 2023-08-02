@@ -16,6 +16,7 @@
 #include "vtkParse.h"
 #include "vtkParseHierarchy.h"
 #include "vtkParseMain.h"
+#include "vtkParseSystem.h"
 #include "vtkWrap.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -928,7 +929,7 @@ static int isClassWrapped(const char* classname)
 
 int checkFunctionSignature(ClassInfo* data)
 {
-  static unsigned int supported_types[] = { VTK_PARSE_VOID, VTK_PARSE_BOOL, VTK_PARSE_FLOAT,
+  static const unsigned int supported_types[] = { VTK_PARSE_VOID, VTK_PARSE_BOOL, VTK_PARSE_FLOAT,
     VTK_PARSE_DOUBLE, VTK_PARSE_CHAR, VTK_PARSE_UNSIGNED_CHAR, VTK_PARSE_SIGNED_CHAR, VTK_PARSE_INT,
     VTK_PARSE_UNSIGNED_INT, VTK_PARSE_SHORT, VTK_PARSE_UNSIGNED_SHORT, VTK_PARSE_LONG,
     VTK_PARSE_UNSIGNED_LONG, VTK_PARSE_LONG_LONG, VTK_PARSE_UNSIGNED_LONG_LONG, VTK_PARSE___INT64,
@@ -1343,7 +1344,7 @@ void outputFunction(FILE* fp, ClassInfo* data)
 }
 
 /* print the parsed structures */
-int main(int argc, char* argv[])
+int VTK_PARSE_MAIN(int argc, char* argv[])
 {
   OptionInfo* options;
   FileInfo* file_info;
@@ -1371,7 +1372,7 @@ int main(int argc, char* argv[])
   }
 
   /* get the output file */
-  fp = fopen(options->OutputFileName, "w");
+  fp = vtkParse_FileOpen(options->OutputFileName, "w");
 
   if (!fp)
   {
@@ -1577,6 +1578,11 @@ int main(int argc, char* argv[])
     fprintf(fp, "  command->Delete();\n");
     fprintf(fp, "  return result;\n");
     fprintf(fp, "}\n");
+  }
+
+  if (hierarchyInfo)
+  {
+    vtkParseHierarchy_Free(hierarchyInfo);
   }
 
   vtkParse_Free(file_info);

@@ -31,7 +31,6 @@
 #include "vtkScalarsToColors.h"
 #include "vtkShaderProgram.h"
 #include "vtkSurfaceLICComposite.h"
-#include "vtkTextureObjectVS.h"
 
 #include "vtkOpenGLIndexBufferObject.h"
 #include "vtkOpenGLVertexArrayObject.h"
@@ -62,14 +61,17 @@ typedef vtkLineIntegralConvolution2D vtkLIC2D;
 #include <sstream>
 using std::ostringstream;
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 static std::string mpifn(vtkPainterCommunicator* comm, const char* fn)
 {
   ostringstream oss;
   oss << comm->GetRank() << "_" << fn;
   return oss.str();
 }
+VTK_ABI_NAMESPACE_END
 #endif
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkSurfaceLICInterface);
 
 //------------------------------------------------------------------------------
@@ -340,7 +342,7 @@ void vtkSurfaceLICInterface::ApplyLIC()
   // of aspect ratio which is pretty insane...
   // convert from window units to texture units
   // this isn't correct since there's no way to account
-  // for anisotropy in the trasnform to texture space
+  // for anisotropy in the transform to texture space
   double tcScale[2] = { 1.0 / this->Internals->Viewsize[0], 1.0 / this->Internals->Viewsize[1] };
 
   double stepSize = this->StepSize * sqrt(tcScale[0] * tcScale[0] + tcScale[1] * tcScale[1]);
@@ -1173,3 +1175,4 @@ void vtkSurfaceLICInterface::PrintSelf(ostream& os, vtkIndent indent)
      << indent << "AlwaysUpdate=" << this->AlwaysUpdate << endl
      << indent << "CompositeStrategy=" << this->CompositeStrategy << endl;
 }
+VTK_ABI_NAMESPACE_END

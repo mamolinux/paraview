@@ -18,6 +18,7 @@
 #include <vtkMultiProcessController.h>
 #include <vtksys/SystemTools.hxx>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPSystemTools);
 
 //------------------------------------------------------------------------------
@@ -31,6 +32,7 @@ void vtkPSystemTools::BroadcastString(std::string& str, int proc)
   str.resize(size);
   if (size)
   {
+    // NOLINTNEXTLINE(readability-container-data-pointer): needs C++17
     controller->Broadcast(&str[0], size, proc);
   }
 }
@@ -183,3 +185,4 @@ void vtkPSystemTools::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

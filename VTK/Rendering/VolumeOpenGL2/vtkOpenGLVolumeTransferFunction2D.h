@@ -15,7 +15,6 @@
 
 #ifndef vtkOpenGLVolumeTransferFunction2D_h
 #define vtkOpenGLVolumeTransferFunction2D_h
-#ifndef __VTK_WRAP__
 
 #include "vtkImageResize.h" // for vtkImageResize
 #include "vtkOpenGLVolumeLookupTable.h"
@@ -24,6 +23,7 @@
 #include "vtkNew.h" // for vtkNew
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 
 /**
@@ -74,5 +74,5 @@ private:
   void operator=(const vtkOpenGLVolumeTransferFunction2D&) = delete;
 };
 
-#endif // __VTK_WRAP__
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLTransferFunction2D_h

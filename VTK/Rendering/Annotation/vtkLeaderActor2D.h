@@ -46,6 +46,7 @@
 #include "vtkActor2D.h"
 #include "vtkRenderingAnnotationModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPoints;
 class vtkCellArray;
 class vtkPolyData;
@@ -219,6 +220,17 @@ public:
   void ReleaseGraphicsResources(vtkWindow*) override;
   void ShallowCopy(vtkProp* prop) override;
 
+  ///@{
+  /**
+   * By default the LeaderActor2D controls the font size of the label. If this
+   * option is set to true, it will instead use whatever font size is set in the
+   * vtkTextProperty, allowing external control of the font size.
+   */
+  vtkSetMacro(UseFontSizeFromProperty, vtkTypeBool);
+  vtkGetMacro(UseFontSizeFromProperty, vtkTypeBool);
+  vtkBooleanMacro(UseFontSizeFromProperty, vtkTypeBool);
+  ///@}
+
 protected:
   vtkLeaderActor2D();
   ~vtkLeaderActor2D() override;
@@ -246,6 +258,8 @@ protected:
   vtkActor2D* LabelActor;
   vtkTextProperty* LabelTextProperty;
 
+  vtkTypeBool UseFontSizeFromProperty;
+
   int ArrowPlacement;
   int ArrowStyle;
   double ArrowLength;
@@ -271,4 +285,5 @@ private:
   void operator=(const vtkLeaderActor2D&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

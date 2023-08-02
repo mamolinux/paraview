@@ -15,6 +15,7 @@
 #include "vtkHandleRepresentation.h"
 #include "vtkCoordinate.h"
 #include "vtkInteractorObserver.h"
+#include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPointPlacer.h"
 #include "vtkRenderWindow.h"
@@ -22,35 +23,26 @@
 
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkHandleRepresentation, PointPlacer, vtkPointPlacer);
 
 //------------------------------------------------------------------------------
 vtkHandleRepresentation::vtkHandleRepresentation()
 {
   // Positions are maintained via a vtkCoordinate
-  this->DisplayPosition = vtkCoordinate::New();
   this->DisplayPosition->SetCoordinateSystemToDisplay();
-
-  this->WorldPosition = vtkCoordinate::New();
   this->WorldPosition->SetCoordinateSystemToWorld();
 
   this->InteractionState = vtkHandleRepresentation::Outside;
-  this->Tolerance = 15;
-  this->ActiveRepresentation = 0;
-  this->Constrained = 0;
   this->PointPlacer = vtkPointPlacer::New();
 
   this->DisplayPositionTime.Modified();
   this->WorldPositionTime.Modified();
-
-  this->TranslationAxis = Axis::NONE;
 }
 
 //------------------------------------------------------------------------------
 vtkHandleRepresentation::~vtkHandleRepresentation()
 {
-  this->DisplayPosition->Delete();
-  this->WorldPosition->Delete();
   this->SetPointPlacer(nullptr);
 }
 
@@ -172,12 +164,18 @@ void vtkHandleRepresentation::SetRenderer(vtkRenderer* ren)
 void vtkHandleRepresentation::GetTranslationVector(
   const double* p1, const double* p2, double* v) const
 {
+  double p12[3];
+  vtkMath::Subtract(p2, p1, p12);
   if (this->TranslationAxis == Axis::NONE)
   {
     for (int i = 0; i < 3; ++i)
     {
-      v[i] = p2[i] - p1[i];
+      v[i] = p12[i];
     }
+  }
+  else if (this->TranslationAxis == Axis::Custom)
+  {
+    vtkMath::ProjectVector(p12, this->CustomTranslationAxis, v);
   }
   else
   {
@@ -185,7 +183,7 @@ void vtkHandleRepresentation::GetTranslationVector(
     {
       if (this->TranslationAxis == i)
       {
-        v[i] = p2[i] - p1[i];
+        v[i] = p12[i];
       }
       else
       {
@@ -210,14 +208,23 @@ void vtkHandleRepresentation::Translate(const double* v)
   {
     for (int i = 0; i < 3; ++i)
     {
-      WorldPosition->GetValue()[i] += v[i];
+      this->WorldPosition->GetValue()[i] += v[i];
+    }
+  }
+  else if (this->TranslationAxis == Axis::Custom)
+  {
+    double dir[3];
+    vtkMath::ProjectVector(v, this->CustomTranslationAxis, dir);
+    for (int i = 0; i < 3; ++i)
+    {
+      this->WorldPosition->GetValue()[i] += dir[i];
     }
   }
   else
   {
     assert(this->TranslationAxis > -1 && this->TranslationAxis < 3 &&
       "this->TranslationAxis out of bounds");
-    WorldPosition->GetValue()[this->TranslationAxis] += v[this->TranslationAxis];
+    this->WorldPosition->GetValue()[this->TranslationAxis] += v[this->TranslationAxis];
   }
 }
 
@@ -292,3 +299,4 @@ void vtkHandleRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   // this->InteractionState is printed in superclass
   // this is commented to avoid PrintSelf errors
 }
+VTK_ABI_NAMESPACE_END

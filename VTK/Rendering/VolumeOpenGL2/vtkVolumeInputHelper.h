@@ -29,7 +29,6 @@
  */
 #ifndef vtkVolumeInputHelper_h
 #define vtkVolumeInputHelper_h
-#ifndef __VTK_WRAP__
 #include <map>
 
 #include "vtkOpenGLVolumeLookupTables.h"
@@ -37,6 +36,7 @@
 #include "vtkSmartPointer.h"                 // For SmartPointer
 #include "vtkTimeStamp.h"                    // For TimeStamp
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLVolumeGradientOpacityTable;
 class vtkOpenGLVolumeOpacityTable;
 class vtkOpenGLVolumeRGBTable;
@@ -132,6 +132,6 @@ protected:
   bool InitializeTransfer = true;
 };
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif // vtkVolumeInputHelper_h
 // VTK-HeaderTest-Exclude: vtkVolumeInputHelper.h

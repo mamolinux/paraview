@@ -27,21 +27,25 @@
 #include <cctype>
 #include <exception>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageImport);
 
 #define tryCatchMacro(invocation, messagePrepend)                                                  \
-  try                                                                                              \
+  do                                                                                               \
   {                                                                                                \
-    invocation;                                                                                    \
-  }                                                                                                \
-  catch (std::exception & _e)                                                                      \
-  {                                                                                                \
-    vtkErrorMacro(<< messagePrepend << _e.what());                                                 \
-  }                                                                                                \
-  catch (...)                                                                                      \
-  {                                                                                                \
-    vtkErrorMacro(<< "Unknown exception.");                                                        \
-  }
+    try                                                                                            \
+    {                                                                                              \
+      invocation;                                                                                  \
+    }                                                                                              \
+    catch (std::exception & _e)                                                                    \
+    {                                                                                              \
+      vtkErrorMacro(<< messagePrepend << _e.what());                                               \
+    }                                                                                              \
+    catch (...)                                                                                    \
+    {                                                                                              \
+      vtkErrorMacro(<< "Unknown exception.");                                                      \
+    }                                                                                              \
+  } while (false)
 
 //------------------------------------------------------------------------------
 vtkImageImport::vtkImageImport()
@@ -498,3 +502,4 @@ void vtkImageImport::LegacyCheckWholeExtent()
                   "SetImportVoidPointer.  Both should be called even if the extents are\n"
                   "the same.");
 }
+VTK_ABI_NAMESPACE_END

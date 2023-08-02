@@ -63,6 +63,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkWordCloud);
 
 namespace
@@ -582,7 +583,6 @@ bool AddWordToFinal(vtkWordCloud* wordCloud, std::string word, int frequency, st
   if (frequency == 1000)
   {
     fontSize *= 1.2;
-    ;
   }
   textProperty->SetFontSize(fontSize);
   textProperty->SetOrientation(orientation);
@@ -869,3 +869,4 @@ void CreateBuiltInStopList(vtkWordCloud::StopWordsContainer& stopList)
 }
 
 //  LocalWords:  FontFileName
+VTK_ABI_NAMESPACE_END

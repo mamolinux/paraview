@@ -45,6 +45,7 @@
 #include <list>
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkChartXYZ);
 
 //------------------------------------------------------------------------------
@@ -1140,12 +1141,7 @@ void vtkChartXYZ::LegacyDetermineWhichAxesToLabel()
 //------------------------------------------------------------------------------
 bool vtkChartXYZ::Hit(const vtkContextMouseEvent& vtkNotUsed(mouse))
 {
-  if (!this->Interactive || !this->Visible || this->AutoRotate)
-  {
-    return false;
-  }
-
-  return true;
+  return this->Interactive && this->Visible && !this->AutoRotate;
 }
 
 //------------------------------------------------------------------------------
@@ -1979,3 +1975,4 @@ void vtkChartXYZ::SetClippingPlanesEnabled(bool v)
     this->Scene->SetDirty(true);
   }
 }
+VTK_ABI_NAMESPACE_END

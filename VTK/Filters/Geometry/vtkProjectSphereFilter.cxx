@@ -34,6 +34,7 @@
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 void ConvertXYZToLatLonDepth(double xyz[3], double lonLatDepth[3], double center[3])
@@ -142,13 +143,17 @@ void vtkProjectSphereFilter::TransformPointInformation(
   points->SetDataTypeToDouble();
   points->SetNumberOfPoints(input->GetNumberOfPoints());
 
-  double zTranslation = (this->TranslateZ == true ? this->GetZTranslation(input) : 0.);
+  double zTranslation = (this->TranslateZ ? this->GetZTranslation(input) : 0.);
 
   output->SetPoints(points.GetPointer());
   vtkIdType numberOfPoints = input->GetNumberOfPoints();
   double minDist2ToCenterLine = VTK_DOUBLE_MAX;
   for (vtkIdType i = 0; i < numberOfPoints; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     double coordIn[3], coordOut[3];
     input->GetPoint(i, coordIn);
     ConvertXYZToLatLonDepth(coordIn, coordOut, this->Center);
@@ -240,6 +245,10 @@ void vtkProjectSphereFilter::TransformCellInformation(
   vtkIdType mostPointsInCell = 0;
   for (vtkIdType cellId = 0; cellId < numberOfCells; cellId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     bool onLeftBoundary = false;
     bool onRightBoundary = false;
     bool leftSideInterior = false;  // between SplitLongitude and SplitLongitude+90
@@ -276,7 +285,7 @@ void vtkProjectSphereFilter::TransformCellInformation(
       {
         middleInterior = true;
       }
-      if (polePointIds->IsId(cellPoints->GetId(pt)) != -1 && this->KeepPolePoints == false)
+      if (polePointIds->IsId(cellPoints->GetId(pt)) != -1 && !this->KeepPolePoints)
       {
         skipCell = true;
         skippedCells->InsertNextId(cellId);
@@ -375,6 +384,10 @@ void vtkProjectSphereFilter::TransformCellInformation(
   vtkIdType skipCounter = 0;
   for (vtkIdType cellId = 0; cellId < input->GetNumberOfCells(); cellId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     if (skippedCells->IsId(cellId) != -1)
     {
       skippedCells->DeleteId(cellId);
@@ -385,7 +398,7 @@ void vtkProjectSphereFilter::TransformCellInformation(
     double parametricCenter[3];
     vtkCell* cell = input->GetCell(cellId);
     cell->GetParametricCenter(parametricCenter);
-    cell->EvaluateLocation(subId, parametricCenter, coord, &weights[0]);
+    cell->EvaluateLocation(subId, parametricCenter, coord, weights.data());
     this->TransformTensors(cellId - skipCounter, coord, output->GetCellData());
   }
 }
@@ -553,3 +566,4 @@ void vtkProjectSphereFilter::SetCellInformation(
     }
   }
 }
+VTK_ABI_NAMESPACE_END

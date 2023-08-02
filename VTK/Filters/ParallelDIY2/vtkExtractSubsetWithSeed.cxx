@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warning for this class
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkExtractSubsetWithSeed.h"
 
 #include "vtkBoundingBox.h"
@@ -60,6 +57,7 @@
 #include <functional>
 #include <set>
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T, int Size>
 bool operator<(const vtkVector<T, Size>& lhs, const vtkVector<T, Size>& rhs)
 {
@@ -476,7 +474,7 @@ int vtkExtractSubsetWithSeed::RequestData(
       {
         const auto dest = rp.out_link().target(i);
         rp.enqueue(dest, bds, 6);
-      };
+      }
     }
     else
     {
@@ -590,7 +588,7 @@ int vtkExtractSubsetWithSeed::RequestData(
         for (const auto& neighbor : cp.link()->neighbors())
         {
           vtkLogF(
-            TRACE, "r=%d: enqueing %d --> (%d, %d)", round, cp.gid(), neighbor.gid, neighbor.proc);
+            TRACE, "r=%d: enqueuing %d --> (%d, %d)", round, cp.gid(), neighbor.gid, neighbor.proc);
           cp.enqueue(neighbor, next_seeds);
         }
       }
@@ -712,7 +710,7 @@ int vtkExtractSubsetWithSeed::RequestData(
 
     // now, put the pieces in output_blocks in the output MB.
     // we use a trick, copy into to output and then replace
-    outputMB->ShallowCopy(inputMB);
+    outputMB->CompositeShallowCopy(inputMB);
 
     std::function<vtkDataObject*(vtkDataObject*)> replaceLeaves;
     replaceLeaves = [&replaceLeaves, &input_dataset_map, &output_blocks](
@@ -788,3 +786,4 @@ int vtkExtractSubsetWithSeed::RequestInformation(
   info->Remove(vtkStreamingDemandDrivenPipeline::WHOLE_EXTENT());
   return 1;
 }
+VTK_ABI_NAMESPACE_END

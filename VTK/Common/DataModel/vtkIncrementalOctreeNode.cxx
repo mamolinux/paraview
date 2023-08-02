@@ -13,15 +13,13 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkIncrementalOctreeNode.h"
 #include "vtkIdList.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkPoints.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkIncrementalOctreeNode);
 
 vtkCxxSetObjectMacro(vtkIncrementalOctreeNode, PointIdSet, vtkIdList);
@@ -457,19 +455,6 @@ int vtkIncrementalOctreeNode::CreateChildNodes(vtkPoints* points, vtkIdList* pnt
 }
 
 //------------------------------------------------------------------------------
-int vtkIncrementalOctreeNode::InsertPoint(
-  vtkPoints* points, const double newPnt[3], int maxPts, vtkIdType* pntId, int ptMode)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkIncrementalOctreeNode::InsertPoint(vtkPoints * points,
-                             const double newPnt[3], int maxPts, vtkIdType* pntId, int ptMode),
-    "VTK 9.1",
-    vtkIncrementalOctreeNode::InsertPoint(vtkPoints * points, const double newPnt[3], int maxPts,
-      vtkIdType* pntId, int ptMode, int& numberOfNodes));
-  int numberOfNodes = 0;
-  return InsertPoint(points, newPnt, maxPts, pntId, ptMode, numberOfNodes);
-}
-
-//------------------------------------------------------------------------------
 int vtkIncrementalOctreeNode::InsertPoint(vtkPoints* points, const double newPnt[3], int maxPts,
   vtkIdType* pntId, int ptMode, int& numberOfNodes)
 {
@@ -848,3 +833,4 @@ int vtkIncrementalOctreeNode::GetNumberOfLevels() const
     return 1;
   }
 }
+VTK_ABI_NAMESPACE_END

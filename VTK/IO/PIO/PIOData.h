@@ -1,6 +1,8 @@
 #if !defined(_PIODATA_H)
 #define _PIODATA_H
 
+#include "vtkABINamespace.h"
+
 #include <fstream>
 #include <iostream>
 #include <list>
@@ -11,6 +13,7 @@
 #include <string>
 #include <valarray>
 
+VTK_ABI_NAMESPACE_BEGIN
 struct Cstring_less
 {
   bool operator()(const char* p, const char* q) const { return strcmp(p, q) < 0; };
@@ -61,7 +64,7 @@ public:
   bool set_scalar_field(std::valarray<uint64_t>&, const char*);
   bool set_scalar_field(std::valarray<double>&, const char*);
   bool set_vector_field(std::valarray<std::valarray<double>>&, const char*);
-  inline bool good_read() { return (pio_field != 0) ? true : false; }
+  inline bool good_read() { return (pio_field != nullptr) ? true : false; }
   VAR_MAP VarMMap; // Multimap from pio_name to a PIO_FIELD class
   const char* get_name() const { return name; }
   bool get_reverse_endian() const { return reverse_endian; }
@@ -83,6 +86,8 @@ public:
   void GetPIOData(const char*, const char*&);
   const double* GetPIOData(const char*);
   double GetPIOData(const char*, int);
+  bool reconstruct_chunk_field(int64_t numcell, std::valarray<double>& va, const char* prefix,
+    const char* var, int materialId);
   void AddRealData(const char* _name)
   {
     if (RealData.find(_name) == RealData.end())
@@ -240,4 +245,5 @@ enum
 // Prototypes
 bool GetPIOfileTime(const char*, double&);
 bool IsPIOfile(const char*);
+VTK_ABI_NAMESPACE_END
 #endif //! defined(_PIODATA_H)

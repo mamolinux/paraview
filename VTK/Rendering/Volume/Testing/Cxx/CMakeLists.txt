@@ -1,3 +1,10 @@
+set(test_implicit_array)
+if(TARGET VTK::CommonImplicitArrays)
+  list(APPEND test_implicit_array
+    TestSmartVolumeMapperImplicitArray.cxx
+  )
+endif()
+
 set (VolumeCxxTests
   ProjectedTetrahedraZoomIn.cxx,NO_VALID
   TestFinalColorWindowLevel.cxx
@@ -18,6 +25,7 @@ set (VolumeCxxTests
   TestGPURayCastCompositeMask.cxx
   TestGPURayCastCompositeMaskBlend.cxx
   TestGPURayCastCompositeToMIP.cxx
+  TestGPURayCastComputeNormalFromOpacity.cxx
   TestGPURayCastCropping.cxx
   TestGPURayCastCropping1.cxx
   TestGPURayCastDataTypesMIP.cxx
@@ -77,6 +85,8 @@ set (VolumeCxxTests
   TestGPURayCastVolumeUniformGridBlanking.cxx
   TestGPURayCastVolumeUpdate.cxx
   TestGPUVolumeRayCastMapper.cxx
+  TestGPUVolumeRayCastMapperManyLights.cxx
+  TestGPURayCastMapperShadows.cxx
   TestMinIntensityRendering.cxx
   TestMultiBlockMapper.cxx
   TestMultiBlockMapperRectilinearGrid.cxx
@@ -89,6 +99,7 @@ set (VolumeCxxTests
   TestSmartVolumeMapper.cxx
   TestSmartVolumeMapperVolumeUpdate.cxx
   TestSmartVolumeMapperWindowLevel.cxx
+  ${test_implicit_array}
   )
 
 # everyone gets these tests
@@ -97,6 +108,7 @@ vtk_add_test_cxx(vtkRenderingVolumeCxxTests tests
   )
 
 vtk_test_cxx_executable(vtkRenderingVolumeCxxTests tests
+  DISABLE_FLOATING_POINT_EXCEPTIONS
   RENDERING_FACTORY
   )
 

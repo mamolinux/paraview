@@ -50,6 +50,7 @@
 #include "vtkUndirectedGraph.h"
 #include "vtkVertexGlyphFilter.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGraphMapper);
 
 #define VTK_CREATE(type, name) vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
@@ -278,7 +279,7 @@ void vtkGraphMapper::SetColorVertices(bool vis)
 //------------------------------------------------------------------------------
 bool vtkGraphMapper::GetColorVertices()
 {
-  return this->VertexMapper->GetScalarVisibility() ? true : false;
+  return this->VertexMapper->GetScalarVisibility() != 0;
 }
 
 //------------------------------------------------------------------------------
@@ -302,7 +303,7 @@ void vtkGraphMapper::SetIconVisibility(bool vis)
 //------------------------------------------------------------------------------
 bool vtkGraphMapper::GetIconVisibility()
 {
-  return this->IconActor->GetVisibility() ? true : false;
+  return this->IconActor->GetVisibility() != 0;
 }
 
 //------------------------------------------------------------------------------
@@ -328,7 +329,7 @@ void vtkGraphMapper::SetColorEdges(bool vis)
 //------------------------------------------------------------------------------
 bool vtkGraphMapper::GetColorEdges()
 {
-  return this->EdgeMapper->GetScalarVisibility() ? true : false;
+  return this->EdgeMapper->GetScalarVisibility() != 0;
 }
 
 //------------------------------------------------------------------------------
@@ -379,7 +380,7 @@ void vtkGraphMapper::SetEdgeVisibility(bool vis)
 //------------------------------------------------------------------------------
 bool vtkGraphMapper::GetEdgeVisibility()
 {
-  return this->EdgeActor->GetVisibility() ? true : false;
+  return this->EdgeActor->GetVisibility() != 0;
 }
 
 //------------------------------------------------------------------------------
@@ -763,3 +764,4 @@ void vtkGraphMapper::ReportReferences(vtkGarbageCollector* collector)
 }
 
 #endif
+VTK_ABI_NAMESPACE_END

@@ -111,7 +111,8 @@ void vtkWrapPython_DeclareVariables(FILE* fp, ClassInfo* data, FunctionInfo* the
           fprintf(fp, "  char *save%d = temp%d + size%d + 1;\n", i, i, i);
         }
       }
-      else if (arg->CountHint || vtkWrap_IsPODPointer(arg))
+      else if (arg->CountHint || vtkWrap_IsPODPointer(arg) ||
+        (vtkWrap_IsRef(arg) && !vtkWrap_IsArrayRef(arg)))
       {
         /* prepare for "T *" arg, where T is a plain type */
         fprintf(fp,
@@ -163,6 +164,10 @@ void vtkWrapPython_DeclareVariables(FILE* fp, ClassInfo* data, FunctionInfo* the
         {
           /* for saving a copy of the array */
           vtkWrap_DeclareVariable(fp, data, arg, "save", i, VTK_WRAP_ARG);
+        }
+        else if (vtkWrap_IsConst(arg) && vtkWrap_IsRef(arg))
+        {
+          fprintf(fp, "  const %s *temp%dc = temp%d;\n", vtkWrap_GetTypeName(arg), i, i);
         }
       }
     }
@@ -220,7 +225,7 @@ void vtkWrapPython_GetSingleArgument(
   if (static_call)
   {
     prefix = "vtkPythonArgs::";
-    sprintf(argname, "arg%d, ", i);
+    snprintf(argname, sizeof(argname), "arg%d, ", i);
   }
 
   if (vtkWrap_IsEnumMember(data, arg))
@@ -251,18 +256,26 @@ void vtkWrapPython_GetSingleArgument(
   {
     fprintf(fp, "%s%sGetPythonObject(temp%d)", prefix, argname, i);
   }
-  else if (vtkWrap_IsVTKObject(arg))
+  else if (vtkWrap_IsVTKObject(arg) || vtkWrap_IsVTKSmartPointer(arg))
   {
-    vtkWrapText_PythonName(arg->Class, pythonname);
-    if (strcmp(arg->Class, pythonname) != 0)
+    char* templateArg = NULL;
+    const char* classname = arg->Class;
+    if (vtkWrap_IsVTKSmartPointer(arg))
+    {
+      templateArg = vtkWrap_TemplateArg(arg->Class);
+      classname = templateArg;
+    }
+    vtkWrapText_PythonName(classname, pythonname);
+    if (strcmp(classname, pythonname) != 0)
     {
       /* use typeid() for templated names */
-      fprintf(fp, "%sGetVTKObject(%stemp%d, typeid(%s).name())", prefix, argname, i, arg->Class);
+      fprintf(fp, "%sGetVTKObject(%stemp%d, typeid(%s).name())", prefix, argname, i, classname);
     }
     else
     {
       fprintf(fp, "%sGetVTKObject(%stemp%d, \"%s\")", prefix, argname, i, pythonname);
     }
+    free(templateArg);
   }
   else if (vtkWrap_IsSpecialObject(arg) && !vtkWrap_IsNonConstRef(arg))
   {
@@ -284,8 +297,7 @@ void vtkWrapPython_GetSingleArgument(
   }
   else if (vtkWrap_IsString(arg) || (vtkWrap_IsCharPointer(arg) && vtkWrap_IsConst(arg)))
   {
-    if ((arg->Attributes & VTK_PARSE_FILEPATH) != 0 &&
-      (arg->Type & VTK_PARSE_BASE_TYPE) != VTK_PARSE_UNICODE_STRING)
+    if ((arg->Attributes & VTK_PARSE_FILEPATH) != 0)
     {
       fprintf(fp, "%sGetFilePath(%stemp%d)", prefix, argname, i);
     }
@@ -313,7 +325,19 @@ void vtkWrapPython_GetSingleArgument(
   }
   else if (vtkWrap_IsStdVector(arg))
   {
-    fprintf(fp, "%sGetArray(%stemp%d.data(), temp%d.size())", prefix, argname, i, i);
+    char* valuetype = vtkWrap_TemplateArg(arg->Class);
+    if (strncmp(valuetype, "vtkSmartPointer<", 16) == 0)
+    {
+      char* classname = vtkWrap_TemplateArg(valuetype);
+      fprintf(
+        fp, "%sGetArray(%stemp%d.data(), temp%d.size(), \"%s\")", prefix, argname, i, i, classname);
+      free(classname);
+    }
+    else
+    {
+      fprintf(fp, "%sGetArray(%stemp%d.data(), temp%d.size())", prefix, argname, i, i);
+    }
+    free(valuetype);
   }
 }
 
@@ -449,6 +473,15 @@ static void vtkWrapPython_SubstituteCode(
           {
             fprintf(fp, "temp%d", j);
           }
+        }
+      }
+
+      if (!matched) /* check for "_", which signifies the return value */
+      {
+        if (t.len == 1 && t.text[0] == '_')
+        {
+          fprintf(fp, "tempr");
+          matched = 1;
         }
       }
 
@@ -616,6 +649,10 @@ void vtkWrapPython_ReturnValue(FILE* fp, ClassInfo* data, ValueInfo* val, int st
         "      }\n");
     }
   }
+  else if (vtkWrap_IsVTKSmartPointer(val))
+  {
+    fprintf(fp, "      result = %sBuildVTKObject(tempr);\n", prefix);
+  }
   else if (vtkWrap_IsSpecialObject(val) && vtkWrap_IsRef(val))
   {
     vtkWrapText_PythonName(val->Class, pythonname);
@@ -661,6 +698,17 @@ void vtkWrapPython_ReturnValue(FILE* fp, ClassInfo* data, ValueInfo* val, int st
   }
 
   fprintf(fp, "    }\n");
+
+  if (vtkWrap_IsVTKObject(val) && vtkWrap_IsNewInstance(val))
+  {
+    /* called if PyErr_Occurred() (or, equivalently, if ap.ErrorOccurred()) */
+    fprintf(fp,
+      "    else if (tempr != nullptr)\n"
+      "    {\n"
+      "      %sDeleteVTKObject(tempr);\n"
+      "    }\n",
+      prefix);
+  }
 }
 
 /* -------------------------------------------------------------------- */
@@ -812,22 +860,22 @@ static void vtkWrapPython_GenerateMethodCall(
     if (k == 1)
     {
       /* unbound method call */
-      sprintf(methodname, "op->%s::%s", data->Name, currentFunction->Name);
+      snprintf(methodname, sizeof(methodname), "op->%s::%s", data->Name, currentFunction->Name);
     }
     else if (currentFunction->IsStatic)
     {
       /* static method call */
-      sprintf(methodname, "%s::%s", data->Name, currentFunction->Name);
+      snprintf(methodname, sizeof(methodname), "%s::%s", data->Name, currentFunction->Name);
     }
     else if (is_constructor)
     {
       /* constructor call */
-      sprintf(methodname, "new %s", currentFunction->Name);
+      snprintf(methodname, sizeof(methodname), "new %s", currentFunction->Name);
     }
     else
     {
       /* standard bound method call */
-      sprintf(methodname, "op->%s", currentFunction->Name);
+      snprintf(methodname, sizeof(methodname), "op->%s", currentFunction->Name);
     }
 
     if (is_constructor)
@@ -880,7 +928,8 @@ static void vtkWrapPython_GenerateMethodCall(
         fprintf(fp, "*temp%i", i);
       }
       else if (vtkWrap_IsConst(arg) && vtkWrap_IsRef(arg) &&
-        (arg->CountHint || vtkWrap_IsPODPointer(arg)))
+        (arg->CountHint || vtkWrap_IsPODPointer(arg) ||
+          (vtkWrap_IsArray(arg) && !vtkWrap_IsArrayRef(arg))))
       {
         fprintf(fp, "temp%ic", i);
       }
@@ -966,7 +1015,9 @@ static void vtkWrapPython_WriteBackToArgs(FILE* fp, ClassInfo* data, FunctionInf
       n = 1;
     }
 
-    if (vtkWrap_IsNonConstRef(arg) && !vtkWrap_IsStdVector(arg) && !vtkWrap_IsObject(arg))
+    if (!vtkWrap_IsStdVector(arg) && !vtkWrap_IsObject(arg) && !vtkWrap_IsArrayRef(arg) &&
+      (vtkWrap_IsNonConstRef(arg) ||
+        (vtkWrap_IsRef(arg) && (vtkWrap_IsArray(arg) || vtkWrap_IsPODPointer(arg)))))
     {
       fprintf(fp,
         "    if (!ap.ErrorOccurred())\n"
@@ -978,6 +1029,10 @@ static void vtkWrapPython_WriteBackToArgs(FILE* fp, ClassInfo* data, FunctionInf
         if (arg->CountHint)
         {
           vtkWrapPython_SubstituteCode(fp, data, currentFunction, arg->CountHint);
+        }
+        else if (arg->Count > 0)
+        {
+          fprintf(fp, "%d", arg->Count);
         }
         else
         {
@@ -1089,8 +1144,8 @@ static void vtkWrapPython_FreeTemporaries(FILE* fp, FunctionInfo* currentFunctio
 /* Write out the code for one method (including all its overloads) */
 
 void vtkWrapPython_GenerateOneMethod(FILE* fp, const char* classname, ClassInfo* data,
-  HierarchyInfo* hinfo, FunctionInfo* wrappedFunctions[], int numberOfWrappedFunctions, int fnum,
-  int is_vtkobject, int do_constructors)
+  FileInfo* finfo, HierarchyInfo* hinfo, FunctionInfo* wrappedFunctions[],
+  int numberOfWrappedFunctions, int fnum, int is_vtkobject, int do_constructors)
 {
   FunctionInfo* theFunc;
   char occSuffix[16];
@@ -1124,7 +1179,7 @@ void vtkWrapPython_GenerateOneMethod(FILE* fp, const char* classname, ClassInfo*
       occSuffix[0] = '\0';
       if (numberOfOccurrences > 1)
       {
-        sprintf(occSuffix, "_s%d", occCounter);
+        snprintf(occSuffix, sizeof(occSuffix), "_s%d", occCounter);
       }
 
       /* declare the method */
@@ -1284,7 +1339,7 @@ void vtkWrapPython_GenerateOneMethod(FILE* fp, const char* classname, ClassInfo*
 
       /* memory leak here but ... */
       theOccurrence->Name = NULL;
-      cp = (char*)malloc(siglen + 2 + strlen(theOccurrence->Signature));
+      cp = vtkParse_NewString(finfo->Strings, siglen + 1 + strlen(theOccurrence->Signature));
       strcpy(cp, theFunc->Signature);
       strcpy(&cp[siglen], "\n");
       strcpy(&cp[siglen + 1], theOccurrence->Signature);

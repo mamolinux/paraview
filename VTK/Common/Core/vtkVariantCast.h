@@ -39,6 +39,7 @@
 #include "vtkVariant.h"
 #include <typeinfo> // for warnings
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 T vtkVariantCast(const vtkVariant& value, bool* valid = nullptr)
 {
@@ -142,11 +143,6 @@ inline vtkStdString vtkVariantCast<vtkStdString>(const vtkVariant& value, bool* 
 }
 
 template <>
-VTKCOMMONCORE_EXPORT VTK_DEPRECATED_IN_9_1_0(
-  "Use vtkStdString vtkVariantCast<vtkStdString>(const vtkVariant& value, bool* valid)")
-  vtkUnicodeString vtkVariantCast<vtkUnicodeString>(const vtkVariant& value, bool* valid);
-
-template <>
 inline vtkVariant vtkVariantCast<vtkVariant>(const vtkVariant& value, bool* valid)
 {
   if (valid)
@@ -155,6 +151,7 @@ inline vtkVariant vtkVariantCast<vtkVariant>(const vtkVariant& value, bool* vali
   return value;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 
 // VTK-HeaderTest-Exclude: vtkVariantCast.h

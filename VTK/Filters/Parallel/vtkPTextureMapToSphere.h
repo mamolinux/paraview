@@ -31,6 +31,7 @@
 #include "vtkFiltersParallelModule.h" // For export macro
 #include "vtkTextureMapToSphere.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkMultiProcessController;
 
@@ -44,10 +45,11 @@ public:
 
 protected:
   vtkPTextureMapToSphere();
-  ~vtkPTextureMapToSphere() override = default;
+  ~vtkPTextureMapToSphere() override;
 
   void ComputeCenter(vtkDataSet* dataSet) override;
 
+  void SetController(vtkMultiProcessController*);
   vtkMultiProcessController* Controller;
 
 private:
@@ -55,4 +57,5 @@ private:
   void operator=(const vtkPTextureMapToSphere&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

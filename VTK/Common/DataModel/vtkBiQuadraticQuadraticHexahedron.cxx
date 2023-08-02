@@ -30,6 +30,7 @@
 #include "vtkQuadraticQuad.h"
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBiQuadraticQuadraticHexahedron);
 
 //------------------------------------------------------------------------------
@@ -771,7 +772,7 @@ void vtkBiQuadraticQuadraticHexahedron::InterpolationDerivs(
   derivs[70] = ((1 - x * x) * y + x * x - 1) * z;
   derivs[71] = ((x * x - 1) * y + x * x - 1) * z;
 
-  // we compute derivatives in in [-1; 1] but we need them in [ 0; 1]
+  // we compute derivatives in [-1; 1] but we need them in [ 0; 1]
   for (int i = 0; i < 72; i++)
     derivs[i] *= 2;
 }
@@ -828,3 +829,4 @@ void vtkBiQuadraticQuadraticHexahedron::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalars:\n";
   this->Scalars->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

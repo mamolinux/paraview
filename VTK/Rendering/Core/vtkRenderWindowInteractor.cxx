@@ -21,6 +21,7 @@
 #include "vtkHardwareWindow.h"
 #include "vtkInteractorStyleSwitchBase.h"
 #include "vtkMath.h"
+#include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkObserverMediator.h"
 #include "vtkPickingManager.h"
@@ -33,6 +34,7 @@
 
 // PIMPL'd class to keep track of timers. It maps the ids returned by CreateTimer()
 // to the platform-specific representation for timer ids.
+VTK_ABI_NAMESPACE_BEGIN
 struct vtkTimerStruct
 {
   int Id;
@@ -75,9 +77,7 @@ vtkRenderWindowInteractor::vtkRenderWindowInteractor()
   // object factory logic to create the correct instance, which should be the
   // vtkInteractorStyleSwitch when linked to the interactor styles, or
   // vtkInteractorStyleSwitchBase if the style module is not linked.
-  this->InteractorStyle = nullptr;
-  this->SetInteractorStyle(vtkInteractorStyleSwitchBase::New());
-  this->InteractorStyle->Delete();
+  this->SetInteractorStyle(vtkNew<vtkInteractorStyleSwitchBase>());
 
   this->LightFollowCamera = 1;
   this->Initialized = 0;
@@ -152,10 +152,6 @@ vtkRenderWindowInteractor::vtkRenderWindowInteractor()
 //------------------------------------------------------------------------------
 vtkRenderWindowInteractor::~vtkRenderWindowInteractor()
 {
-  if (this->InteractorStyle != nullptr)
-  {
-    this->InteractorStyle->UnRegister(this);
-  }
   if (this->Picker)
   {
     this->Picker->UnRegister(this);
@@ -254,25 +250,24 @@ void vtkRenderWindowInteractor::SetRenderWindow(vtkRenderWindow* aren)
 }
 
 //------------------------------------------------------------------------------
+vtkInteractorObserver* vtkRenderWindowInteractor::GetInteractorStyle()
+{
+  return this->InteractorStyle;
+}
+
+//------------------------------------------------------------------------------
 void vtkRenderWindowInteractor::SetInteractorStyle(vtkInteractorObserver* style)
 {
   if (this->InteractorStyle != style)
   {
-    // to avoid destructor recursion
-    vtkInteractorObserver* temp = this->InteractorStyle;
-    this->InteractorStyle = style;
-    if (temp != nullptr)
+    if (this->InteractorStyle)
     {
-      temp->SetInteractor(nullptr);
-      temp->UnRegister(this);
+      this->InteractorStyle->SetInteractor(nullptr);
     }
+    this->InteractorStyle = style;
     if (this->InteractorStyle != nullptr)
     {
-      this->InteractorStyle->Register(this);
-      if (this->InteractorStyle->GetInteractor() != this)
-      {
-        this->InteractorStyle->SetInteractor(this);
-      }
+      this->InteractorStyle->SetInteractor(this);
     }
   }
 }
@@ -1426,3 +1421,4 @@ void vtkRenderWindowInteractor::SwipeEvent()
   }
   this->InvokeEvent(vtkCommand::SwipeEvent, nullptr);
 }
+VTK_ABI_NAMESPACE_END

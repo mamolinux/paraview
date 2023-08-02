@@ -30,6 +30,7 @@
 #include <cassert>
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLPTableReader);
 
 //------------------------------------------------------------------------------
@@ -330,7 +331,7 @@ void vtkXMLPTableReader::SetupOutputInformation(vtkInformation* outInfo)
   {
     vtkErrorMacro("Should not still be processing output information if have set InformationError");
     return;
-  };
+  }
 
   // Initialize DataArraySelections to enable all that are present
   this->SetDataArraySelections(this->PRowElement, this->ColumnSelection);
@@ -600,3 +601,4 @@ void vtkXMLPTableReader::SetColumnArrayStatus(const char* name, int status)
     this->ColumnSelection->DisableArray(name);
   }
 }
+VTK_ABI_NAMESPACE_END

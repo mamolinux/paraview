@@ -61,6 +61,11 @@
 #include "vtkPythonInterpreterModule.h" // For export macro
 #include "vtkStdString.h"               // needed for vtkStdString.
 
+#if defined(_WIN32)
+#include <vector> // for vtkWideArgsConverter
+#endif
+
+VTK_ABI_NAMESPACE_BEGIN
 class VTKPYTHONINTERPRETER_EXPORT vtkPythonInterpreter : public vtkObject
 {
 public:
@@ -91,14 +96,15 @@ public:
   static bool IsInitialized();
 
   /**
-   * Set the program name. This internally calls `Py_SetProgramName`.
+   * Set the program name.
+   *
    * Python uses the program name to determine values for prefix and exec_prefix
    * paths that are used to locate Python standard libraries and hence call this
-   * if you if you know what you are doing.
+   * only if you know what you are doing.
    *
    * If not explicitly overridden, `Initialize` will try to guess a good default
-   * for the `Py_SetProgramName` to  help find Python standard libraries based
-   * on Python libraries used to build VTK.
+   * for the program name to help find the Python standard libraries based on
+   * Python libraries used to build VTK.
    */
   static void SetProgramName(const char* programname);
 
@@ -176,6 +182,8 @@ public:
   static int GetLogVerbosity();
   ///@}
 
+  static bool InitializeWithArgs(int initsigs, int argc, char* argv[]);
+
 protected:
   vtkPythonInterpreter();
   ~vtkPythonInterpreter() override;
@@ -248,4 +256,24 @@ private:
 // This is here to implement the Schwarz counter idiom.
 static vtkPythonGlobalInterpreters vtkPythonInterpreters;
 
+#if defined(_WIN32)
+class VTKPYTHONINTERPRETER_EXPORT vtkWideArgsConverter
+{
+public:
+  vtkWideArgsConverter(int argc, wchar_t* wargv[]);
+  ~vtkWideArgsConverter();
+
+  char** GetArgs() { return &this->Args[0]; }
+  int GetArgCount() { return this->Argc; }
+
+private:
+  int Argc;
+  std::vector<char*> Args;
+  std::vector<char*> MemCache;
+  vtkWideArgsConverter(const vtkWideArgsConverter&) = delete;
+  vtkWideArgsConverter& operator=(const vtkWideArgsConverter&) = delete;
+};
+#endif
+
+VTK_ABI_NAMESPACE_END
 #endif

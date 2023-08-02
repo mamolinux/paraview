@@ -35,6 +35,7 @@
 
 // Description:
 // Enumerates all integer VTK types
+VTK_ABI_NAMESPACE_BEGIN
 typedef boost::mpl::vector<vtkTypeUInt8, vtkTypeInt8, vtkTypeUInt16, vtkTypeInt16, vtkTypeUInt32,
   vtkTypeInt32, vtkTypeUInt64, vtkTypeInt64, vtkIdType>
   vtkIntegerTypes;
@@ -46,7 +47,7 @@ typedef boost::mpl::vector<vtkTypeFloat32, vtkTypeFloat64> vtkFloatingPointTypes
 typedef boost::mpl::joint_view<vtkIntegerTypes, vtkFloatingPointTypes> vtkNumericTypes;
 // Description:
 // Enumerates all string VTK types
-typedef boost::mpl::vector<vtkStdString, vtkUnicodeString> vtkStringTypes;
+typedef boost::mpl::vector<vtkStdString> vtkStringTypes;
 // Description:
 // Enumerates all VTK types
 typedef boost::mpl::joint_view<vtkNumericTypes, vtkStringTypes> vtkAllTypes;
@@ -188,5 +189,6 @@ bool vtkTryDowncast(vtkObject* source1, vtkObject* source2, vtkObject* source3, 
   return succeeded;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkTryDowncast.h

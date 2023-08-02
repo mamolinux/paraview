@@ -21,12 +21,14 @@ set(classes
   vtkCompositeCutter
   vtkCompositeDataProbeFilter
   vtkConnectivityFilter
+  vtkConstrainedSmoothingFilter
   vtkContour3DLinearGrid
   vtkContourFilter
   vtkContourGrid
   vtkContourHelper
   vtkConvertToMultiBlockDataSet
   vtkConvertToPartitionedDataSetCollection
+  vtkConvertToPolyhedra
   vtkCutter
   vtkDataObjectGenerator
   vtkDataObjectToDataSetFilter
@@ -41,6 +43,9 @@ set(classes
   vtkExecutionTimer
   vtkExplicitStructuredGridCrop
   vtkExplicitStructuredGridToUnstructuredGrid
+  vtkExtractCells
+  vtkExtractCellsAlongPolyLine
+  vtkExtractEdges
   vtkFeatureEdges
   vtkFieldDataToAttributeDataFilter
   vtkFlyingEdges2D
@@ -51,6 +56,7 @@ set(classes
   vtkGridSynchronizedTemplates3D
   vtkHedgeHog
   vtkHull
+  vtkHyperTreeGridProbeFilter
   vtkIdFilter
   vtkImageAppend
   vtkImageDataToExplicitStructuredGrid
@@ -74,7 +80,9 @@ set(classes
   vtkPolyDataEdgeConnectivityFilter
   vtkPolyDataNormals
   vtkPolyDataPlaneClipper
+  vtkPolyDataPlaneCutter
   vtkPolyDataTangents
+  vtkPolyDataToUnstructuredGrid
   vtkProbeFilter
   vtkQuadricClustering
   vtkQuadricDecimation
@@ -88,12 +96,15 @@ set(classes
   vtkSimpleElevationFilter
   vtkSmoothPolyDataFilter
   vtkSphereTreeFilter
+  vtkStructuredDataPlaneCutter
   vtkStaticCleanPolyData
+  vtkStaticCleanUnstructuredGrid
   vtkStreamerBase
   vtkStreamingTessellator
   vtkStripper
   vtkStructuredGridAppend
   vtkStructuredGridOutlineFilter
+  vtkSurfaceNets2D
   vtkSynchronizedTemplates2D
   vtkSynchronizedTemplates3D
   vtkSynchronizedTemplatesCutter3D
@@ -117,3 +128,4 @@ set(headers
 
 vtk_module_add_module(VTK::FiltersCore
   CLASSES ${classes})
+vtk_add_test_mangling(VTK::FiltersCore)

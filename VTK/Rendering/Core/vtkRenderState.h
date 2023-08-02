@@ -16,7 +16,7 @@
  * @class   vtkRenderState
  * @brief   Context in which a vtkRenderPass will render.
  *
- * vtkRenderState is a ligthweight effective class which gather information
+ * vtkRenderState is a lightweight effective class which gather information
  * used by a vtkRenderPass to perform its execution.
  * @attention
  * Get methods are const to enforce that a renderpass cannot modify the
@@ -32,6 +32,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderer;
 class vtkProp;
 class vtkFrameBufferObjectBase;
@@ -160,5 +161,6 @@ private:
   void operator=(const vtkRenderState&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkRenderState.h

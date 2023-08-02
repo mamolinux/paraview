@@ -29,6 +29,7 @@
 #include <sstream>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractFunctionalBagPlot);
 
 //------------------------------------------------------------------------------
@@ -111,7 +112,7 @@ int vtkExtractFunctionalBagPlot::RequestData(vtkInformation* /*request*/,
   for (vtkIdType i = 0; i < nbPoints; i++)
   {
     double d = density->GetValue(i);
-    vtkAbstractArray* c = inTable->GetColumnByName(varName->GetValue(i));
+    vtkAbstractArray* c = inTable->GetColumnByName(varName->GetValue(i).c_str());
     if (d < this->DensityForPUser)
     {
       outliersSeries.insert(i);
@@ -232,3 +233,4 @@ int vtkExtractFunctionalBagPlot::RequestData(vtkInformation* /*request*/,
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

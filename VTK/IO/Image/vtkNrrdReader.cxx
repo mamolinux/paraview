@@ -56,6 +56,7 @@
 #define VTK_CREATE(type, name) vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
 //=============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 static std::string trim(std::string s)
 {
   size_t start = 0;
@@ -732,7 +733,7 @@ int vtkNrrdReaderReadDataAsciiTemplate(vtkNrrdReader* self, vtkImageData* output
   fileDataIncrements[2] = fileDataIncrements[1] * fileDataExtent[3];
 
   vtkStringArray* filenames = self->GetFileNames();
-  vtkStdString filename = self->GetFileName();
+  std::string filename = self->GetFileName();
 
   vtksys::ifstream file;
   if (self->GetFileDimensionality() == 3)
@@ -839,7 +840,7 @@ int vtkNrrdReader::vtkNrrdReaderReadDataGZipTemplate(vtkImageData* output, T* ou
   output->GetIncrements(inIncr);
 
   vtkStringArray* filenames = this->GetFileNames();
-  vtkStdString filename = this->GetFileName();
+  std::string filename = this->GetFileName();
 
   int outExtent[6];
   output->GetExtent(outExtent);
@@ -934,3 +935,4 @@ int vtkNrrdReader::ReadDataGZip(vtkImageData* output)
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

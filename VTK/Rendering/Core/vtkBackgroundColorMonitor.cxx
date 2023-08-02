@@ -19,6 +19,7 @@
 #include <cstring>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBackgroundColorMonitor);
 
 //------------------------------------------------------------------------------
@@ -35,11 +36,7 @@ bool vtkBackgroundColorMonitor::StateChanged(vtkRenderer* ren)
 {
   unsigned int oldUpTime = this->UpTime;
   this->Update(ren);
-  if (oldUpTime != this->UpTime)
-  {
-    return true;
-  }
-  return false;
+  return oldUpTime != this->UpTime;
 }
 
 //------------------------------------------------------------------------------
@@ -91,3 +88,4 @@ void vtkBackgroundColorMonitor::PrintSelf(ostream& os, vtkIndent indent)
   os << endl;
   os << indent << "UpTime=" << this->UpTime << endl;
 }
+VTK_ABI_NAMESPACE_END

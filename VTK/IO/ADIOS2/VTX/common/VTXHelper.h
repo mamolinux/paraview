@@ -45,6 +45,7 @@ namespace vtx
 {
 namespace helper
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 /** Get current MPI global communicator from VTK */
 MPI_Comm MPIGetComm();
@@ -147,7 +148,7 @@ std::size_t TotalElements(const std::vector<std::size_t>& dimensions) noexcept;
  * @param dataSetNode input
  * @param specialNames input check for vector components even if
  * NumberOfComponents wasn't declared
- * @return initialiazed DataSet
+ * @return initialized DataSet
  */
 types::DataSet XMLInitDataSet(
   const pugi::xml_node& dataSetNode, const std::set<std::string>& specialNames);
@@ -218,6 +219,7 @@ std::string GetEngineType(const std::string& fileName) noexcept;
  */
 bool EndsWith(const std::string& input, const std::string& ends) noexcept;
 
+VTK_ABI_NAMESPACE_END
 } // end namespace helper
 } // end namespace vtx
 

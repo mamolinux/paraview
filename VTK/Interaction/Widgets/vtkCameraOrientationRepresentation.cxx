@@ -46,6 +46,7 @@
 #include "vtkVectorText.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <type_traits>
 
 #define GETLABELPROPERTY(DIM, DIR)                                                                 \
@@ -57,6 +58,7 @@
   }
 
 //-----------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCameraOrientationRepresentation);
 
 //-----------------------------------------------------------------------------
@@ -173,7 +175,7 @@ void vtkCameraOrientationRepresentation::PositionHandles()
       const auto& handleSrc = this->HandleSources[ax][dir];
       handleSrc->SetWidth(this->NormalizedHandleDia);
       handleSrc->SetHeight(this->NormalizedHandleDia);
-      handleSrc->SetCenter(points + ptId * 3);
+      handleSrc->SetCenter(points + static_cast<std::ptrdiff_t>(ptId * 3));
     }
   }
 
@@ -185,7 +187,7 @@ void vtkCameraOrientationRepresentation::PositionHandles()
   const double* xyzHandles[3] = { nullptr, nullptr, nullptr };
   for (int i = 0, j = 1; i < 3 && j < 7; ++i, j += 2)
   {
-    xyzHandles[i] = points + j * 3;
+    xyzHandles[i] = points + static_cast<std::ptrdiff_t>(j * 3);
     this->Back[i] = vtkMath::Dot(xyzHandles[i], back);
     this->Up[i] = vtkMath::Dot(xyzHandles[i], up);
   }
@@ -484,7 +486,7 @@ void vtkCameraOrientationRepresentation::Rotate(double newEventPos[2])
 
   const int* size = this->Renderer->GetSize();
 
-  // permit 90 degree roatation across renderer w, h
+  // permit 90 degree rotation across renderer w, h
   double delta_azimuth = -90.0 / size[0];
   double delta_elevation = -90.0 / size[1];
 
@@ -498,9 +500,9 @@ void vtkCameraOrientationRepresentation::FinalizeHandlePicks()
   if (this->InteractionState ==
     to_underlying(vtkCameraOrientationRepresentation::InteractionStateType::Hovering))
   {
-    if (this->LastPickedAx == this->PickedAxis)
+    if ((this->LastPickedAx == this->PickedAxis) && (this->LastPickedAx != -1))
     {
-      if (this->LastPickedDir == this->PickedDir)
+      if ((this->LastPickedDir == this->PickedDir) && (this->LastPickedDir != -1))
       {
         // Decent UX. Select the other direction grabber when +, - grabbers for same axis
         // overlap.
@@ -889,3 +891,4 @@ void vtkCameraOrientationRepresentation::PrintSelf(ostream& os, vtkIndent indent
   this->Transform->PrintSelf(os, indent);
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

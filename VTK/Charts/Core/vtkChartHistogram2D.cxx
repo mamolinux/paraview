@@ -29,6 +29,7 @@
 #include "vtkTooltipItem.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkChartHistogram2D);
 
 //------------------------------------------------------------------------------
@@ -93,15 +94,8 @@ bool vtkChartHistogram2D::UpdateLayout(vtkContext2D* painter)
 bool vtkChartHistogram2D::Hit(const vtkContextMouseEvent& mouse)
 {
   vtkVector2i pos(mouse.GetScreenPos());
-  if (pos[0] > this->Point1[0] - 10 && pos[0] < this->Point2[0] + 10 && pos[1] > this->Point1[1] &&
-    pos[1] < this->Point2[1])
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  return pos[0] > this->Point1[0] - 10 && pos[0] < this->Point2[0] + 10 &&
+    pos[1] > this->Point1[1] && pos[1] < this->Point2[1];
 }
 
 //------------------------------------------------------------------------------
@@ -120,3 +114,4 @@ void vtkChartHistogram2D::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

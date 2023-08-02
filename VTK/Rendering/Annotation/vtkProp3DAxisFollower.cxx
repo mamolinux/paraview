@@ -28,6 +28,7 @@
 
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkProp3DAxisFollower);
 
 // List of vectors per axis (depending on which one needs to be
@@ -351,7 +352,7 @@ void vtkProp3DAxisFollower ::ComputeRotationAndTranlation(vtkViewport* viewport,
   double origRy[3] = { rY[0], rY[1], rY[2] };
 
   // NOTE: Basically the idea here is that dotVal will be positive
-  // only when we have projection direction aligned with our z directon
+  // only when we have projection direction aligned with our z direction
   // and when that happens it means that our Y is inverted.
   if (dotVal > 0)
   {
@@ -573,3 +574,4 @@ int vtkProp3DAxisFollower::RenderVolumetricGeometry(vtkViewport* viewport)
   this->SetViewport(viewport);
   return this->Superclass::RenderVolumetricGeometry(viewport);
 }
+VTK_ABI_NAMESPACE_END

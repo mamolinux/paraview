@@ -70,6 +70,7 @@ POSSIBILITY OF SUCH DAMAGES.
 #include <vtksys/SystemTools.hxx>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMNITagPointReader);
 
 //------------------------------------------------------------------------------
@@ -452,8 +453,7 @@ int vtkMNITagPointReader::ReadFile(vtkPolyData* output1, vtkPolyData* output2)
   this->SkipWhitespace(infile, linetext, pos, 1);
   int numVolumes = 1;
   std::string identifier;
-  if (!this->ParseLeftHandSide(infile, linetext, pos, identifier) ||
-    strcmp(identifier.c_str(), "Volumes") != 0 ||
+  if (!this->ParseLeftHandSide(infile, linetext, pos, identifier) || identifier != "Volumes" ||
     !this->ParseIntValues(infile, linetext, pos, &numVolumes, 1) ||
     (numVolumes != 1 && numVolumes != 2) || !this->SkipWhitespace(infile, linetext, pos, 0) ||
     *pos != ';')
@@ -470,8 +470,7 @@ int vtkMNITagPointReader::ReadFile(vtkPolyData* output1, vtkPolyData* output2)
   this->ReadLineAfterComments(infile, linetext, pos);
 
   // Rad the tag points
-  if (!this->ParseLeftHandSide(infile, linetext, pos, identifier) ||
-    strcmp(identifier.c_str(), "Points") != 0)
+  if (!this->ParseLeftHandSide(infile, linetext, pos, identifier) || identifier != "Points")
   {
     vtkErrorMacro("ReadFile: Cannot find Points in file; " << this->FileName);
     infile.close();
@@ -537,7 +536,7 @@ int vtkMNITagPointReader::ReadFile(vtkPolyData* output1, vtkPolyData* output2)
     this->SkipWhitespace(infile, linetext, pos, 0);
     if (pos != linetext.end() && *pos == '\"')
     {
-      vtkStdString stringval;
+      std::string stringval;
       if (!this->ParseStringValue(infile, linetext, pos, stringval))
       {
         errorOccurred = 1;
@@ -719,3 +718,4 @@ int vtkMNITagPointReader::RequestData(vtkInformation* vtkNotUsed(request),
   // read the file
   return this->ReadFile(output1, output2);
 }
+VTK_ABI_NAMESPACE_END

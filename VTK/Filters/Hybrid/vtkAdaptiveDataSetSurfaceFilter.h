@@ -36,6 +36,7 @@
 #include "vtkFiltersHybridModule.h" // For export macro
 #include "vtkGeometryFilter.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkBitArray;
 class vtkCamera;
 class vtkHyperTreeGrid;
@@ -66,7 +67,7 @@ public:
 
   ///@{
   /**
-   * Set/Get for active the circle selection viewport (defaut true)
+   * Set/Get for active the circle selection viewport (default true)
    */
   vtkSetMacro(CircleSelection, bool);
   vtkGetMacro(CircleSelection, bool);
@@ -74,7 +75,7 @@ public:
 
   ///@{
   /**
-   * Set/Get for active the bounding box selection viewport (defaut false)
+   * Set/Get for active the bounding box selection viewport (default false)
    * JB C'est un facteur supplementaire d'acceleration possible
    * JB uniquement si l'on ne peut faire de rotation dans la vue.
    */
@@ -92,7 +93,7 @@ public:
 
   ///@{
   /**
-   * Set/Get for forced a fixed the level max (lost dynamicity) (defaut -1)
+   * Set/Get for forced a fixed the level max (lost dynamicity) (default -1)
    */
   vtkSetMacro(FixedLevelMax, int);
   vtkGetMacro(FixedLevelMax, int);
@@ -251,14 +252,6 @@ protected:
    */
   bool BBSelection;
 
-#ifndef NDEBUG
-  /**
-   * Effect of options selection
-   */
-  long int NbRejectByCircle;
-  long int NbRejectByBB;
-#endif
-
   /**
    * JB Forced, fixed the level depth, ignored automatic determination
    */
@@ -279,4 +272,5 @@ private:
   void operator=(const vtkAdaptiveDataSetSurfaceFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkAdaptiveDataSetSurfaceFilter_h

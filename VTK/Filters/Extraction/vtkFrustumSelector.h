@@ -13,7 +13,7 @@
 
 =========================================================================*/
 /**
- * @class   vtkFrustumSelector.h
+ * @class   vtkFrustumSelector
  *
  * vtkFrustumSelector is a vtkSelector that selects elements based
  * on whether they are inside or intersect a frustum of interest.  This handles
@@ -29,6 +29,7 @@
 
 #include "vtkSmartPointer.h" // for smart pointer
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkPlanes;
 class vtkSignedCharArray;
@@ -92,4 +93,5 @@ private:
   void operator=(const vtkFrustumSelector&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

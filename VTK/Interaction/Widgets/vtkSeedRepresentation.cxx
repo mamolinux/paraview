@@ -27,6 +27,7 @@
 #include <iterator>
 #include <list>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSeedRepresentation);
 
 vtkCxxSetObjectMacro(vtkSeedRepresentation, HandleRepresentation, vtkHandleRepresentation);
@@ -286,3 +287,19 @@ void vtkSeedRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Tolerance: " << this->Tolerance << "\n";
   os << indent << "Number of Seeds: " << this->GetNumberOfSeeds() << "\n";
 }
+
+//------------------------------------------------------------------------------
+void vtkSeedRepresentation::GetActors(vtkPropCollection* pc)
+{
+  if (!pc)
+  {
+    return;
+  }
+  vtkHandleListIterator iter = this->Handles->begin();
+  for (; iter != this->Handles->end(); ++iter)
+  {
+    pc->AddItem(*iter);
+  }
+  this->Superclass::GetActors(pc);
+}
+VTK_ABI_NAMESPACE_END

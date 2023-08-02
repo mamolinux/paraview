@@ -36,11 +36,11 @@ PURPOSE.  See the above copyright notice for more information.
 #define vtkBoostKruskalMinimumSpanningTree_h
 
 #include "vtkInfovisBoostGraphAlgorithmsModule.h" // For export macro
-#include "vtkStdString.h"                         // For string type
 #include "vtkVariant.h"                           // For variant type
 
 #include "vtkSelectionAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKINFOVISBOOSTGRAPHALGORITHMS_EXPORT vtkBoostKruskalMinimumSpanningTree
   : public vtkSelectionAlgorithm
 {
@@ -102,4 +102,5 @@ private:
   void operator=(const vtkBoostKruskalMinimumSpanningTree&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

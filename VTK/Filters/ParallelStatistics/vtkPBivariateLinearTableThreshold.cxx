@@ -31,6 +31,7 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPBivariateLinearTableThreshold);
 vtkCxxSetObjectMacro(vtkPBivariateLinearTableThreshold, Controller, vtkMultiProcessController);
 
@@ -88,7 +89,7 @@ int vtkPBivariateLinearTableThreshold::RequestData(
     std::vector<vtkIdType> recvOffsets(numProcesses, 0);
 
     // gathers all of the array lengths together
-    comm->AllGather(&myLength, &recvLengths[0], 1);
+    comm->AllGather(&myLength, recvLengths.data(), 1);
 
     // compute the displacements
     vtkIdType typeSize = col->GetDataTypeSize();
@@ -106,7 +107,7 @@ int vtkPBivariateLinearTableThreshold::RequestData(
     char* sendBuf = (char*)col->GetVoidPointer(0);
     char* recvBuf = (char*)received->GetVoidPointer(0);
 
-    comm->AllGatherV(sendBuf, recvBuf, myLength * typeSize, &recvLengths[0], &recvOffsets[0]);
+    comm->AllGatherV(sendBuf, recvBuf, myLength * typeSize, recvLengths.data(), recvOffsets.data());
 
     gatheredTable->AddColumn(received);
     received->Delete();
@@ -116,3 +117,4 @@ int vtkPBivariateLinearTableThreshold::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

@@ -13,110 +13,110 @@
 
 =========================================================================*/
 #include "vtkOpenXRManager.h"
+
+#include "vtkNew.h"
 #include "vtkObjectFactory.h"
-
 #include "vtkOpenGLRenderWindow.h"
+#include "vtkOpenXRManagerOpenGLGraphics.h"
 #include "vtkOpenXRUtilities.h"
-
-// include what we need for the helper window
-#ifdef VTK_USE_X
-// We need to cast to a XOpenGLRenderWindow for vtkXVisualInfo->visualid
-#include "vtkXOpenGLRenderWindow.h"
-
-// From vtkXOpenGLRenderWindow.cxx :
-// Work-around to get forward declarations of C typedef of anonymous
-// structs working. We do not want to include XUtil.h in the header as
-// it populates the global namespace.
-#include <X11/Xutil.h>
-struct vtkXVisualInfo : public XVisualInfo
-{
-};
-#endif // VTK_USE_X
-
-#include <cstring>
-#include <iostream>
-#include <string>
-#include <tuple>
+#include "vtkWindows.h" // Does nothing if we are not on windows
 
 #define VTK_CHECK_NULL_XRHANDLE(handle, msg)                                                       \
   if (handle == XR_NULL_HANDLE)                                                                    \
   {                                                                                                \
-    vtkErrorMacro(<< msg << " is a null handle.");                                                 \
+    vtkErrorWithObjectMacro(nullptr, << msg << " is a null handle.");                              \
     return false;                                                                                  \
   }
 
-vtkStandardNewMacro(vtkOpenXRManager);
-
-vtkOpenXRManager* vtkOpenXRManager::UniqueInstance = nullptr;
-
-//----------------------------------------------------------------------------
-vtkOpenXRManager* vtkOpenXRManager::GetInstance()
+VTK_ABI_NAMESPACE_BEGIN
+//------------------------------------------------------------------------------
+vtkOpenXRManager::vtkOpenXRManager()
 {
-  if (!vtkOpenXRManager::UniqueInstance)
-  {
-    vtkOpenXRManager::UniqueInstance = new vtkOpenXRManager();
-  }
+  // Use OpenGL as default backend
+  this->GraphicsStrategy = vtkSmartPointer<vtkOpenXRManagerOpenGLGraphics>::New();
 
-  return vtkOpenXRManager::UniqueInstance;
+  // Use no-op connection strategy as default
+  this->ConnectionStrategy = vtkSmartPointer<vtkOpenXRManagerConnection>::New();
 }
 
 //------------------------------------------------------------------------------
 bool vtkOpenXRManager::Initialize(vtkOpenGLRenderWindow* helperWindow)
 {
-  this->DebugOn();
+  if (!this->ConnectionStrategy->Initialize())
+  {
+    vtkWarningWithObjectMacro(nullptr, "Failed to initialize connection strategy.");
+    return false;
+  }
 
   if (!this->CreateInstance())
   {
-    vtkWarningMacro("Initialize failed to CreateInstance");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateInstance");
     return false;
   }
 
   // Create the SubactionPaths (left / right hand and head)
   if (!this->CreateSubactionPaths())
   {
-    vtkWarningMacro("Initialize failed to CreateSubactionPaths");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateSubactionPaths");
     return false;
   }
 
   if (!this->CreateSystem())
   {
-    vtkWarningMacro("Initialize failed to CreateSystem");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateSystem");
     return false;
   }
 
-  if (!this->CheckGraphicsRequirements())
+  if (!this->GraphicsStrategy->CheckGraphicsRequirements(this->Instance, this->SystemId))
   {
-    vtkWarningMacro("Initialize failed in CheckGraphicsRequirements");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed in CheckGraphicsRequirements");
     return false;
   }
 
-  if (!this->CreateGraphicsBinding(helperWindow))
+  if (!this->GraphicsStrategy->CreateGraphicsBinding(helperWindow))
   {
-    vtkWarningMacro("Initialize failed to CreateGraphicsBinding");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateGraphicsBinding");
+    return false;
+  }
+
+  // When using remoting, the connection must be established before creating the session
+  if (!this->ConnectionStrategy->ConnectToRemote(this->Instance, this->SystemId))
+  {
+    vtkWarningWithObjectMacro(nullptr, "Failed to connect.");
     return false;
   }
 
   if (!this->CreateSession())
   {
-    vtkWarningMacro("Initialize failed to CreateSession");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateSession");
+    return false;
+  }
+
+  // System properties use the following functions that must be called after
+  // the connection has succeeded when using remoting:
+  // xrEnumerateViewConfigurations, xrGetViewConfigurationProperties,
+  // xrEnumerateEnvironmentBlendModes, xrGetSystemProperties.
+  if (!this->CreateSystemProperties())
+  {
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateSystemProperties");
     return false;
   }
 
   if (!this->CreateReferenceSpace())
   {
-    vtkWarningMacro("Initialize failed to CreateReferenceSpace");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateReferenceSpace");
     return false;
   }
 
   if (!this->CreateSwapchains())
   {
-    vtkWarningMacro("Initialize failed to CreateSwapChains");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to CreateSwapChains");
     return false;
   }
 
   if (!this->LoadControllerModels())
   {
-    vtkWarningMacro("Initialize failed to LoadController Models");
+    vtkWarningWithObjectMacro(nullptr, "Initialize failed to LoadController Models");
     return false;
   }
 
@@ -126,13 +126,14 @@ bool vtkOpenXRManager::Initialize(vtkOpenGLRenderWindow* helperWindow)
 //------------------------------------------------------------------------------
 void vtkOpenXRManager::Finalize()
 {
+  this->DestroyActionSets();
   xrEndSession(this->Session);
   xrDestroySession(this->Session);
   xrDestroyInstance(this->Instance);
 }
 
 //------------------------------------------------------------------------------
-std::tuple<uint32_t, uint32_t> vtkOpenXRManager::GetRecommandedImageRectSize()
+std::tuple<uint32_t, uint32_t> vtkOpenXRManager::GetRecommendedImageRectSize()
 {
   if (this->RenderResources->ConfigViews.size() == 0)
   {
@@ -140,7 +141,17 @@ std::tuple<uint32_t, uint32_t> vtkOpenXRManager::GetRecommandedImageRectSize()
   }
   return std::make_tuple(this->RenderResources->ConfigViews[0].recommendedImageRectWidth,
     this->RenderResources->ConfigViews[0].recommendedImageRectHeight);
-};
+}
+
+//------------------------------------------------------------------------------
+uint32_t vtkOpenXRManager::GetRecommendedSampleCount()
+{
+  if (this->RenderResources->ConfigViews.size() == 0)
+  {
+    return 0;
+  }
+  return this->RenderResources->ConfigViews[0].recommendedSwapchainSampleCount;
+}
 
 //------------------------------------------------------------------------------
 std::string vtkOpenXRManager::GetOpenXRPropertiesAsString()
@@ -160,7 +171,7 @@ std::string vtkOpenXRManager::GetOpenXRPropertiesAsString()
     std::to_string(XR_VERSION_MINOR(instanceProperties.runtimeVersion)) + "." +
     std::to_string(XR_VERSION_PATCH(instanceProperties.runtimeVersion));
 
-  return std::move(properties);
+  return properties;
 }
 
 //------------------------------------------------------------------------------
@@ -179,7 +190,7 @@ bool vtkOpenXRManager::BeginSession()
     return false;
   }
 
-  vtkDebugMacro(<< "Session started.");
+  vtkDebugWithObjectMacro(nullptr, "Session started.");
 
   this->SessionRunning = true;
 
@@ -208,10 +219,6 @@ bool vtkOpenXRManager::WaitAndBeginFrame()
     return false;
   }
 
-  // This vector will contains the XrCompositionLayerProjection that need to be submitted in
-  // XrEndFrame through the frameEndInfo. We can submit multiple layers
-  this->LayersToSubmit.clear();
-
   // Store the value of shouldRender to avoid a render
   this->ShouldRenderCurrentFrame = frameState.shouldRender;
 
@@ -237,8 +244,9 @@ bool vtkOpenXRManager::WaitAndBeginFrame()
 
     if (viewCountOutput != viewCount)
     {
-      vtkWarningMacro(<< "ViewCountOutput (" << viewCountOutput << ") is different than ViewCount ("
-                      << viewCount << ") !");
+      vtkWarningWithObjectMacro(nullptr, << "ViewCountOutput (" << viewCountOutput
+                                         << ") is different than ViewCount (" << viewCount
+                                         << ") !");
     }
   }
 
@@ -256,16 +264,27 @@ bool vtkOpenXRManager::LoadControllerModels()
     return true;
   }
 
+  // Controllers are not loaded when remoting to the hololens.
+  // TODO: handle hand mesh tracking using XR_MSFT_hand_tracking_mesh extension.
+  if (this->OptionalExtensions.RemotingSupported)
+  {
+    return true;
+  }
+
   auto lPath = this->GetXrPath("/user/hand/left");
+
+  xr::ExtensionDispatchTable extensions;
+  // Define the pointer function of enabled extensions (see XrExtensions.h)
+  extensions.PopulateDispatchTable(this->Instance);
 
   XrControllerModelKeyStateMSFT controllerModelKeyState;
   this->XrCheckError(
-    this->Extensions.xrGetControllerModelKeyMSFT(this->Session, lPath, &controllerModelKeyState),
+    extensions.xrGetControllerModelKeyMSFT(this->Session, lPath, &controllerModelKeyState),
     "Failed to get controller model key!");
 
   // get the size
   uint32_t bufferCountOutput = 0;
-  this->XrCheckError(this->Extensions.xrLoadControllerModelMSFT(this->Session,
+  this->XrCheckError(extensions.xrLoadControllerModelMSFT(this->Session,
                        controllerModelKeyState.modelKey, 0, &bufferCountOutput, nullptr),
     "Failed to get controller model size!");
 
@@ -273,7 +292,7 @@ bool vtkOpenXRManager::LoadControllerModels()
   uint32_t bufferCapacityInput = bufferCountOutput;
   uint8_t* buffer = new uint8_t[bufferCountOutput];
   this->XrCheckError(
-    this->Extensions.xrLoadControllerModelMSFT(this->Session, controllerModelKeyState.modelKey,
+    extensions.xrLoadControllerModelMSFT(this->Session, controllerModelKeyState.modelKey,
       bufferCapacityInput, &bufferCountOutput, buffer),
     "Failed to get controller model!");
 
@@ -281,13 +300,10 @@ bool vtkOpenXRManager::LoadControllerModels()
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenXRManager::PrepareRendering(
-  const uint32_t eye, GLuint& colorTextureId, GLuint& depthTextureId)
+bool vtkOpenXRManager::PrepareRendering(uint32_t eye, void* colorTextureId, void* depthTextureId)
 {
-  const vtkOpenXRManager::SwapchainOpenGL_t& colorSwapchain =
-    this->RenderResources->ColorSwapchains[eye];
-  const vtkOpenXRManager::SwapchainOpenGL_t& depthSwapchain =
-    this->RenderResources->DepthSwapchains[eye];
+  const vtkOpenXRManager::Swapchain_t& colorSwapchain = this->RenderResources->ColorSwapchains[eye];
+  const vtkOpenXRManager::Swapchain_t& depthSwapchain = this->RenderResources->DepthSwapchains[eye];
 
   // Use the full size of the allocated swapchain image (could render smaller some frames to hit
   // framerate)
@@ -298,14 +314,16 @@ bool vtkOpenXRManager::PrepareRendering(
   {
     if (colorSwapchain.Width != depthSwapchain.Width)
     {
-      vtkErrorMacro(<< "Color swapchain width (" << colorSwapchain.Width
-                    << ") differs from depth swapchain width (" << depthSwapchain.Width << ").");
+      vtkErrorWithObjectMacro(nullptr, << "Color swapchain width (" << colorSwapchain.Width
+                                       << ") differs from depth swapchain width ("
+                                       << depthSwapchain.Width << ").");
       return false;
     }
     if (colorSwapchain.Height != depthSwapchain.Height)
     {
-      vtkErrorMacro(<< "Color swapchain height (" << colorSwapchain.Height
-                    << ") differs from depth swapchain height (" << depthSwapchain.Height << ").");
+      vtkErrorWithObjectMacro(nullptr, << "Color swapchain height (" << colorSwapchain.Height
+                                       << ") differs from depth swapchain height ("
+                                       << depthSwapchain.Height << ").");
       return false;
     }
   }
@@ -313,7 +331,8 @@ bool vtkOpenXRManager::PrepareRendering(
   // Store the texture to render into it during the render method
   const uint32_t colorSwapchainImageIndex =
     this->WaitAndAcquireSwapchainImage(colorSwapchain.Swapchain);
-  colorTextureId = colorSwapchain.Images[colorSwapchainImageIndex].image;
+
+  this->GraphicsStrategy->GetColorSwapchainImage(eye, colorSwapchainImageIndex, colorTextureId);
 
   this->RenderResources->ProjectionLayerViews[eye] = { XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW };
   this->RenderResources->ProjectionLayerViews[eye].pose = this->RenderResources->Views[eye].pose;
@@ -326,7 +345,8 @@ bool vtkOpenXRManager::PrepareRendering(
   {
     const uint32_t depthSwapchainImageIndex =
       this->WaitAndAcquireSwapchainImage(depthSwapchain.Swapchain);
-    depthTextureId = depthSwapchain.Images[depthSwapchainImageIndex].image;
+
+    this->GraphicsStrategy->GetDepthSwapchainImage(eye, depthSwapchainImageIndex, depthTextureId);
 
     this->RenderResources->DepthInfoViews[eye] = { XR_TYPE_COMPOSITION_LAYER_DEPTH_INFO_KHR };
     this->RenderResources->DepthInfoViews[eye].minDepth = 0;
@@ -346,7 +366,7 @@ bool vtkOpenXRManager::PrepareRendering(
 }
 
 //------------------------------------------------------------------------------
-void vtkOpenXRManager::ReleaseSwapchainImage(const uint32_t eye)
+void vtkOpenXRManager::ReleaseSwapchainImage(uint32_t eye)
 {
   XrSwapchainImageReleaseInfo releaseInfo{ XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
 
@@ -365,23 +385,26 @@ void vtkOpenXRManager::ReleaseSwapchainImage(const uint32_t eye)
 //------------------------------------------------------------------------------
 bool vtkOpenXRManager::EndFrame()
 {
+  // The projection layer consists of projection layer views.
+  XrCompositionLayerProjection layer{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
+  std::vector<XrCompositionLayerBaseHeader*> layers;
+
   // If the frame has been rendered, then we must submit the ProjectionLayerViews:
   if (this->ShouldRenderCurrentFrame)
   {
-    // The projection layer consists of projection layer views.
-    XrCompositionLayerProjection layer{ XR_TYPE_COMPOSITION_LAYER_PROJECTION };
     // Inform the runtime that the app's submitted alpha channel has valid data for use during
     // composition. The primary display on HoloLens has an additive environment blend mode. It will
     // ignore the alpha channel. However, mixed reality capture uses the alpha channel if this bit
-    // is set to blend content with the environment. layer.layerFlags =
-    // XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
-    layer.layerFlags = 0;
+    // is set to blend content with the environment.
+    layer.layerFlags = this->OptionalExtensions.RemotingSupported
+      ? XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT
+      : 0;
     layer.space = this->ReferenceSpace;
     layer.viewCount = (uint32_t)this->RenderResources->ProjectionLayerViews.size();
     layer.views = this->RenderResources->ProjectionLayerViews.data();
 
     // Add the layer to the submitted layers
-    this->LayersToSubmit.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer));
+    layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer));
   }
   // Reset should render state
   this->ShouldRenderCurrentFrame = false;
@@ -391,8 +414,8 @@ bool vtkOpenXRManager::EndFrame()
   XrFrameEndInfo frameEndInfo{ XR_TYPE_FRAME_END_INFO };
   frameEndInfo.displayTime = this->PredictedDisplayTime;
   frameEndInfo.environmentBlendMode = this->EnvironmentBlendMode;
-  frameEndInfo.layerCount = (uint32_t)this->LayersToSubmit.size();
-  frameEndInfo.layers = this->LayersToSubmit.data();
+  frameEndInfo.layerCount = (uint32_t)layers.size();
+  frameEndInfo.layers = layers.data();
   xrEndFrame(this->Session, &frameEndInfo);
 
   return true;
@@ -432,7 +455,7 @@ bool vtkOpenXRManager::XrCheckError(const XrResult& result, const std::string& m
   {
     char xRResultString[XR_MAX_RESULT_STRING_SIZE];
     xrResultToString(this->Instance, result, xRResultString);
-    vtkErrorMacro(<< message << " [" << xRResultString << "].");
+    vtkErrorWithObjectMacro(nullptr, << message << " [" << xRResultString << "].");
     return false;
   }
   return true;
@@ -445,7 +468,7 @@ bool vtkOpenXRManager::XrCheckWarn(const XrResult& result, const std::string& me
   {
     char xRResultString[XR_MAX_RESULT_STRING_SIZE];
     xrResultToString(this->Instance, result, xRResultString);
-    vtkWarningMacro(<< message << " [" << xRResultString << "].");
+    vtkWarningWithObjectMacro(nullptr, << message << " [" << xRResultString << "].");
     return false;
   }
   return true;
@@ -495,10 +518,6 @@ void vtkOpenXRManager::PrintSystemProperties(XrSystemProperties* systemPropertie
     {
       XrSystemHandTrackingPropertiesEXT* ht =
         static_cast<XrSystemHandTrackingPropertiesEXT*>(systemProperties->next);
-      if (!this->Debug)
-      {
-        (void)ht;
-      }
       std::cout << "\tHand Tracking       : " << ht->supportsHandTracking << std::endl;
     }
     next = next->next;
@@ -540,10 +559,6 @@ void vtkOpenXRManager::PrintViewConfigViewInfo(
   for (size_t i = 0; i < viewconfigViews.size(); ++i)
   {
     const auto& vcfgv = viewconfigViews[i];
-    if (!this->Debug)
-    {
-      (void)vcfgv;
-    }
     std::cout << "View Configuration View " << i << std::endl;
     std::cout << "\tResolution       : Recommended: " << vcfgv.recommendedImageRectWidth << "x"
               << vcfgv.recommendedImageRectHeight << ", Max: " << vcfgv.maxImageRectWidth << "x"
@@ -608,7 +623,7 @@ std::vector<const char*> vtkOpenXRManager::SelectExtensions()
   auto EnableExtensionIfSupported = [&](const char* extensionName) {
     for (uint32_t i = 0; i < extensionCount; i++)
     {
-      if (std::strcmp(extensionProperties[i].extensionName, extensionName) == 0)
+      if (strcmp(extensionProperties[i].extensionName, extensionName) == 0)
       {
         enabledExtensions.push_back(extensionName);
         return true;
@@ -618,10 +633,28 @@ std::vector<const char*> vtkOpenXRManager::SelectExtensions()
   };
 
   // Don't forget here to use the name of the extension (uppercase with suffix EXTENSION_NAME)
-  this->HasOpenGLExtension = EnableExtensionIfSupported(XR_KHR_OPENGL_ENABLE_EXTENSION_NAME);
+  this->RenderingBackendExtensionSupported =
+    EnableExtensionIfSupported(this->GraphicsStrategy->GetBackendExtensionName());
 
   this->OptionalExtensions.ControllerModelExtensionSupported =
     EnableExtensionIfSupported(XR_MSFT_CONTROLLER_MODEL_EXTENSION_NAME);
+
+  EnableExtensionIfSupported(XR_EXT_HP_MIXED_REALITY_CONTROLLER_EXTENSION_NAME);
+
+  this->OptionalExtensions.UnboundedRefSpaceSupported =
+    EnableExtensionIfSupported(XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME);
+
+  this->OptionalExtensions.SpatialAnchorSupported =
+    EnableExtensionIfSupported(XR_MSFT_SPATIAL_ANCHOR_EXTENSION_NAME);
+
+  this->OptionalExtensions.HandTrackingSupported =
+    EnableExtensionIfSupported(XR_EXT_HAND_TRACKING_EXTENSION_NAME);
+
+  this->OptionalExtensions.HandInteractionSupported =
+    EnableExtensionIfSupported(XR_MSFT_HAND_INTERACTION_EXTENSION_NAME);
+
+  this->OptionalExtensions.RemotingSupported =
+    EnableExtensionIfSupported(this->ConnectionStrategy->GetExtensionName());
 
   this->PrintOptionalExtensions();
 
@@ -637,19 +670,27 @@ void vtkOpenXRManager::PrintOptionalExtensions()
   }
   if (this->OptionalExtensions.ControllerModelExtensionSupported)
   {
-    std::cout << "Optional extensions ControllerModelExtensionSupported is supported" << std::endl;
+    std::cout << "Optional extensions ControllerModelExtension is supported" << std::endl;
   }
   if (this->OptionalExtensions.UnboundedRefSpaceSupported)
   {
-    std::cout << "Optional extensions UnboundedRefSpaceSupported is supported" << std::endl;
+    std::cout << "Optional extensions UnboundedRefSpace is supported" << std::endl;
   }
   if (this->OptionalExtensions.SpatialAnchorSupported)
   {
-    std::cout << "Optional extensions SpatialAnchorSupported is supported" << std::endl;
+    std::cout << "Optional extensions SpatialAnchor is supported" << std::endl;
   }
   if (this->OptionalExtensions.HandTrackingSupported)
   {
-    std::cout << "Optional extensions HandTrackingSupported is supported" << std::endl;
+    std::cout << "Optional extensions HandTracking is supported" << std::endl;
+  }
+  if (this->OptionalExtensions.HandInteractionSupported)
+  {
+    std::cout << "Optional extensions HandInteraction is supported" << std::endl;
+  }
+  if (this->OptionalExtensions.RemotingSupported)
+  {
+    std::cout << "Optional extensions Remoting is supported" << std::endl;
   }
 }
 
@@ -661,10 +702,10 @@ bool vtkOpenXRManager::CreateInstance()
   // Start by selection available extensions
   const std::vector<const char*> enabledExtensions = this->SelectExtensions();
 
-  // For instance, only OpenGL extension is supported so is mandatory
-  if (!this->HasOpenGLExtension)
+  // Check that the requested rendering backend is supported
+  if (!this->RenderingBackendExtensionSupported)
   {
-    vtkErrorMacro(<< "OpenGL extension is not supported. Aborting.");
+    vtkErrorWithObjectMacro(nullptr, << "Rendering backend extension is not supported. Aborting.");
     return false;
   }
 
@@ -688,9 +729,6 @@ bool vtkOpenXRManager::CreateInstance()
   {
     return false;
   }
-
-  // This will define the pointer function of enabled extensions (see XrExtensions.h)
-  this->Extensions.PopulateDispatchTable(this->Instance);
 
   this->PrintInstanceProperties();
 
@@ -733,10 +771,16 @@ bool vtkOpenXRManager::CreateSystem()
   this->XrCheckError(xrGetSystem(this->Instance, &system_get_info, &this->SystemId),
     "Failed to get system for HMD form factor.");
 
-  vtkDebugMacro(<< "Successfully got XrSystem with id " << this->SystemId
-                << " for HMD form factor.");
+  vtkDebugWithObjectMacro(
+    nullptr, "Successfully got XrSystem with id " << this->SystemId << " for HMD form factor.");
 
-  // checking system properties is generally  optional, but we are interested in hand tracking
+  return true;
+}
+
+//------------------------------------------------------------------------------
+bool vtkOpenXRManager::CreateSystemProperties()
+{
+  // checking system properties is generally optional, but we are interested in hand tracking
   // support
   {
     XrSystemProperties systemProperties = {
@@ -781,7 +825,8 @@ bool vtkOpenXRManager::CreateSystem()
       "Failed to get environment blend modes count");
     if (count == 0)
     {
-      vtkErrorMacro("A system must support at least one environment blend mode.");
+      vtkErrorWithObjectMacro(
+        nullptr, "A system must support at least one environment blend mode.");
     }
 
     std::vector<XrEnvironmentBlendMode> environmentBlendModes(count);
@@ -801,77 +846,6 @@ bool vtkOpenXRManager::CreateSystem()
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenXRManager::CheckGraphicsRequirements()
-{
-  XrGraphicsRequirementsOpenGLKHR openGLReqs = {
-    XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR, // .type
-    nullptr,                                  // .next
-    { 0 },                                    // .minApiVersionSupported
-    { 0 }                                     // .maxApiVersionSupported
-  };
-
-  // this function pointer was loaded with xrGetInstanceProcAddr (see XrExtensions.h)
-  if (!this->XrCheckError(this->Extensions.xrGetOpenGLGraphicsRequirementsKHR(
-                            this->Instance, this->SystemId, &openGLReqs),
-        "Failed to get OpenGL graphics requirements!"))
-  {
-    return false;
-  }
-
-  return true;
-}
-
-//------------------------------------------------------------------------------
-bool vtkOpenXRManager::CreateGraphicsBinding(vtkOpenGLRenderWindow* helperWindow)
-{
-#ifdef VTK_USE_X
-  // Create the XrGraphicsBindingOpenGLXlibKHR structure
-  // That will be in the next chain of the XrSessionCreateInfo
-  // We need to fill xDisplay, visualId, glxFBConfig, glxDrawable and glxContext
-
-  auto graphicsBindingGLX =
-    std::shared_ptr<XrGraphicsBindingOpenGLXlibKHR>(new XrGraphicsBindingOpenGLXlibKHR{
-      XR_TYPE_GRAPHICS_BINDING_OPENGL_XLIB_KHR, // .type
-      nullptr,                                  // .next
-      nullptr,                                  // .xDisplay. a valid X11 display
-      0,                                        // .visualid. a valid X11 visual id
-      { 0 },                                    // .glxFBConfig. a valid X11 OpenGL GLX GLXFBConfig
-      { 0 },                                    // .glxDrawable. a valid X11 OpenGL GLX GLXDrawable
-      { 0 }                                     // .glxContext. a valid X11 OpenGL GLX GLXContext
-    });
-  this->GraphicsBinding = graphicsBindingGLX;
-
-  graphicsBindingGLX->xDisplay = reinterpret_cast<Display*>(helperWindow->GetGenericDisplayId());
-  graphicsBindingGLX->glxDrawable =
-    reinterpret_cast<GLXDrawable>(helperWindow->GetGenericDrawable());
-  graphicsBindingGLX->glxContext = reinterpret_cast<GLXContext>(helperWindow->GetGenericContext());
-
-  auto glxHelperWindow = vtkXOpenGLRenderWindow::SafeDownCast(helperWindow);
-  vtkXVisualInfo* visualInfo = glxHelperWindow->GetDesiredVisualInfo();
-  graphicsBindingGLX->visualid = visualInfo->visualid;
-
-#elif _WIN32
-  auto graphicsBindingGLWin32 =
-    std::shared_ptr<XrGraphicsBindingOpenGLWin32KHR>(new XrGraphicsBindingOpenGLWin32KHR{
-      XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR, // .type
-      nullptr,                                   // .next
-      { 0 },                                     // .hdC : a valid Windows HW device context handle.
-      { 0 } // . hGLRChandle : a valid Windows OpenGL rendering context
-    });
-  this->GraphicsBinding = graphicsBindingGLWin32;
-
-  graphicsBindingGLWin32->hDC = reinterpret_cast<HDC>(helperWindow->GetGenericContext());
-  graphicsBindingGLWin32->hGLRC = reinterpret_cast<HGLRC>(helperWindow->GetGenericDisplayId());
-
-#else
-  vtkErrorMacro(<< "Only X11 and Win32 are supported at the moment.");
-  return false;
-#endif
-
-  return true;
-}
-
-//------------------------------------------------------------------------------
 bool vtkOpenXRManager::CreateSession()
 {
   VTK_CHECK_NULL_XRHANDLE(this->Instance, "vtkOpenXRManager::CreateSession, Instance");
@@ -880,10 +854,10 @@ bool vtkOpenXRManager::CreateSession()
   this->SessionState = XR_SESSION_STATE_UNKNOWN;
 
   XrSessionCreateInfo sessionCreateInfo = {
-    XR_TYPE_SESSION_CREATE_INFO, // .type
-    this->GraphicsBinding.get(), // .next
-    { 0 },                       // .createFlags
-    this->SystemId               // .systemId
+    XR_TYPE_SESSION_CREATE_INFO,                  // .type
+    this->GraphicsStrategy->GetGraphicsBinding(), // .next
+    0,                                            // .createFlags
+    this->SystemId                                // .systemId
   };
 
   if (!this->XrCheckError(xrCreateSession(this->Instance, &sessionCreateInfo, &this->Session),
@@ -893,9 +867,9 @@ bool vtkOpenXRManager::CreateSession()
   }
 
 #ifdef XR_USE_GRAPHICS_API_OPENGL
-  vtkDebugMacro(<< "Successfully created a session with OpenGL!");
+  vtkDebugWithObjectMacro(nullptr, "Successfully created a session with OpenGL!");
 #elif XR_USE_GRAPHICS_API_D3D11
-  vtkDebugMacro(<< "Successfully created a session with DirectX!");
+  vtkDebugWithObjectMacro(nullptr, "Successfully created a session with DirectX!");
 #endif
 
   return true;
@@ -914,11 +888,18 @@ bool vtkOpenXRManager::CreateReferenceSpace()
     return false;
   }
 
+  // Choose an unbounded reference space to improve holographic remoting stability
+  if (this->OptionalExtensions.RemotingSupported &&
+    this->OptionalExtensions.UnboundedRefSpaceSupported)
+  {
+    this->ReferenceSpaceType = XR_REFERENCE_SPACE_TYPE_UNBOUNDED_MSFT;
+  }
+
   XrReferenceSpaceCreateInfo refSpaceCreateInfo = {
-    XR_TYPE_REFERENCE_SPACE_CREATE_INFO, // .type
-    nullptr,                             // .next
-    this->ReferenceSpaceType,            // .referenceSpaceType
-    vtkOpenXRUtilities::IdentityPose     // .poseInReferenceSpace
+    XR_TYPE_REFERENCE_SPACE_CREATE_INFO,  // .type
+    nullptr,                              // .next
+    this->ReferenceSpaceType,             // .referenceSpaceType
+    vtkOpenXRUtilities::GetIdentityPose() // .poseInReferenceSpace
   };
 
   this->XrCheckError(
@@ -929,24 +910,6 @@ bool vtkOpenXRManager::CreateReferenceSpace()
 }
 
 //------------------------------------------------------------------------------
-const std::vector<int64_t>& vtkOpenXRManager::GetSupportedColorFormats()
-{
-  const static std::vector<int64_t> supportedColorFormats = { GL_RGBA32F, GL_RGBA16F, GL_RGBA16,
-    GL_SRGB8_ALPHA8_EXT };
-
-  return supportedColorFormats;
-}
-
-//------------------------------------------------------------------------------
-const std::vector<int64_t>& vtkOpenXRManager::GetSupportedDepthFormats()
-{
-  const static std::vector<int64_t> supportedDepthFormats = { GL_DEPTH_COMPONENT16,
-    GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT32, GL_DEPTH_COMPONENT32F };
-
-  return supportedDepthFormats;
-}
-
-//------------------------------------------------------------------------------
 std::tuple<int64_t, int64_t> vtkOpenXRManager::SelectSwapchainPixelFormats()
 {
   // Query the runtime's preferred swapchain formats.
@@ -954,7 +917,8 @@ std::tuple<int64_t, int64_t> vtkOpenXRManager::SelectSwapchainPixelFormats()
   this->XrCheckError(xrEnumerateSwapchainFormats(this->Session, 0, &swapchainFormatsCount, nullptr),
     "Failed to get number of supported swapchain formats");
 
-  vtkDebugMacro(<< "Runtime supports " << swapchainFormatsCount << " swapchain formats");
+  vtkDebugWithObjectMacro(
+    nullptr, "Runtime supports " << swapchainFormatsCount << " swapchain formats");
 
   std::vector<int64_t> swapchainFormats(swapchainFormatsCount);
   this->XrCheckError(xrEnumerateSwapchainFormats(this->Session, swapchainFormatsCount,
@@ -970,23 +934,24 @@ std::tuple<int64_t, int64_t> vtkOpenXRManager::SelectSwapchainPixelFormats()
         std::begin(applicationSupportedFormats), std::end(applicationSupportedFormats));
     if (found == std::end(runtimePreferredFormats))
     {
-      vtkErrorMacro(<< "No runtime swapchain " << formatName
-                    << " format in the list is supported.");
+      vtkErrorWithObjectMacro(
+        nullptr, << "No runtime swapchain " << formatName << " format in the list is supported.");
       return (int64_t)-1;
     }
     return *found;
   };
 
-  int64_t colorSwapchainFormat =
-    selectPixelFormat(swapchainFormats, this->GetSupportedColorFormats(), "color");
+  int64_t colorSwapchainFormat = selectPixelFormat(
+    swapchainFormats, this->GraphicsStrategy->GetSupportedColorFormats(), "color");
   int64_t depthSwapchainFormat = -1;
   if (this->OptionalExtensions.DepthExtensionSupported)
   {
-    depthSwapchainFormat =
-      selectPixelFormat(swapchainFormats, this->GetSupportedDepthFormats(), "depth");
+    depthSwapchainFormat = selectPixelFormat(
+      swapchainFormats, this->GraphicsStrategy->GetSupportedDepthFormats(), "depth");
     if (depthSwapchainFormat == -1)
     {
-      vtkDebugMacro(<< "Disabling depth extension as no depth format are supported");
+      vtkDebugWithObjectMacro(
+        nullptr, "Disabling depth extension as no depth format are supported");
       this->OptionalExtensions.DepthExtensionSupported = false;
     }
   }
@@ -1023,17 +988,24 @@ bool vtkOpenXRManager::CreateSwapchains()
   // will be more complex
   this->RenderResources->ColorSwapchains.resize(viewCount);
   this->RenderResources->DepthSwapchains.resize(viewCount);
+
+  this->GraphicsStrategy->SetNumberOfSwapchains(viewCount);
+
   for (uint32_t i = 0; i < viewCount; ++i)
   {
-    this->RenderResources->ColorSwapchains[i] = this->CreateSwapchainOpenGL(colorSwapchainFormat,
+    this->RenderResources->ColorSwapchains[i] = this->CreateSwapchain(colorSwapchainFormat,
       imageRectWidth, imageRectHeight, swapchainSampleCount, 0 /*createFlags*/,
       XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT | XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT);
+    this->GraphicsStrategy->EnumerateColorSwapchainImages(
+      this->RenderResources->ColorSwapchains[i].Swapchain, i);
 
     if (this->OptionalExtensions.DepthExtensionSupported)
     {
-      this->RenderResources->DepthSwapchains[i] = this->CreateSwapchainOpenGL(depthSwapchainFormat,
+      this->RenderResources->DepthSwapchains[i] = this->CreateSwapchain(depthSwapchainFormat,
         imageRectWidth, imageRectHeight, swapchainSampleCount, 0 /*createFlags*/,
         XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT | XR_SWAPCHAIN_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+      this->GraphicsStrategy->EnumerateDepthSwapchainImages(
+        this->RenderResources->DepthSwapchains[i].Swapchain, i);
     }
   }
 
@@ -1051,11 +1023,11 @@ bool vtkOpenXRManager::CreateSwapchains()
 }
 
 //------------------------------------------------------------------------------
-vtkOpenXRManager::SwapchainOpenGL_t vtkOpenXRManager::CreateSwapchainOpenGL(int64_t format,
-  uint32_t width, uint32_t height, uint32_t sampleCount, XrSwapchainCreateFlags createFlags,
+vtkOpenXRManager::Swapchain_t vtkOpenXRManager::CreateSwapchain(int64_t format, uint32_t width,
+  uint32_t height, uint32_t sampleCount, XrSwapchainCreateFlags createFlags,
   XrSwapchainUsageFlags usageFlags)
 {
-  SwapchainOpenGL_t swapchain;
+  Swapchain_t swapchain;
   swapchain.Format = format;
   swapchain.Width = width;
   swapchain.Height = height;
@@ -1074,16 +1046,6 @@ vtkOpenXRManager::SwapchainOpenGL_t vtkOpenXRManager::CreateSwapchainOpenGL(int6
   this->XrCheckError(xrCreateSwapchain(this->Session, &swapchainCreateInfo, &swapchain.Swapchain),
     "Failed to create swapchain!");
 
-  uint32_t chainLength;
-  this->XrCheckError(xrEnumerateSwapchainImages(swapchain.Swapchain, 0, &chainLength, nullptr),
-    "Failed to get swapchain images count");
-
-  swapchain.Images.resize(chainLength, { XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR });
-  this->XrCheckError(
-    xrEnumerateSwapchainImages(swapchain.Swapchain, (uint32_t)swapchain.Images.size(), &chainLength,
-      reinterpret_cast<XrSwapchainImageBaseHeader*>(swapchain.Images.data())),
-    "Failed to enumerate swapchain images");
-
   return swapchain;
 }
 
@@ -1096,8 +1058,8 @@ bool vtkOpenXRManager::CreateConfigViews()
     "Failed to get view configuration view count!");
   if (viewCount != this->StereoViewCount)
   {
-    vtkWarningMacro(<< "StereoViewCount (" << this->StereoViewCount
-                    << ") is different than viewCount (" << viewCount << ")");
+    vtkWarningWithObjectMacro(nullptr, << "StereoViewCount (" << this->StereoViewCount
+                                       << ") is different than viewCount (" << viewCount << ")");
   }
 
   this->RenderResources->ConfigViews.resize(viewCount, { XR_TYPE_VIEW_CONFIGURATION_VIEW });
@@ -1119,7 +1081,8 @@ bool vtkOpenXRManager::CreateConfigViews()
 bool vtkOpenXRManager::CreateActionSet(
   const std::string& actionSetName, const std::string& localizedActionSetName)
 {
-  vtkDebugMacro(<< "Create action set " << actionSetName << ": " << localizedActionSetName);
+  vtkDebugWithObjectMacro(
+    nullptr, "Create action set " << actionSetName << ": " << localizedActionSetName);
 
   XrActionSetCreateInfo actionSetInfo{ XR_TYPE_ACTION_SET_CREATE_INFO };
 
@@ -1142,13 +1105,13 @@ bool vtkOpenXRManager::SelectActiveActionSet(unsigned int index)
 {
   if (this->ActionSets.size() == 0)
   {
-    vtkErrorMacro(<< "An action set must be created prior to select one.");
+    vtkErrorWithObjectMacro(nullptr, << "An action set must be created prior to select one.");
     return false;
   }
   if (index >= this->ActionSets.size())
   {
-    vtkWarningMacro(<< "The selected action set at index : " << index
-                    << " does not exist. Pick the first one");
+    vtkWarningWithObjectMacro(nullptr,
+      << "The selected action set at index : " << index << " does not exist. Pick the first one");
     index = 0;
   }
 
@@ -1173,6 +1136,20 @@ bool vtkOpenXRManager::AttachSessionActionSets()
 }
 
 //------------------------------------------------------------------------------
+void vtkOpenXRManager::DestroyActionSets()
+{
+  for (XrActionSet actionSet : this->ActionSets)
+  {
+    xrDestroyActionSet(actionSet);
+  }
+
+  this->ActionSets.clear();
+
+  // active action set pointed to one of those, so clear it now
+  this->ActiveActionSet = nullptr;
+}
+
+//------------------------------------------------------------------------------
 XrPath vtkOpenXRManager::GetXrPath(const std::string& path)
 {
   VTK_CHECK_NULL_XRHANDLE(this->Instance, "vtkOpenXRManager::GetXrPath, Instance");
@@ -1189,7 +1166,6 @@ bool vtkOpenXRManager::CreateOneAction(
 {
   if (this->ActiveActionSet == nullptr)
   {
-    vtkErrorMacro(<< "CreateOneAction: ActiveActionSet is nullptr !");
     return false;
   }
 
@@ -1220,11 +1196,11 @@ bool vtkOpenXRManager::CreateOneAction(
       { vtkOpenXRManager::ControllerIndex::Left, vtkOpenXRManager::ControllerIndex::Right })
     {
       if (!this->CreateOneActionSpace(actionT.Action, this->SubactionPaths[hand],
-            vtkOpenXRUtilities::IdentityPose, actionT.PoseSpaces[hand]))
+            vtkOpenXRUtilities::GetIdentityPose(), actionT.PoseSpaces[hand]))
       {
-        vtkErrorMacro(<< "Failed to create pose action space for "
-                      << (hand == vtkOpenXRManager::ControllerIndex::Left ? "left" : "right")
-                      << " hand");
+        vtkErrorWithObjectMacro(nullptr,
+          << "Failed to create pose action space for "
+          << (hand == vtkOpenXRManager::ControllerIndex::Left ? "left" : "right") << " hand");
         return false;
       };
     }
@@ -1254,7 +1230,7 @@ bool vtkOpenXRManager::CreateOneActionSpace(const XrAction& action, const XrPath
 bool vtkOpenXRManager::SuggestActions(
   const std::string& profile, std::vector<XrActionSuggestedBinding>& actionSuggestedBindings)
 {
-  vtkDebugMacro(<< "SuggestActions for profile : " << profile);
+  vtkDebugWithObjectMacro(nullptr, "SuggestActions for profile : " << profile);
   VTK_CHECK_NULL_XRHANDLE(this->Instance, "vtkOpenXRManager::SuggestActions, Instance");
 
   XrPath interactionProfilePath;
@@ -1280,7 +1256,6 @@ bool vtkOpenXRManager::SyncActions()
 {
   if (this->ActiveActionSet == nullptr)
   {
-    vtkErrorMacro(<< "SyncActions: ActiveActionSet is nullptr !");
     return false;
   }
   const XrActionSet& actionSet = *this->ActiveActionSet;
@@ -1382,16 +1357,17 @@ bool vtkOpenXRManager::UpdateActionData(Action_t& action_t, const int hand)
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenXRManager::ApplyVibration(
-  const Action_t& actionT, const int hand, const float amplitude)
+bool vtkOpenXRManager::ApplyVibration(const Action_t& actionT, const int hand,
+  const float amplitude, const float duration, const float frequency)
 {
   VTK_CHECK_NULL_XRHANDLE(this->Session, "vtkOpenXRManager::ApplyVibration, Session");
 
   if (actionT.ActionType != XR_ACTION_TYPE_VIBRATION_OUTPUT)
   {
-    vtkErrorMacro(<< "vtkOpenXRManager::ApplyVibration must be called for an action of type "
-                     "XR_ACTION_TYPE_VIBRATION_OUTPUT, not a "
-                  << vtkOpenXRUtilities::GetActionTypeAsString(actionT.ActionType));
+    vtkErrorWithObjectMacro(
+      nullptr, << "vtkOpenXRManager::ApplyVibration must be called for an action of type "
+                  "XR_ACTION_TYPE_VIBRATION_OUTPUT, not a "
+               << vtkOpenXRUtilities::GetActionTypeAsString(actionT.ActionType));
     return false;
   }
 
@@ -1401,8 +1377,8 @@ bool vtkOpenXRManager::ApplyVibration(
 
   XrHapticVibration vibration{ XR_TYPE_HAPTIC_VIBRATION };
   vibration.amplitude = amplitude;
-  vibration.duration = XR_MIN_HAPTIC_DURATION;
-  vibration.frequency = XR_FREQUENCY_UNSPECIFIED;
+  vibration.duration = duration;
+  vibration.frequency = frequency;
 
   if (!this->XrCheckError(
         xrApplyHapticFeedback(this->Session, &actionInfo, (XrHapticBaseHeader*)&vibration),
@@ -1412,3 +1388,4 @@ bool vtkOpenXRManager::ApplyVibration(
   }
   return true;
 }
+VTK_ABI_NAMESPACE_END

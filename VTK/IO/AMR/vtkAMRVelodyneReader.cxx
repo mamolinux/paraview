@@ -34,6 +34,7 @@
 #include "vtk_hdf5.h"
 
 #include "vtkAMRVelodyneReaderInternal.h"
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAMRVelodyneReader);
 
 //-------------------------------------------------------------------
@@ -114,7 +115,7 @@ int vtkAMRVelodyneReader::RequestInformation(
   info->Remove(vtkStreamingDemandDrivenPipeline::TIME_STEPS());
   info->Remove(vtkStreamingDemandDrivenPipeline::TIME_RANGE());
   assert("pre: output information object is nullptr" && (info != nullptr));
-  info->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->timeList[0],
+  info->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->timeList.data(),
     static_cast<int>(this->timeList.size()));
   double timeRange[2];
   timeRange[0] = this->timeList.front();
@@ -219,7 +220,7 @@ int vtkAMRVelodyneReader::FillMetaData()
   double spacing[3];
   for (int i = 0; i < this->Internal->nBlocks; i++)
   {
-    Block& theBlock = this->Internal->Blocks[i];
+    vtkAMRVelodyneReaderInternal::Block& theBlock = this->Internal->Blocks[i];
     int level = theBlock.Level;
     int id = theBlock.Index;
     CalculateBlockDims(this->Internal->blockDims.data(), theBlock.isFull, dims);
@@ -243,7 +244,7 @@ vtkUniformGrid* vtkAMRVelodyneReader::GetAMRGrid(const int blockIdx)
   {
     return nullptr;
   }
-  Block& theBlock = this->Internal->Blocks[blockIdx];
+  vtkAMRVelodyneReaderInternal::Block& theBlock = this->Internal->Blocks[blockIdx];
   int dims[3];
   CalculateBlockDims(this->Internal->blockDims.data(), theBlock.isFull, dims);
   vtkUniformGrid* ug = vtkUniformGrid::New();
@@ -352,3 +353,4 @@ vtkOverlappingAMR* vtkAMRVelodyneReader::GetOutput()
   amr->GenerateParentChildInformation();
   return amr;
 }
+VTK_ABI_NAMESPACE_END

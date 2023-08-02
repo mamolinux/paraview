@@ -31,6 +31,7 @@
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHandleList;
 class vtkHandleRepresentation;
 
@@ -135,6 +136,7 @@ public:
    */
   void BuildRepresentation() override;
   int ComputeInteractionState(int X, int Y, int modify = 0) override;
+  void GetActors(vtkPropCollection*) override;
   ///@}
 
 protected:
@@ -156,4 +158,5 @@ private:
   void operator=(const vtkSeedRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

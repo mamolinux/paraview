@@ -17,7 +17,6 @@
 #include "vtkCallbackCommand.h"
 #include "vtkCamera.h"
 #include "vtkCoordinate.h"
-#include "vtkImageCroppingRegionsWidget.h"
 #include "vtkImageData.h"
 #include "vtkLineSource.h"
 #include "vtkObjectFactory.h"
@@ -29,6 +28,7 @@
 #include "vtkRenderer.h"
 #include "vtkVolumeMapper.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageCroppingRegionsWidget);
 
 //------------------------------------------------------------------------------
@@ -1295,3 +1295,4 @@ void vtkImageCroppingRegionsWidget::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "SliceOrientation: " << this->SliceOrientation << endl;
   os << indent << "VolumeMapper: " << this->VolumeMapper << endl;
 }
+VTK_ABI_NAMESPACE_END

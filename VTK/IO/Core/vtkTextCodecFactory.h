@@ -23,7 +23,7 @@ PURPOSE.  See the above copyright notice for more information.
  *
  *
  * A single class to hold registered codecs and return instances of them based
- * on either a decriptive name (UTF16 or latin-1) or by asking who can handle a
+ * on either a descriptive name (UTF16 or latin-1) or by asking who can handle a
  * given std::vector<unsigned char>
  *
  * @par Thanks:
@@ -42,6 +42,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkIOCoreModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTextCodec;
 
 class VTKIOCORE_EXPORT vtkTextCodecFactory : public vtkObject
@@ -104,4 +105,5 @@ private:
   ///@}
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkTextCodecFactory_h

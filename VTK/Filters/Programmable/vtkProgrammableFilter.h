@@ -43,6 +43,7 @@
 #include "vtkFiltersProgrammableModule.h" // For export macro
 #include "vtkPassInputTypeAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSPROGRAMMABLE_EXPORT vtkProgrammableFilter : public vtkPassInputTypeAlgorithm
 {
 public:
@@ -87,6 +88,7 @@ public:
   vtkGraph* GetGraphInput();
   vtkMolecule* GetMoleculeInput();
   vtkTable* GetTableInput();
+  vtkHyperTreeGrid* GetHyperTreeGridInput();
   ///@}
 
   ///@{
@@ -117,4 +119,5 @@ private:
   void operator=(const vtkProgrammableFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

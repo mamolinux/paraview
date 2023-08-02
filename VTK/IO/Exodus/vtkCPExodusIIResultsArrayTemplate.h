@@ -31,6 +31,7 @@
 
 #include "vtkObjectFactory.h" // for vtkStandardNewMacro
 
+VTK_ABI_NAMESPACE_BEGIN
 template <class Scalar>
 class vtkCPExodusIIResultsArrayTemplate : public vtkMappedDataArray<Scalar>
 {
@@ -87,6 +88,8 @@ public:
   void InsertTuple(vtkIdType i, const float* source) override;
   void InsertTuple(vtkIdType i, const double* source) override;
   void InsertTuples(vtkIdList* dstIds, vtkIdList* srcIds, vtkAbstractArray* source) override;
+  void InsertTuplesStartingAt(
+    vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source) override;
   void InsertTuples(
     vtkIdType dstStart, vtkIdType n, vtkIdType srcStart, vtkAbstractArray* source) override;
   vtkIdType InsertNextTuple(vtkIdType j, vtkAbstractArray* source) override;
@@ -131,6 +134,7 @@ private:
   ///@}
 };
 
+VTK_ABI_NAMESPACE_END
 #include "vtkCPExodusIIResultsArrayTemplate.txx"
 
 #endif // vtkCPExodusIIResultsArrayTemplate_h

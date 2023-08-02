@@ -38,6 +38,7 @@
 #include <cmath>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBoxClipDataSet);
 vtkCxxSetObjectMacro(vtkBoxClipDataSet, Locator, vtkIncrementalPointLocator);
 //------------------------------------------------------------------------------
@@ -294,7 +295,7 @@ int vtkBoxClipDataSet::RequestData(vtkInformation* vtkNotUsed(request),
   vtkGenericCell* cell = vtkGenericCell::New();
   vtkIdType cellId;
 
-  int abort = 0;
+  bool abort = false;
   int num[2];
   int numNew[2];
 
@@ -309,7 +310,7 @@ int vtkBoxClipDataSet::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(cellId % updateTime))
     {
       this->UpdateProgress(static_cast<float>(cellId) / numCells);
-      abort = this->GetAbortExecute();
+      abort = this->CheckAbort();
     }
 
     input->GetCell(cellId, cell);
@@ -1963,7 +1964,7 @@ void vtkBoxClipDataSet::ClipBox(vtkPoints* newPoints, vtkGenericCell* cell,
   }
 
   // Convert all volume cells to tetrahedra
-  this->CellGrid(cellType, npts, &cellptId[0], arraytetra);
+  this->CellGrid(cellType, npts, cellptId.data(), arraytetra);
   unsigned int totalnewtetra = arraytetra->GetNumberOfCells();
   unsigned int idtetranew;
 
@@ -2456,7 +2457,7 @@ void vtkBoxClipDataSet::ClipHexahedron(vtkPoints* newPoints, vtkGenericCell* cel
   }
 
   this->CellGrid(
-    cellType, npts, &cellptId[0], arraytetra); // Convert all volume cells to tetrahedra
+    cellType, npts, cellptId.data(), arraytetra); // Convert all volume cells to tetrahedra
 
   unsigned int totalnewtetra = arraytetra->GetNumberOfCells();
   unsigned int idtetranew;
@@ -2950,7 +2951,7 @@ void vtkBoxClipDataSet::ClipBoxInOut(vtkPoints* newPoints, vtkGenericCell* cell,
   }
 
   // Convert all volume cells to tetrahedra
-  this->CellGrid(cellType, npts, &cellptId[0], arraytetra);
+  this->CellGrid(cellType, npts, cellptId.data(), arraytetra);
   unsigned int totalnewtetra = arraytetra->GetNumberOfCells();
 
   for (idtetranew = 0; idtetranew < totalnewtetra; idtetranew++)
@@ -3517,7 +3518,7 @@ void vtkBoxClipDataSet::ClipHexahedronInOut(vtkPoints* newPoints, vtkGenericCell
   }
 
   this->CellGrid(
-    cellType, npts, &cellptId[0], arraytetra); // Convert all volume cells to tetrahedra
+    cellType, npts, cellptId.data(), arraytetra); // Convert all volume cells to tetrahedra
 
   unsigned int totalnewtetra = arraytetra->GetNumberOfCells();
   for (idtetranew = 0; idtetranew < totalnewtetra; idtetranew++)
@@ -4087,7 +4088,7 @@ void vtkBoxClipDataSet::ClipBox2D(vtkPoints* newPoints, vtkGenericCell* cell,
   }
 
   // Convert all 2d cells to triangle
-  this->CellGrid(cellType, npts, &cellptId[0], arraytriangle);
+  this->CellGrid(cellType, npts, cellptId.data(), arraytriangle);
 
   unsigned int totalnewtriangle = arraytriangle->GetNumberOfCells();
   unsigned int idtrianglenew;
@@ -4438,7 +4439,7 @@ void vtkBoxClipDataSet::ClipBoxInOut2D(vtkPoints* newPoints, vtkGenericCell* cel
   }
 
   // Convert all 2D cells to triangle
-  this->CellGrid(cellType, npts, &cellptId[0], arraytriangle);
+  this->CellGrid(cellType, npts, cellptId.data(), arraytriangle);
   unsigned int totalnewtriangle = arraytriangle->GetNumberOfCells();
   unsigned int idtrianglenew;
 
@@ -4854,7 +4855,7 @@ void vtkBoxClipDataSet::ClipHexahedron2D(vtkPoints* newPoints, vtkGenericCell* c
   }
 
   this->CellGrid(
-    cellType, npts, &cellptId[0], arraytriangle); // Convert all volume cells to triangle
+    cellType, npts, cellptId.data(), arraytriangle); // Convert all volume cells to triangle
 
   unsigned int totalnewtriangle = arraytriangle->GetNumberOfCells();
   for (idtrianglenew = 0; idtrianglenew < totalnewtriangle; idtrianglenew++)
@@ -5209,7 +5210,7 @@ void vtkBoxClipDataSet::ClipHexahedronInOut2D(vtkPoints* newPoints, vtkGenericCe
   }
 
   // Convert all polygon cells to triangles
-  this->CellGrid(cellType, npts, &cellptId[0], arraytriangle);
+  this->CellGrid(cellType, npts, cellptId.data(), arraytriangle);
 
   unsigned int totalnewtriangle = arraytriangle->GetNumberOfCells();
   for (idtrianglenew = 0; idtrianglenew < totalnewtriangle; idtrianglenew++)
@@ -5611,7 +5612,7 @@ void vtkBoxClipDataSet::ClipBox1D(vtkPoints* newPoints, vtkGenericCell* cell,
   }
 
   // Convert all 1d cells to single line.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayline);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayline);
 
   unsigned int totalnewline = arrayline->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewline; idlinenew++)
@@ -5813,7 +5814,7 @@ void vtkBoxClipDataSet::ClipBoxInOut1D(vtkPoints* newPoints, vtkGenericCell* cel
   }
 
   // Convert all 1d cells to single line.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayline);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayline);
 
   unsigned int totalnewline = arrayline->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewline; idlinenew++)
@@ -6033,7 +6034,7 @@ void vtkBoxClipDataSet::ClipHexahedron1D(vtkPoints* newPoints, vtkGenericCell* c
   }
 
   // Convert all 1d cells to single line.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayline);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayline);
 
   unsigned int totalnewline = arrayline->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewline; idlinenew++)
@@ -6225,7 +6226,7 @@ void vtkBoxClipDataSet::ClipHexahedronInOut1D(vtkPoints* newPoints, vtkGenericCe
   }
 
   // Convert all 1d cells to single line.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayline);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayline);
 
   unsigned int totalnewline = arrayline->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewline; idlinenew++)
@@ -6430,7 +6431,7 @@ void vtkBoxClipDataSet::ClipBox0D(vtkGenericCell* cell, vtkIncrementalPointLocat
   }
 
   // Convert all 0d cells to single vert.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayvert);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayvert);
 
   unsigned int totalnewvert = arrayvert->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewvert; idlinenew++)
@@ -6484,7 +6485,7 @@ void vtkBoxClipDataSet::ClipBoxInOut0D(vtkGenericCell* cell, vtkIncrementalPoint
   }
 
   // Convert all 0d cells to single vert.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayvert);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayvert);
 
   unsigned int totalnewvert = arrayvert->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewvert; idlinenew++)
@@ -6547,7 +6548,7 @@ void vtkBoxClipDataSet::ClipHexahedron0D(vtkGenericCell* cell, vtkIncrementalPoi
   }
 
   // Convert all 0d cells to single vert.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayvert);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayvert);
 
   unsigned int totalnewvert = arrayvert->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewvert; idlinenew++)
@@ -6612,7 +6613,7 @@ void vtkBoxClipDataSet::ClipHexahedronInOut0D(vtkGenericCell* cell,
   }
 
   // Convert all 0d cells to single vert.
-  this->CellGrid(cellType, npts, &cellptId[0], arrayvert);
+  this->CellGrid(cellType, npts, cellptId.data(), arrayvert);
 
   unsigned int totalnewvert = arrayvert->GetNumberOfCells();
   for (unsigned int idlinenew = 0; idlinenew < totalnewvert; idlinenew++)
@@ -6657,3 +6658,4 @@ void vtkBoxClipDataSet::ClipHexahedronInOut0D(vtkGenericCell* cell,
   }
   arrayvert->Delete();
 }
+VTK_ABI_NAMESPACE_END

@@ -32,6 +32,13 @@
  * octrees and kd-trees. These are often more efficient for the
  * operations described here.
  *
+ * @warning
+ * Frequently vtkStaticPointLocator is used in lieu of vtkPointLocator.
+ * They are very similar in terms of algorithmic approach, however
+ * vtkStaticCellLocator is threaded and is typically much faster for
+ * a large number of points (on the order of 3-5x faster). For small numbers
+ * of points, vtkPointLocator is just as fast as vtkStaticPointLocator.
+ *
  * @sa
  * vtkCellPicker vtkPointPicker vtkStaticPointLocator
  */
@@ -42,6 +49,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkIncrementalPointLocator.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkIdList;
 class vtkNeighborPoints;
@@ -233,12 +241,15 @@ public:
   void Initialize() override;
   void FreeSearchStructure() override;
   void BuildLocator() override;
+  void ForceBuildLocator() override;
   void GenerateRepresentation(int level, vtkPolyData* pd) override;
   ///@}
 
 protected:
   vtkPointLocator();
   ~vtkPointLocator() override;
+
+  void BuildLocatorInternal() override;
 
   // place points in appropriate buckets
   void GetBucketNeighbors(
@@ -292,4 +303,5 @@ private:
   void operator=(const vtkPointLocator&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

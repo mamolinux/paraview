@@ -22,6 +22,7 @@
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkSPHKernel, CutoffArray, vtkDataArray);
 vtkCxxSetObjectMacro(vtkSPHKernel, DensityArray, vtkDataArray);
 vtkCxxSetObjectMacro(vtkSPHKernel, MassArray, vtkDataArray);
@@ -59,25 +60,12 @@ void vtkSPHKernel::Initialize(vtkAbstractPointLocator* loc, vtkDataSet* ds, vtkP
   this->DefaultVolume = pow(this->SpatialStep, this->Dimension);
 
   // See if cutoff array is provided.
-  if (this->CutoffArray && this->CutoffArray->GetNumberOfComponents() == 1)
-  {
-    this->UseCutoffArray = true;
-  }
-  else
-  {
-    this->UseCutoffArray = false;
-  }
+  this->UseCutoffArray = this->CutoffArray && this->CutoffArray->GetNumberOfComponents() == 1;
 
   // See if local mass and density information is provided
-  if (this->DensityArray && this->MassArray && this->DensityArray->GetNumberOfComponents() == 1 &&
-    this->MassArray->GetNumberOfComponents() == 1)
-  {
-    this->UseArraysForVolume = true;
-  }
-  else
-  {
-    this->UseArraysForVolume = false;
-  }
+  this->UseArraysForVolume = this->DensityArray && this->MassArray &&
+    this->DensityArray->GetNumberOfComponents() == 1 &&
+    this->MassArray->GetNumberOfComponents() == 1;
 }
 
 //------------------------------------------------------------------------------
@@ -181,3 +169,4 @@ void vtkSPHKernel::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Density Array: " << this->DensityArray << "\n";
   os << indent << "Mass Array: " << this->MassArray << "\n";
 }
+VTK_ABI_NAMESPACE_END

@@ -37,6 +37,7 @@
 
 #define DECLARE_CONVERTER(TargetType) vtkVariant ConvertStringTo##TargetType(bool, const char*);
 
+VTK_ABI_NAMESPACE_BEGIN
 DECLARE_CONVERTER(Boolean);
 DECLARE_CONVERTER(SignedChar);
 DECLARE_CONVERTER(UnsignedChar);
@@ -93,7 +94,7 @@ public:
 
 vtkVariant vtkPostgreSQLQuery::DataValue(vtkIdType column)
 {
-  if (this->IsActive() == false)
+  if (!this->IsActive())
   {
     vtkWarningMacro("DataValue() called on inactive query");
     return vtkVariant();
@@ -825,7 +826,7 @@ vtkVariant ConvertStringToFloat(bool isBinary, const char* rawData)
   }
   else
   {
-    vtkStdString rawString(rawData);
+    std::string rawString(rawData);
     float finalResult;
 
     // Catch NaN
@@ -923,7 +924,7 @@ vtkVariant ConvertStringToDouble(bool isBinary, const char* rawData)
   else
   {
     double finalResult;
-    vtkStdString rawString(rawData);
+    std::string rawString(rawData);
 
     // Catch NaN
     if (rawData[0] == 'N' || rawData[0] == 'n')
@@ -1030,3 +1031,4 @@ int vtkPostgreSQLQuery::GetNumberOfRows()
     return PQntuples(this->QueryInternals->QueryResults);
   }
 }
+VTK_ABI_NAMESPACE_END

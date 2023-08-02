@@ -14,8 +14,7 @@
 =========================================================================*/
 /**
  * @class   vtkCurveRepresentation
- * @brief   vtkWidgetRepresentation
- * base class for a widget that represents an curve that connects control
+ * @brief   base class for a widget that represents a curve that connects control
  * points.
  *
  * Base class for widgets used to define curves from points, such as
@@ -23,6 +22,9 @@
  * uses handles, the number of which can be changed, to represent the
  * points that define the curve. The handles can be picked can be
  * picked on the curve itself to translate or rotate it in the scene.
+ *
+ * @sa
+ * vtkPolyLineRepresentation vtkSplineRepresentation
  */
 
 #ifndef vtkCurveRepresentation_h
@@ -32,6 +34,7 @@
 #include "vtkPolyDataAlgorithm.h"        // needed for vtkPolyDataAlgorithm
 #include "vtkWidgetRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkCellPicker;
 class vtkDoubleArray;
@@ -54,7 +57,7 @@ public:
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
   // Used to manage the InteractionState of the widget
-  enum _InteractionState
+  enum InteractionStateType
   {
     Outside = 0,
     OnHandle,
@@ -66,6 +69,10 @@ public:
     Erasing,
     Pushing
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
   ///@{
   /**
@@ -147,20 +154,6 @@ public:
    */
   virtual void SetNumberOfHandles(int npts) = 0;
   vtkGetMacro(NumberOfHandles, int);
-  ///@}
-
-  ///@{
-  /**
-   * @deprecated VTK 9.1. Use `GetDirectional`  and `SetDirectional` instead.
-   */
-  VTK_DEPRECATED_IN_9_1_0("renamed to SetDirectional")
-  virtual void SetDirectionalLine(bool val);
-  VTK_DEPRECATED_IN_9_1_0("renamed to GetDirectional")
-  virtual bool GetDirectionalLine();
-  VTK_DEPRECATED_IN_9_1_0("renamed to DirectionalOn")
-  virtual void DirectionalLineOn();
-  VTK_DEPRECATED_IN_9_1_0("renamed to DirectionalOff")
-  virtual void DirectionalLineOff();
   ///@}
 
   ///@{
@@ -250,6 +243,16 @@ public:
    */
   void SetLineColor(double r, double g, double b);
 
+  ///@{
+  /**
+   * Set the color when unselected and selected.
+   */
+  void SetInteractionColor(double, double, double);
+  void SetInteractionColor(double c[3]) { this->SetInteractionColor(c[0], c[1], c[2]); }
+  void SetForegroundColor(double, double, double);
+  void SetForegroundColor(double c[3]) { this->SetForegroundColor(c[0], c[1], c[2]); }
+  ///@}
+
   /*
    * Register internal Pickers within PickingManager
    */
@@ -286,10 +289,19 @@ public:
 
   ///@{
   /**
-   * Returns true if ContrainedAxis
+   * Returns true if ConstrainedAxis
    **/
   bool IsTranslationConstrained() { return this->TranslationAxis != Axis::NONE; }
   ///@}
+
+  /**
+   * Methods to make this class behave as a vtkProp. They are repeated here (from the
+   * vtkProp superclass) as a reminder to the widget implementor. Failure to implement
+   * these methods properly may result in the representation not appearing in the scene
+   * (i.e., not implementing the Render() methods properly) or leaking graphics resources
+   * (i.e., not implementing ReleaseGraphicsResources() properly).
+   */
+  void GetActors(vtkPropCollection*) override;
 
 protected:
   vtkCurveRepresentation();
@@ -373,4 +385,5 @@ private:
   vtkCurveRepresentation(const vtkCurveRepresentation&) = delete;
   void operator=(const vtkCurveRepresentation&) = delete;
 };
+VTK_ABI_NAMESPACE_END
 #endif

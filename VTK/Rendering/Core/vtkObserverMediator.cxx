@@ -20,6 +20,7 @@
 #include "vtkRenderWindowInteractor.h"
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkObserverMediator);
 
 // PIMPL the map representing the observer (key) to cursor request
@@ -40,14 +41,7 @@ struct vtkObserverCompare
     }
     else if (p1 == p2)
     {
-      if (w1 < w2)
-      {
-        return true;
-      }
-      else
-      {
-        return false;
-      }
+      return w1 < w2;
     }
     else
     {
@@ -174,3 +168,4 @@ void vtkObserverMediator::PrintSelf(ostream& os, vtkIndent indent)
     os << "(None)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

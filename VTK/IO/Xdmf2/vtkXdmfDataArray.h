@@ -26,11 +26,13 @@
 #include "vtkIOXdmf2Module.h" // For export macro
 #include "vtkObject.h"
 
-class vtkDataArray;
 namespace xdmf2
 {
 class XdmfArray;
 }
+
+VTK_ABI_NAMESPACE_BEGIN
+class vtkDataArray;
 
 class VTKIOXDMF2_EXPORT vtkXdmfDataArray : public vtkObject
 {
@@ -39,9 +41,9 @@ public:
   vtkTypeMacro(vtkXdmfDataArray, vtkObject);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  vtkDataArray* FromArray(void);
+  vtkDataArray* FromArray();
 
-  char* ToArray(void);
+  char* ToArray();
 
   vtkDataArray* FromXdmfArray(char* ArrayName = nullptr, int CopyShape = 1, int rank = 1,
     int Components = 1, int MakeCopy = 1);
@@ -50,11 +52,11 @@ public:
 
   void SetArray(char* TagName);
 
-  char* GetArray(void);
+  char* GetArray();
 
   void SetVtkArray(vtkDataArray* array);
 
-  vtkDataArray* GetVtkArray(void);
+  vtkDataArray* GetVtkArray();
 
 protected:
   vtkXdmfDataArray();
@@ -66,4 +68,5 @@ private:
   void operator=(const vtkXdmfDataArray&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif /* vtkXdmfDataArray_h */

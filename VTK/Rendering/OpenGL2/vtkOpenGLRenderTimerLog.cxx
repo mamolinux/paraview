@@ -22,6 +22,7 @@
 #include <cassert>
 #include <utility>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenGLRenderTimerLog);
 
 //------------------------------------------------------------------------------
@@ -36,7 +37,7 @@ void vtkOpenGLRenderTimerLog::PrintSelf(std::ostream& os, vtkIndent indent)
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenGLRenderTimerLog::IsSupported()
+bool vtkOpenGLRenderTimerLog::IsSupported() VTK_FUTURE_CONST
 {
   return vtkOpenGLRenderTimer::IsSupported();
 }
@@ -153,7 +154,7 @@ vtkOpenGLRenderTimerLog::~vtkOpenGLRenderTimerLog()
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenGLRenderTimerLog::DoLogging()
+bool vtkOpenGLRenderTimerLog::DoLogging() VTK_FUTURE_CONST
 {
   if (!this->LoggingEnabled)
   {
@@ -421,3 +422,4 @@ void vtkOpenGLRenderTimerLog::ForceCloseEvent(OGLEvent& event)
     this->ForceCloseEvent(subEvent);
   }
 }
+VTK_ABI_NAMESPACE_END

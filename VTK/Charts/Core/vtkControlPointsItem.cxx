@@ -41,6 +41,7 @@
 // An internal class that is used as an item
 // to be placed below all other items
 // in order to hit when trying to add a point
+VTK_ABI_NAMESPACE_BEGIN
 class vtkControlPointsAddPointItem : public vtkPlot
 {
 public:
@@ -1730,6 +1731,7 @@ std::string vtkControlPointsItem::GetControlPointLabel(vtkIdType pointId)
     result.resize(1024);
     double point[4];
     this->GetControlPoint(pointId, point);
+    // NOLINTNEXTLINE(readability-container-data-pointer): needs C++17
     snprintf(&result[0], 1024, this->LabelFormat, point[0], point[1], point[2], point[3]);
   }
   return result;
@@ -1752,3 +1754,4 @@ vtkVector2f vtkControlPointsItem::GetSelectionCenterOfMass() const
 {
   return this->GetCenterOfMass(this->Selection);
 }
+VTK_ABI_NAMESPACE_END

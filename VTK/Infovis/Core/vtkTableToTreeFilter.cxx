@@ -27,7 +27,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 #include "vtkSmartPointer.h"
-#include "vtkStdString.h"
 #include "vtkStringArray.h"
 #include "vtkTable.h"
 #include "vtkTree.h"
@@ -36,6 +35,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTableToTreeFilter);
 
 vtkTableToTreeFilter::vtkTableToTreeFilter() = default;
@@ -123,3 +123,4 @@ int vtkTableToTreeFilter::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

@@ -29,6 +29,7 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkInformation;
 class vtkInformationVectorInternals;
 
@@ -74,8 +75,7 @@ public:
   /**
    * Initiate garbage collection when a reference is removed.
    */
-  void Register(vtkObjectBase* o) override;
-  void UnRegister(vtkObjectBase* o) override;
+  bool UsesGarbageCollector() const override { return true; }
   ///@}
 
   /**
@@ -104,4 +104,5 @@ private:
   void operator=(const vtkInformationVector&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

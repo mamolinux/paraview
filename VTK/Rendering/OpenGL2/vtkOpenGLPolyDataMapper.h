@@ -33,6 +33,7 @@
 #include <tuple>  // for tuple
 #include <vector> // for vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkGenericOpenGLResourceFreeCallback;
 class vtkMatrix4x4;
@@ -161,6 +162,18 @@ public:
   virtual void SetPauseShiftScale(bool pauseShiftScale) { this->PauseShiftScale = pauseShiftScale; }
   vtkGetMacro(PauseShiftScale, bool);
   vtkBooleanMacro(PauseShiftScale, bool);
+
+  /**
+   * Allow the shader code to set the point size (with gl_PointSize variable)
+   * instead of using the one defined by the property. Note that this flag is
+   * not available on OpenGLES as the feature is enabled by default. With
+   * OpenGL, the feature is turned off by default.
+   * Warning: on MacOS, enabling the feature result in non point drawing
+   * if the shaders do not set the point size.
+   */
+  vtkGetMacro(UseProgramPointSize, bool);
+  vtkSetMacro(UseProgramPointSize, bool);
+  vtkBooleanMacro(UseProgramPointSize, bool);
 
   enum PrimitiveTypes
   {
@@ -312,18 +325,18 @@ protected:
   virtual void SetMapperShaderParameters(vtkOpenGLHelper& cellBO, vtkRenderer* ren, vtkActor* act);
 
   /**
-   * Set the shader parameteres related to lighting, called by UpdateShader
+   * Set the shader parameters related to lighting, called by UpdateShader
    */
   virtual void SetLightingShaderParameters(
     vtkOpenGLHelper& cellBO, vtkRenderer* ren, vtkActor* act);
 
   /**
-   * Set the shader parameteres related to the Camera, called by UpdateShader
+   * Set the shader parameters related to the Camera, called by UpdateShader
    */
   virtual void SetCameraShaderParameters(vtkOpenGLHelper& cellBO, vtkRenderer* ren, vtkActor* act);
 
   /**
-   * Set the shader parameteres related to the property, called by UpdateShader
+   * Set the shader parameters related to the property, called by UpdateShader
    */
   virtual void SetPropertyShaderParameters(
     vtkOpenGLHelper& cellBO, vtkRenderer* ren, vtkActor* act);
@@ -440,6 +453,7 @@ protected:
   vtkNew<vtkMatrix4x4> VBOShiftScale;
   int ShiftScaleMethod; // for points
   bool PauseShiftScale;
+  bool UseProgramPointSize;
 
   // if set to true, tcoords will be passed to the
   // VBO even if the mapper knows of no texture maps
@@ -505,9 +519,9 @@ protected:
   // compute and set the maximum point and cell ID used in selection
   virtual void UpdateMaximumPointCellIds(vtkRenderer* ren, vtkActor* actor);
 
-  void AddPointIdsToSelectionPrimitives(vtkPolyData* poly, const char* arrayName,
+  virtual void AddPointIdsToSelectionPrimitives(vtkPolyData* poly, const char* arrayName,
     unsigned int processId, unsigned int compositeIndex, vtkIdType selectedId);
-  void AddCellIdsToSelectionPrimitives(vtkPolyData* poly, const char* arrayName,
+  virtual void AddCellIdsToSelectionPrimitives(vtkPolyData* poly, const char* arrayName,
     unsigned int processId, unsigned int compositeIndex, vtkIdType selectedId);
 
   vtkNew<vtkCellArray> SelectionArrays[4];
@@ -517,4 +531,5 @@ private:
   void operator=(const vtkOpenGLPolyDataMapper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

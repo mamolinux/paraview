@@ -30,10 +30,12 @@
 #include "vtkChartsCoreModule.h" // For export macro
 #include "vtkContextItem.h"
 #include "vtkContextPolygon.h" // For vtkContextPolygon
+#include "vtkDeprecation.h"    // For VTK_DEPRECATED_IN_9_3_0
 #include "vtkRect.h"           // For vtkRectd ivar
 #include "vtkSmartPointer.h"   // Needed to hold SP ivars
 #include "vtkStdString.h"      // Needed to hold TooltipLabelFormat ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkVariant;
 class vtkTable;
 class vtkIdTypeArray;
@@ -42,12 +44,20 @@ class vtkPen;
 class vtkBrush;
 class vtkAxis;
 class vtkStringArray;
+class vtkAlgorithmOutput;
 
 class VTKCHARTSCORE_EXPORT vtkPlot : public vtkContextItem
 {
 public:
   vtkTypeMacro(vtkPlot, vtkContextItem);
   void PrintSelf(ostream& os, vtkIndent indent) override;
+
+  /**
+   * Perform any updates to the item that may be necessary before rendering.
+   * The scene should take care of calling this on all items before their
+   * Paint function is invoked.
+   */
+  void Update() override;
 
   ///@{
   /**
@@ -127,15 +137,40 @@ public:
    */
   virtual bool SelectPointsInPolygon(const vtkContextPolygon& polygon);
 
-  ///@{
   /**
-   * Set the plot color
+   * Set the plot color with integer values (comprised between 0 and 255)
    */
   virtual void SetColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
-  virtual void SetColor(double r, double g, double b);
-  virtual void GetColor(double rgb[3]);
-  void GetColor(unsigned char rgb[3]);
+
+  ///@{
+  /**
+   * Set the plot color with floating values (comprised between 0.0 and 1.0)
+   */
+  virtual void SetColorF(double r, double g, double b, double a);
+  virtual void SetColorF(double r, double g, double b);
+
+  // If removed, please remplace it with the following function:
+  // SetColor(unsigned char r, unsigned char g, unsigned char b)
+  // here and in the inheriting classes overriding it
+  VTK_DEPRECATED_IN_9_3_0("Please use unambiguous SetColorF method instead.")
+  virtual void SetColor(double r, double g, double b) { this->SetColorF(r, g, b); };
   ///@}
+
+  /**
+   * Get the plot color as integer rgb values (comprised between 0 and 255)
+   */
+  void GetColor(unsigned char rgb[3]);
+
+  ///@{
+  /**
+   * Get the plot color as floating rgb values (comprised between 0.0 and 1.0)
+   */
+  virtual void GetColorF(double rgb[3]);
+
+  // If removed, please make GetColor(unsigned char rgb[3]) virtual
+  VTK_DEPRECATED_IN_9_3_0("Please use unambiguous GetColorF method instead.")
+  virtual void GetColor(double rgb[3]) { this->GetColorF(rgb); };
+  ///@
 
   /**
    * Set the width of the line.
@@ -257,10 +292,22 @@ public:
   void SetInputData(vtkTable* table, vtkIdType xColumn, vtkIdType yColumn);
   ///@}
 
+  ///@{
+  /**
+   * This is a convenience function to set the input connection for the plot.
+   */
+  virtual void SetInputConnection(vtkAlgorithmOutput* input);
+  ///@}
+
   /**
    * Get the input table used by the plot.
    */
   virtual vtkTable* GetInput();
+
+  /**
+   * Get the input connection used by the plot.
+   */
+  vtkAlgorithmOutput* GetInputConnection();
 
   /**
    * Convenience function to set the input arrays. For most plots index 0
@@ -356,14 +403,6 @@ public:
     return this->GetBounds(bounds);
   }
 
-  /**
-   * Subclasses that build data caches to speed up painting should override this
-   * method to update such caches. This is called on each Paint, hence
-   * subclasses must add checks to avoid rebuilding of cache, unless necessary.
-   * Default implementation is empty.
-   */
-  virtual void UpdateCache() {}
-
   ///@{
   /**
    * A General setter/getter that should be overridden. It can silently drop
@@ -387,6 +426,14 @@ public:
    */
   bool Hit(const vtkContextMouseEvent& mouse) override;
 
+  /**
+   * Update the internal cache. Returns true if cache was successfully updated. Default does
+   * nothing.
+   * This method is called by Update() when either the plot's data has changed or
+   * CacheRequiresUpdate() returns true. It is not necessary to call this method explicitly.
+   */
+  virtual bool UpdateCache() { return true; }
+
 protected:
   vtkPlot();
   ~vtkPlot() override;
@@ -408,6 +455,16 @@ protected:
   virtual void TransformDataToScreen(
     const double inX, const double inY, double& outX, double& outY);
   ///@}
+
+  /**
+   * Test if the internal cache requires an update.
+   */
+  virtual bool CacheRequiresUpdate();
+
+  /**
+   * The point cache is marked dirty until it has been initialized.
+   */
+  vtkTimeStamp BuildTime;
 
   /**
    * This object stores the vtkPen that controls how the plot is drawn.
@@ -505,4 +562,5 @@ private:
   void operator=(const vtkPlot&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkPlot_h

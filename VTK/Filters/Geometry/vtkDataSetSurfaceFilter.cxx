@@ -297,6 +297,7 @@ bool StructuredExecuteWithBlanking(
 
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSetSurfaceFilter::vtkEdgeInterpolationMap
 {
 public:
@@ -457,6 +458,10 @@ int vtkDataSetSurfaceFilter::RequestData(vtkInformation* vtkNotUsed(request),
         this->OriginalCellIds->SetNumberOfValues(numTup);
         for (vtkIdType cId = 0; cId < numTup; cId++)
         {
+          if (this->CheckAbort())
+          {
+            break;
+          }
           this->OriginalCellIds->SetValue(cId, cId);
         }
         this->OriginalCellIds->Delete();
@@ -474,6 +479,10 @@ int vtkDataSetSurfaceFilter::RequestData(vtkInformation* vtkNotUsed(request),
         this->OriginalPointIds->SetNumberOfValues(numTup);
         for (vtkIdType cId = 0; cId < numTup; cId++)
         {
+          if (this->CheckAbort())
+          {
+            break;
+          }
           this->OriginalPointIds->SetValue(cId, cId);
         }
         this->OriginalPointIds->Delete();
@@ -628,7 +637,9 @@ int vtkDataSetSurfaceFilter::StructuredExecute(
       TRACE, "StructuredExecute Using GeometryFilter (fastMode=%d)", (int)this->GetFastMode());
     vtkNew<vtkGeometryFilter> geometryFilter;
     vtkGeometryFilterHelper::CopyFilterParams(this, geometryFilter);
-    return geometryFilter->StructuredExecute(input, output, nullptr, nullptr);
+    int wholeExtent[6];
+    std::copy(wholeExt, wholeExt + 6, wholeExtent);
+    return geometryFilter->StructuredExecute(input, output, wholeExtent, nullptr, nullptr);
   }
 
   if (::StructuredExecuteWithBlanking(vtkImageData::SafeDownCast(input), output, this) ||
@@ -664,6 +675,7 @@ int vtkDataSetSurfaceFilter::StructuredExecuteNoBlanking(
         vtkNew<vtkRectilinearGridGeometryFilter> filter;
         filter->SetInputData(input);
         filter->SetExtent(ext[0], ext[1], ext[2], ext[3], ext[4], ext[5]);
+        filter->SetContainerAlgorithm(this);
         filter->Update();
         output->ShallowCopy(filter->GetOutput());
         return 1;
@@ -673,6 +685,7 @@ int vtkDataSetSurfaceFilter::StructuredExecuteNoBlanking(
         vtkNew<vtkStructuredGridGeometryFilter> filter;
         filter->SetInputData(input);
         filter->SetExtent(ext[0], ext[1], ext[2], ext[3], ext[4], ext[5]);
+        filter->SetContainerAlgorithm(this);
         filter->Update();
         output->ShallowCopy(filter->GetOutput());
         return 1;
@@ -814,6 +827,8 @@ int vtkDataSetSurfaceFilter::StructuredExecuteNoBlanking(
 
   this->PassThroughCellIds = originalPassThroughCellIds;
 
+  this->CheckAbort();
+
   return 1;
 }
 
@@ -846,7 +861,7 @@ void vtkDataSetSurfaceFilter::ExecuteFaceQuads(vtkDataSet* input, vtkPolyData* o
   pInc[0] = 1;
   pInc[1] = (ext[1] - ext[0] + 1);
   pInc[2] = (ext[3] - ext[2] + 1) * pInc[1];
-  // quad increments (cell incraments, but cInc could be confused with c axis).
+  // quad increments (cell increments, but cInc could be confused with c axis).
   qInc[0] = 1;
   qInc[1] = ext[1] - ext[0];
   // The conditions are for when we have one or more degenerate axes (2d or 1d cells).
@@ -973,7 +988,7 @@ void vtkDataSetSurfaceFilter::ExecuteFaceQuads(vtkDataSet* input, vtkPolyData* o
   pInc[0] = 1;
   pInc[1] = (ext[1] - ext[0] + 1);
   pInc[2] = (ext[3] - ext[2] + 1) * pInc[1];
-  // quad increments (cell incraments, but cInc could be confused with c axis).
+  // quad increments (cell increments, but cInc could be confused with c axis).
   qInc[0] = 1;
   qInc[1] = ext[1] - ext[0];
   // The conditions are for when we have one or more degenerate axes (2d or 1d cells).
@@ -1125,7 +1140,7 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet* input, vtkPolyData* outp
 
   // Traverse cells to extract geometry
   //
-  int abort = 0;
+  bool abort = false;
   vtkIdType progressInterval = numCells / 20 + 1;
 
   for (cellId = 0; cellId < numCells && !abort; cellId++)
@@ -1135,7 +1150,7 @@ int vtkDataSetSurfaceFilter::DataSetExecute(vtkDataSet* input, vtkPolyData* outp
     {
       vtkDebugMacro(<< "Process cell #" << cellId);
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->GetAbortExecute();
+      abort = this->CheckAbort();
     }
     vtkCell* cell = input->GetCell(cellId);
     switch (cell->GetCellDimension())
@@ -1249,7 +1264,7 @@ int vtkDataSetSurfaceFilter::RequestUpdateExtent(vtkInformation* vtkNotUsed(requ
     // PolyData does not need any ghost levels.
     vtkDataObject* dobj = inInfo->Get(vtkDataObject::DATA_OBJECT());
     if (dobj && !strcmp(dobj->GetClassName(), "vtkUnstructuredGrid"))
-    { // Processing does nothing fo ghost levels yet so ...
+    { // Processing does nothing for ghost levels yet so ...
       // Be careful to set output ghost level value one less than default
       // when they are implemented.  I had trouble with multiple executes.
       ++ghostLevels;
@@ -1281,7 +1296,8 @@ void vtkDataSetSurfaceFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "OriginalCellIdsName: " << this->GetOriginalCellIdsName() << endl;
   os << indent << "OriginalPointIdsName: " << this->GetOriginalPointIdsName() << endl;
   os << indent << "NonlinearSubdivisionLevel: " << this->GetNonlinearSubdivisionLevel() << endl;
-  os << indent << "FastMode: " << this->FastMode << endl;
+  os << indent << "FastMode: " << this->GetFastMode() << endl;
+  os << indent << "Delegation: " << this->GetDelegation() << endl;
 }
 
 //========================================================================
@@ -1405,6 +1421,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecuteInternal(vtkUnstructuredGrid
     uggf->SetPassThroughPointIds(this->PassThroughPointIds);
     uggf->SetOriginalPointIdsName(this->GetOriginalPointIdsName());
     uggf->DuplicateGhostCellClippingOff();
+    uggf->SetContainerAlgorithm(this);
     // Disable point merging as it may prevent the correct visualization
     // of non-continuous attributes.
     uggf->MergingOff();
@@ -1414,6 +1431,11 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecuteInternal(vtkUnstructuredGrid
     tempInput->ShallowCopy(uggf->GetOutputDataObject(0));
     input = tempInput;
     cellIter = vtkSmartPointer<vtkCellIterator>::Take(input->NewCellIterator());
+
+    if (this->CheckAbort())
+    {
+      return 1;
+    }
   }
 
   vtkUnsignedCharArray* ghosts = input->GetPointGhostArray();
@@ -1535,7 +1557,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecuteInternal(vtkUnstructuredGrid
   // Traverse cells to extract geometry
   //
   progressCount = 0;
-  int abort = 0;
+  bool abort = false;
   vtkIdType progressInterval = numCells / 20 + 1;
 
   // First insert all points lines in output and 3D geometry in hash.
@@ -1557,7 +1579,7 @@ int vtkDataSetSurfaceFilter::UnstructuredGridExecuteInternal(vtkUnstructuredGrid
     {
       vtkDebugMacro(<< "Process cell #" << cellId);
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->GetAbortExecute();
+      abort = this->CheckAbort();
       progressCount = 0;
     }
     progressCount++;
@@ -2723,15 +2745,6 @@ vtkIdType vtkDataSetSurfaceFilter::GetOutputPointIdAndInterpolate(vtkIdType inPt
 
 //------------------------------------------------------------------------------
 vtkIdType vtkDataSetSurfaceFilter::GetInterpolatedPointId(vtkIdType edgePtA, vtkIdType edgePtB,
-  vtkDataSet* input, vtkCell* cell, double pcoords[3], vtkPoints* outPts, vtkPointData* outPD)
-{
-  std::vector<double> weights(cell->GetNumberOfPoints());
-  return this->GetInterpolatedPointId(
-    edgePtA, edgePtB, input, cell, pcoords, weights.data(), outPts, outPD);
-}
-
-//------------------------------------------------------------------------------
-vtkIdType vtkDataSetSurfaceFilter::GetInterpolatedPointId(vtkIdType edgePtA, vtkIdType edgePtB,
   vtkDataSet* input, vtkCell* cell, double pcoords[3], double* weights, vtkPoints* outPts,
   vtkPointData* outPD)
 {
@@ -2787,28 +2800,4 @@ void vtkDataSetSurfaceFilter::RecordOrigPointId(vtkIdType destIndex, vtkIdType o
     this->OriginalPointIds->InsertValue(destIndex, originalId);
   }
 }
-
-//------------------------------------------------------------------------------
-vtkTypeBool vtkDataSetSurfaceFilter::GetUseStrips()
-{
-  VTK_LEGACY_BODY(vtkDataSetSurfaceFilter::GetUseStrips, "VTK 9.1");
-  return false;
-}
-
-//------------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::SetUseStrips(vtkTypeBool)
-{
-  VTK_LEGACY_BODY(vtkDataSetSurfaceFilter::SetUseStrips, "VTK 9.1");
-}
-
-//------------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::UseStripsOn()
-{
-  VTK_LEGACY_BODY(vtkDataSetSurfaceFilter::UseStripsOn, "VTK 9.1");
-}
-
-//------------------------------------------------------------------------------
-void vtkDataSetSurfaceFilter::UseStripsOff()
-{
-  VTK_LEGACY_BODY(vtkDataSetSurfaceFilter::UseStripsOff, "VTK 9.1");
-}
+VTK_ABI_NAMESPACE_END

@@ -36,6 +36,7 @@
 
 #include <algorithm>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkTextActor);
 
 //------------------------------------------------------------------------------
@@ -333,7 +334,7 @@ void vtkTextActor::SetNonLinearFontScale(double exp, int tgt)
 //------------------------------------------------------------------------------
 bool vtkTextActor::RenderImage(vtkTextProperty* tprop, vtkViewport* vp)
 {
-  vtkStdString text;
+  std::string text;
   if (this->Input && this->Input[0])
   {
     text = this->Input;
@@ -352,7 +353,7 @@ bool vtkTextActor::RenderImage(vtkTextProperty* tprop, vtkViewport* vp)
 //------------------------------------------------------------------------------
 bool vtkTextActor::GetImageBoundingBox(vtkTextProperty* tprop, vtkViewport* vp, int bbox[4])
 {
-  vtkStdString text;
+  std::string text;
   if (this->Input && this->Input[0])
   {
     text = this->Input;
@@ -617,6 +618,11 @@ void vtkTextActor::ComputeScaledFont(vtkViewport* viewport)
     this->ScaledTextProperty->ShallowCopy(this->TextProperty);
   }
 
+  vtkWindow* renWin = viewport->GetVTKWindow();
+  int tileScaleXY[2];
+  renWin->GetTileScale(tileScaleXY);
+  int tileScale = std::max(tileScaleXY[0], tileScaleXY[1]);
+
   // Combine this actor's orientation with the set text property's rotation
   double rotAngle = this->TextProperty->GetOrientation() + this->Orientation;
   this->ScaledTextProperty->SetOrientation(rotAngle);
@@ -625,7 +631,7 @@ void vtkTextActor::ComputeScaledFont(vtkViewport* viewport)
   {
     if (this->TextProperty)
     {
-      this->ScaledTextProperty->SetFontSize(this->TextProperty->GetFontSize());
+      this->ScaledTextProperty->SetFontSize(tileScale * this->TextProperty->GetFontSize());
     }
     return;
   }
@@ -642,7 +648,7 @@ void vtkTextActor::ComputeScaledFont(vtkViewport* viewport)
       // Apply non-linear scaling
       int fsize = static_cast<int>(pow(targetSize, this->FontScaleExponent) *
         pow(requestedSize, 1.0 - this->FontScaleExponent));
-      this->ScaledTextProperty->SetFontSize(fsize);
+      this->ScaledTextProperty->SetFontSize(tileScale * fsize);
     }
     return;
   }
@@ -749,7 +755,7 @@ void vtkTextActor::ComputeScaledFont(vtkViewport* viewport)
           pow(
             static_cast<double>(this->TextProperty->GetFontSize()), 1.0 - this->FontScaleExponent));
         // and set the new font size
-        this->ScaledTextProperty->SetFontSize(fsize);
+        this->ScaledTextProperty->SetFontSize(tileScale * fsize);
       }
     }
     return;
@@ -1005,3 +1011,4 @@ void vtkTextActor::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "FontScaleExponent: " << this->FontScaleExponent << endl;
   os << indent << "UseBorderAlign: " << this->UseBorderAlign << "\n";
 }
+VTK_ABI_NAMESPACE_END

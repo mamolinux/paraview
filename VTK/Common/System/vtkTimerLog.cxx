@@ -49,6 +49,7 @@
 #include "vtkObjectFactory.h"
 
 //==============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 static unsigned int vtkTimerLogCleanupCounter = 0;
 std::vector<vtkTimerLogEntry>* vtkTimerLogEntryVectorPtr = nullptr;
 
@@ -415,7 +416,7 @@ void vtkTimerLog::DumpLogWithIndents(ostream* os, double threshold)
       int indent1 = vtkTimerLog::GetEventIndent(i1);
       vtkTimerLogEntry::LogEntryType eventType = vtkTimerLog::GetEventType(i1);
       int endEvent = -1; // only modified if this is a START event
-      if (eventType == vtkTimerLogEntry::END && handledEvents[i1] == true)
+      if (eventType == vtkTimerLogEntry::END && handledEvents[i1])
       {
         continue; // this END event is handled by the corresponding START event
       }
@@ -798,3 +799,4 @@ int vtkTimerLog::GetMaxEntries()
 {
   return vtkTimerLog::MaxEntries;
 }
+VTK_ABI_NAMESPACE_END

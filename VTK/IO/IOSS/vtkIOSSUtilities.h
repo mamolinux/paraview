@@ -46,14 +46,21 @@
 #include VTK_IOSS(Ioss_Region.h)
 #include VTK_IOSS(Ioss_Transform.h)
 #include VTK_IOSS(Ioss_StructuredBlock.h)
+#include VTK_IOSS(Ioss_SideSet.h)
+#include VTK_IOSS(Ioss_SideBlock.h)
 // clang-format on
 
 #include <cassert>
 #include <set>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
+class vtkDataSet;
+VTK_ABI_NAMESPACE_END
+
 namespace vtkIOSSUtilities
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 enum DatabaseFormatType
 {
@@ -99,6 +106,27 @@ private:
   CacheInternals* Internals;
 };
 
+/**
+ * A helper to instantiate on stack to temporarily redirect non-critical messages
+ * emanating from IOSS. See paraview/paraview#21193
+ */
+class CaptureNonErrorMessages
+{
+public:
+  CaptureNonErrorMessages();
+  ~CaptureNonErrorMessages();
+
+  /**
+   * Provides access to the accumulated messages.
+   */
+  std::string GetMessages() const;
+
+private:
+  std::ostringstream Stream;
+  std::ostream* DebugStream;
+  std::ostream* WarningStream;
+};
+
 using EntityNameType = std::pair<vtkTypeUInt64, std::string>;
 
 /**
@@ -114,7 +142,7 @@ using ArrayList = typename vtkTypeList::Unique<
  * Reads time / timestep information from a region. Returns an empty vector if
  * no time information in available in the Ioss::Region.
  */
-std::set<double> GetTimeValues(const Ioss::Region* region);
+std::vector<std::pair<int, double>> GetTime(const Ioss::Region* region);
 
 /**
  * This is primarily intended for CGNS. CGNS ends up naming blocks in separate
@@ -147,6 +175,13 @@ void GetEntityAndFieldNames(const Ioss::Region* region, const std::vector<Entity
       attributeNames.begin(), attributeNames.end(), std::inserter(field_names, field_names.end()));
   }
 }
+/**
+ * Specialization for Ioss::SideSet (see paraview/paraview#21231).
+ */
+template <>
+void GetEntityAndFieldNames<Ioss::SideSet>(const Ioss::Region* region,
+  const std::vector<Ioss::SideSet*>& entities, std::set<EntityNameType>& entity_names,
+  std::set<std::string>& field_names);
 
 /**
  * For the given vtkIOSSReader::EntityType return the corresponding
@@ -186,6 +221,15 @@ vtkSmartPointer<vtkDataArray> GetData(const Ioss::GroupingEntity* entity,
 int GetCellType(const Ioss::ElementTopology* topology);
 
 /**
+ * Returns an Ioss topology element, if possible, given a VTK cell type.
+ *
+ * This is inverse of GetCellType.
+ *
+ * Throws `std::runtime_error` for unknown and unsupported element types.
+ */
+const Ioss::ElementTopology* GetElementTopology(int vtk_cell_type);
+
+/**
  * Read connectivity information from the group_entity.
  *
  * Returns the `vtkCellArray` and the element type for all elements in this
@@ -214,10 +258,13 @@ vtkSmartPointer<vtkPoints> GetMeshModelCoordinates(
  */
 bool IsFieldTransient(Ioss::GroupingEntity* entity, const std::string& fieldname);
 
+///@{
 /**
  * Finds a displacement field name. Returns empty string if none can be found.
  */
 std::string GetDisplacementFieldName(Ioss::GroupingEntity* nodeblock);
+std::string GetDisplacementFieldName(vtkDataSet* dataset);
+///@}
 
 /**
  * Must be called before using any Ioss library functions. Necessary to
@@ -246,7 +293,9 @@ DatabaseFormatType GetFormat(const Ioss::GroupingEntity* entity);
  */
 std::vector<Ioss::StructuredBlock*> GetMatchingStructuredBlocks(
   Ioss::Region* region, const std::string& blockname);
-};
+
+VTK_ABI_NAMESPACE_END
+}
 
 #endif
 // VTK-HeaderTest-Exclude: vtkIOSSUtilities.h

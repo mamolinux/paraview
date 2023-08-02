@@ -15,7 +15,6 @@
 
 #ifndef vtkOpenGLVolumeMaskTransferFunction2D_h
 #define vtkOpenGLVolumeMaskTransferFunction2D_h
-#ifndef __VTK_WRAP__
 
 #include "vtkOpenGLVolumeLookupTable.h"
 #include "vtkRenderingVolumeOpenGL2Module.h" // For export macro
@@ -23,6 +22,7 @@
 #include "vtkNew.h" // for vtkNew
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 
 /**
@@ -65,5 +65,5 @@ private:
   void operator=(const vtkOpenGLVolumeMaskTransferFunction2D&) = delete;
 };
 
-#endif // __VTK_WRAP__
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLVolumeMaskTransferFunction2D_h

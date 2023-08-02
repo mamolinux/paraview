@@ -14,19 +14,19 @@ class TestSynchronizedTemplates3D(Testing.vtkTest):
     reader.SetDataMask(0x7fff)
     # write isosurface to file
     #vtkSynchronizedTemplates3D stemp
-    stemp = vtk.vtkContourFilter()
+    stemp = vtk.vtkSynchronizedTemplates3D()
     stemp.SetInputConnection(reader.GetOutputPort())
     stemp.SetValue(0,1150)
 
     stemp.GenerateTrianglesOff()
     stemp.Update()
-    self.failUnlessEqual(stemp.GetOutputDataObject(0).GetNumberOfPoints(),39315)
-    self.failUnlessEqual(stemp.GetOutputDataObject(0).GetNumberOfCells(),39067)
+    self.assertEqual(stemp.GetOutputDataObject(0).GetNumberOfPoints(),39315)
+    self.assertEqual(stemp.GetOutputDataObject(0).GetNumberOfCells(),39067)
 
     stemp.GenerateTrianglesOn()
     stemp.Update()
-    self.failUnlessEqual(stemp.GetOutputDataObject(0).GetNumberOfPoints(),39315)
-    self.failUnlessEqual(stemp.GetOutputDataObject(0).GetNumberOfCells(),78268)
+    self.assertEqual(stemp.GetOutputDataObject(0).GetNumberOfPoints(),39315)
+    self.assertEqual(stemp.GetOutputDataObject(0).GetNumberOfCells(),78268)
 
     mapper = vtk.vtkPolyDataMapper()
     mapper.SetInputConnection(stemp.GetOutputPort())

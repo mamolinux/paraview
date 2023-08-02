@@ -25,6 +25,7 @@
 #include "vtkTransform.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkWidgetRepresentation::vtkWidgetRepresentation()
 {
   this->Renderer = nullptr;
@@ -357,7 +358,7 @@ void vtkWidgetRepresentation::UpdatePropPose(vtkProp3D* prop3D, const double* po
 //------------------------------------------------------------------------------
 bool vtkWidgetRepresentation::NearbyEvent(int X, int Y, double bounds[6])
 {
-  double focus[3], z, pickPoint[4], dFocus[4], length, dist;
+  double focus[3], dFocus[4];
 
   focus[0] = (bounds[0] + bounds[1]) / 2.0;
   focus[1] = (bounds[2] + bounds[3]) / 2.0;
@@ -365,16 +366,15 @@ bool vtkWidgetRepresentation::NearbyEvent(int X, int Y, double bounds[6])
 
   vtkInteractorObserver::ComputeWorldToDisplay(
     this->Renderer, focus[0], focus[1], focus[2], dFocus);
-  z = dFocus[2];
-  vtkInteractorObserver::ComputeDisplayToWorld(this->Renderer, X, Y, z, pickPoint);
-  length = sqrt((bounds[1] - bounds[0]) * (bounds[1] - bounds[0]) +
-    (bounds[3] - bounds[2]) * (bounds[3] - bounds[2]) +
-    (bounds[5] - bounds[4]) * (bounds[5] - bounds[4]));
-  dist = sqrt((pickPoint[0] - focus[0]) * (pickPoint[0] - focus[0]) +
-    (pickPoint[1] - focus[1]) * (pickPoint[1] - focus[1]) +
-    (pickPoint[2] - focus[2]) * (pickPoint[2] - focus[2]));
 
-  return ((dist > 0.75 * length) ? false : true);
+  // Compare, in screen space, the position of the cursor relative to the center of the bounds
+  int threshold = 10;
+  if (std::abs(dFocus[0] - X) < threshold && std::abs(dFocus[1] - Y) < threshold)
+  {
+    return true;
+  }
+
+  return false;
 }
 
 //------------------------------------------------------------------------------
@@ -389,3 +389,4 @@ void vtkWidgetRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Need to Render: " << (this->NeedToRender ? "On\n" : "Off\n");
   os << indent << "Place Factor: " << this->PlaceFactor << "\n";
 }
+VTK_ABI_NAMESPACE_END

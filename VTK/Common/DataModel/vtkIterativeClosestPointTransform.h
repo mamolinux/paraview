@@ -45,6 +45,7 @@
 #define VTK_ICP_MODE_RMS 0
 #define VTK_ICP_MODE_AV 1
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellLocator;
 class vtkLandmarkTransform;
 class vtkDataSet;
@@ -176,19 +177,19 @@ protected:
   /**
    * Release source and target
    */
-  void ReleaseSource(void);
-  void ReleaseTarget(void);
+  void ReleaseSource();
+  void ReleaseTarget();
   ///@}
 
   /**
    * Release locator
    */
-  void ReleaseLocator(void);
+  void ReleaseLocator();
 
   /**
    * Create default locator. Used to create one when none is specified.
    */
-  void CreateDefaultLocator(void);
+  void CreateDefaultLocator();
 
   /**
    * Get the MTime of this object also considering the locator.
@@ -224,4 +225,5 @@ private:
   void operator=(const vtkIterativeClosestPointTransform&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

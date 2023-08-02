@@ -45,6 +45,7 @@ PURPOSE.  See the above copyright notice for more information.
 #define WM_MOUSEWHEEL 0x020A
 #endif // WM_MOUSEWHEEL
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkWin32OpenGLRenderWindow);
 
 const std::string vtkWin32OpenGLRenderWindow::DEFAULT_BASE_WINDOW_NAME =
@@ -264,7 +265,7 @@ void vtkWin32OpenGLRenderWindow::MakeCurrent()
       if (lpMsgBuf)
       {
         std::string message = vtksys::Encoding::ToNarrow((LPWSTR)&lpMsgBuf);
-        vtkErrorMacro("wglMakeCurrent failed in MakeCurrent(), error: " << message.c_str());
+        vtkErrorMacro("wglMakeCurrent failed in MakeCurrent(), error: " << message);
         ::LocalFree(lpMsgBuf);
       }
     }
@@ -1512,3 +1513,4 @@ bool vtkWin32OpenGLRenderWindow::DetectDPI()
   this->SetDPI(GetDeviceCaps(this->DeviceContext, LOGPIXELSY));
   return true;
 }
+VTK_ABI_NAMESPACE_END

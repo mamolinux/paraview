@@ -15,7 +15,6 @@
 
 #ifndef vtkMPI_h
 #define vtkMPI_h
-#ifndef __VTK_WRAP__
 
 #ifndef USE_STDARG
 #define USE_STDARG
@@ -28,6 +27,7 @@
 #include "vtkParallelMPIModule.h" // For export macro
 #include "vtkSystemIncludes.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKPARALLELMPI_EXPORT vtkMPICommunicatorOpaqueComm
 {
 public:
@@ -68,6 +68,6 @@ public:
   MPI_Request Handle;
 };
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif // vtkMPI_h
 // VTK-HeaderTest-Exclude: vtkMPI.h

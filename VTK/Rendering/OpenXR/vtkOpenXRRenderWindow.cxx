@@ -11,33 +11,30 @@ This software is distributed WITHOUT ANY WARRANTY; without even
 the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the above copyright notice for more information.
 
-Parts Copyright Valve Coproration from hellovr_opengl_main.cpp
+Parts Copyright Valve Corporation from hellovr_opengl_main.cpp
 under their BSD license found here:
 https://github.com/ValveSoftware/openvr/blob/master/LICENSE
 
 =========================================================================*/
 #include "vtkOpenXRRenderWindow.h"
 
-#include "vtkMatrix4x4.h"
 #include "vtkObjectFactory.h"
-#include "vtkOpenGLError.h"
-#include "vtkOpenGLRenderWindow.h"
 #include "vtkOpenGLState.h"
-#include "vtkOpenXRCamera.h"
+#include "vtkOpenXR.h"
 #include "vtkOpenXRManager.h"
 #include "vtkOpenXRModel.h"
 #include "vtkOpenXRRenderWindowInteractor.h"
 #include "vtkOpenXRRenderer.h"
 #include "vtkOpenXRUtilities.h"
-#include "vtkRenderWindow.h"
-#include "vtkRenderer.h"
 #include "vtkRendererCollection.h"
-#include "vtkTransform.h"
+#include "vtkVRCamera.h"
 
 // include what we need for the helper window
-#ifdef _WIN32
+#if defined(_WIN32)
 #include "vtkWin32OpenGLRenderWindow.h"
-#elif VTK_USE_X
+#endif
+
+#if defined(VTK_USE_X)
 #include "vtkXOpenGLRenderWindow.h"
 #endif
 
@@ -45,6 +42,7 @@ https://github.com/ValveSoftware/openvr/blob/master/LICENSE
 #define stricmp strcasecmp
 #endif
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenXRRenderWindow);
 
 //------------------------------------------------------------------------------
@@ -57,14 +55,6 @@ vtkOpenXRRenderWindow::vtkOpenXRRenderWindow()
   this->Size[1] = 720;
   this->Position[0] = 100;
   this->Position[1] = 100;
-
-  // Initialize the models
-  // For instance models are only a ray
-  // But for the future, we should create a vtkOpenXRModel
-  // That contain a ray and a mesh for a controller
-  // (mesh loaded using the XR_MSFT_controller_model OpenXR extension)
-  this->Models[0] = vtkSmartPointer<vtkOpenXRModel>::New();
-  this->Models[1] = vtkSmartPointer<vtkOpenXRModel>::New();
 }
 
 //------------------------------------------------------------------------------
@@ -82,23 +72,6 @@ vtkOpenXRRenderWindow::~vtkOpenXRRenderWindow()
 }
 
 //------------------------------------------------------------------------------
-void vtkOpenXRRenderWindow::PrintSelf(ostream& os, vtkIndent indent)
-{
-  this->Superclass::PrintSelf(os, indent);
-}
-
-//------------------------------------------------------------------------------
-void vtkOpenXRRenderWindow::ReleaseGraphicsResources(vtkWindow* renWin)
-{
-  this->Superclass::ReleaseGraphicsResources(renWin);
-
-  for (FramebufferDesc& fbo : this->FramebufferDescs)
-  {
-    glDeleteFramebuffers(1, &fbo.ResolveFramebufferId);
-  }
-}
-
-//------------------------------------------------------------------------------
 // Create an interactor that will work with this renderer.
 vtkRenderWindowInteractor* vtkOpenXRRenderWindow::MakeRenderWindowInteractor()
 {
@@ -108,30 +81,11 @@ vtkRenderWindowInteractor* vtkOpenXRRenderWindow::MakeRenderWindowInteractor()
 }
 
 //------------------------------------------------------------------------------
-bool vtkOpenXRRenderWindow::GetPoseMatrixWorldFromDevice(
-  vtkEventDataDevice vtkNotUsed(device), vtkMatrix4x4* poseMatrixWorld)
-{
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
-  // Not sure if LeftEye should be used here. Probably should have some midpoint eye
-  // or something.
-  const XrPosef* viewPose = xrManager->GetViewPose(vtkVRRenderWindow::LeftEye);
-  if (viewPose)
-  {
-    this->ConvertOpenXRPoseToMatrices(*viewPose, poseMatrixWorld);
-    return true;
-  }
-  return false;
-}
-
-//------------------------------------------------------------------------------
 bool vtkOpenXRRenderWindow::GetSizeFromAPI()
 {
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
-  if (!xrManager)
-  {
-    return false;
-  }
-  std::tie(this->Size[0], this->Size[1]) = xrManager->GetRecommandedImageRectSize();
+  vtkOpenXRManager& xrManager = vtkOpenXRManager::GetInstance();
+
+  std::tie(this->Size[0], this->Size[1]) = xrManager.GetRecommendedImageRectSize();
 
   return true;
 }
@@ -166,9 +120,11 @@ void vtkOpenXRRenderWindow::Initialize()
   this->MakeCurrent();
   this->OpenGLInit();
 
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
-  if (!xrManager->Initialize(this->HelperWindow))
+  vtkOpenXRManager& xrManager = vtkOpenXRManager::GetInstance();
+  if (!xrManager.Initialize(this->HelperWindow))
   {
+    // Set to false because the above init of the HelperWindow sets it to true
+    this->Initialized = false;
     vtkErrorMacro(<< "Failed to initialize OpenXRManager");
     return;
   }
@@ -176,11 +132,11 @@ void vtkOpenXRRenderWindow::Initialize()
   // Create one framebuffer per view
   this->CreateFramebuffers();
 
-  std::tie(this->Size[0], this->Size[1]) = xrManager->GetRecommandedImageRectSize();
+  std::tie(this->Size[0], this->Size[1]) = xrManager.GetRecommendedImageRectSize();
 
   vtkDebugMacro(<< "Size : " << this->Size[0] << ", " << this->Size[1]);
 
-  std::string strWindowTitle = "VTK - " + xrManager->GetOpenXRPropertiesAsString();
+  std::string strWindowTitle = "VTK - " + xrManager.GetOpenXRPropertiesAsString();
   this->SetWindowName(strWindowTitle.c_str());
 
   this->Initialized = true;
@@ -193,7 +149,7 @@ void vtkOpenXRRenderWindow::Finalize()
 {
   this->ReleaseGraphicsResources(this);
 
-  vtkOpenXRManager::GetInstance()->Finalize();
+  vtkOpenXRManager::GetInstance().Finalize();
 
   if (this->HelperWindow && this->HelperWindow->GetGenericContext())
   {
@@ -204,14 +160,19 @@ void vtkOpenXRRenderWindow::Finalize()
 //------------------------------------------------------------------------------
 void vtkOpenXRRenderWindow::Render()
 {
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
+  vtkOpenXRManager& xrManager = vtkOpenXRManager::GetInstance();
 
-  if (!xrManager->WaitAndBeginFrame())
+  if (!xrManager.WaitAndBeginFrame())
   {
     return;
   }
 
-  if (xrManager->GetShouldRenderCurrentFrame())
+  if (this->TrackHMD)
+  {
+    this->UpdateHMDMatrixPose();
+  }
+
+  if (xrManager.GetShouldRenderCurrentFrame())
   {
     // Start rendering
     this->Superclass::Render();
@@ -221,7 +182,45 @@ void vtkOpenXRRenderWindow::Render()
     vtkWarningMacro(<< "Not rendered");
   }
 
-  xrManager->EndFrame();
+  xrManager.EndFrame();
+}
+
+//------------------------------------------------------------------------------
+void vtkOpenXRRenderWindow::UpdateHMDMatrixPose()
+{
+  auto handle = this->GetDeviceHandleForOpenXRHandle(vtkOpenXRManager::ControllerIndex::Head);
+  auto device = this->GetDeviceForOpenXRHandle(vtkOpenXRManager::ControllerIndex::Head);
+  this->AddDeviceHandle(handle, device);
+
+  // use left eye as stand in for HMD right now
+  // todo add event for head pose
+
+  const XrPosef* xrPose = vtkOpenXRManager::GetInstance().GetViewPose(LEFT_EYE);
+  if (xrPose == nullptr)
+  {
+    vtkErrorMacro(<< "No pose for left eye");
+    return;
+  }
+  // Convert a XrPosef to a vtk view matrix
+  vtkMatrix4x4* hmdToPhysicalMatrix = this->GetDeviceToPhysicalMatrixForDeviceHandle(handle);
+  vtkOpenXRUtilities::SetMatrixFromXrPose(hmdToPhysicalMatrix, *xrPose);
+
+  // update the camera values based on the pose
+  vtkNew<vtkMatrix4x4> d2wMat;
+  this->GetDeviceToWorldMatrixForDeviceHandle(handle, d2wMat);
+
+  vtkRenderer* ren;
+  vtkCollectionSimpleIterator rit;
+  this->Renderers->InitTraversal(rit);
+  while ((ren = this->Renderers->GetNextRenderer(rit)))
+  {
+    vtkVRCamera* cam = vtkVRCamera::SafeDownCast(ren->GetActiveCamera());
+    cam->SetCameraFromDeviceToWorldMatrix(d2wMat, this->GetPhysicalScale());
+    if (ren->GetLightFollowCamera())
+    {
+      ren->UpdateLightsGeometryToFollowCamera();
+    }
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -253,13 +252,14 @@ void vtkOpenXRRenderWindow::StereoRenderComplete()
 }
 
 //------------------------------------------------------------------------------
-void vtkOpenXRRenderWindow::RenderOneEye(const uint32_t eye)
+void vtkOpenXRRenderWindow::RenderOneEye(uint32_t eye)
 {
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
+  vtkOpenXRManager& xrManager = vtkOpenXRManager::GetInstance();
 
   FramebufferDesc& eyeFramebufferDesc = this->FramebufferDescs[eye];
-  if (!xrManager->PrepareRendering(
-        eye, eyeFramebufferDesc.ResolveColorTextureId, eyeFramebufferDesc.ResolveDepthTextureId))
+
+  if (!xrManager.PrepareRendering(
+        eye, &eyeFramebufferDesc.ResolveColorTextureId, &eyeFramebufferDesc.ResolveDepthTextureId))
   {
     return;
   }
@@ -275,7 +275,7 @@ void vtkOpenXRRenderWindow::RenderOneEye(const uint32_t eye)
   this->RenderFramebuffer(eyeFramebufferDesc);
 
   // Release this swapchain image
-  xrManager->ReleaseSwapchainImage(eye);
+  xrManager.ReleaseSwapchainImage(eye);
 }
 
 //------------------------------------------------------------------------------
@@ -284,17 +284,33 @@ void vtkOpenXRRenderWindow::RenderModels()
   vtkOpenGLState* ostate = this->GetState();
   ostate->vtkglEnable(GL_DEPTH_TEST);
 
-  vtkNew<vtkMatrix4x4> poseMatrix;
   auto iren = vtkOpenXRRenderWindowInteractor::SafeDownCast(this->Interactor);
   for (uint32_t hand :
     { vtkOpenXRManager::ControllerIndex::Left, vtkOpenXRManager::ControllerIndex::Right })
   {
-    XrPosef handPose = iren->GetHandPose(hand);
+    // do we not have a model loaded yet? try loading one
+    auto handle = this->GetDeviceHandleForOpenXRHandle(hand);
+    auto device = this->GetDeviceForOpenXRHandle(hand);
+    this->AddDeviceHandle(handle, device);
+    auto* pRenderModel = this->GetModelForDeviceHandle(handle);
+    if (!pRenderModel)
+    {
+      vtkNew<vtkOpenXRModel> newModel;
+      this->SetModelForDeviceHandle(handle, newModel);
+      pRenderModel = newModel;
+    }
 
-    // this could be done without a new every time
-    vtkNew<vtkMatrix4x4> poseMatrixPhysical;
-    vtkOpenXRUtilities::CreateModelMatrix(poseMatrixPhysical, handPose);
-    this->Models[hand]->Render(this, poseMatrixPhysical);
+    // if we have a model and it is visible
+    if (pRenderModel && pRenderModel->GetVisibility())
+    {
+      XrPosef* handPose = iren->GetHandPose(hand);
+      if (handPose)
+      {
+        vtkMatrix4x4* tdPose = this->GetDeviceToPhysicalMatrixForDeviceHandle(handle);
+        vtkOpenXRUtilities::SetMatrixFromXrPose(tdPose, *handPose);
+        pRenderModel->Render(this, tdPose);
+      }
+    }
   }
 }
 
@@ -306,8 +322,8 @@ bool vtkOpenXRRenderWindow::CreateFramebuffers(uint32_t vtkNotUsed(viewCount))
   // So we call glFrameBufferTexture2D at each frame with the texture provided by
   // the runtime
   // That's why we only generate framebuffers here
-  vtkOpenXRManager* xrManager = vtkOpenXRManager::GetInstance();
-  uint32_t viewCount = xrManager->GetViewCount();
+  vtkOpenXRManager& xrManager = vtkOpenXRManager::GetInstance();
+  uint32_t viewCount = xrManager.GetViewCount();
   this->FramebufferDescs.resize(viewCount);
   for (size_t i = 0; i < viewCount; ++i)
   {
@@ -326,7 +342,7 @@ bool vtkOpenXRRenderWindow::BindTextureToFramebuffer(FramebufferDesc& framebuffe
   glFramebufferTexture2D(
     GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebufferDesc.ResolveColorTextureId, 0);
 
-  if (vtkOpenXRManager::GetInstance()->IsDepthExtensionSupported())
+  if (vtkOpenXRManager::GetInstance().IsDepthExtensionSupported())
   {
     glFramebufferTexture2D(
       GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, framebufferDesc.ResolveDepthTextureId, 0);
@@ -357,7 +373,7 @@ void vtkOpenXRRenderWindow::RenderFramebuffer(FramebufferDesc& framebufferDesc)
   glBlitFramebuffer(0, 0, this->Size[0], this->Size[1], 0, 0, this->Size[0], this->Size[1],
     GL_COLOR_BUFFER_BIT, GL_LINEAR);
 
-  if (vtkOpenXRManager::GetInstance()->IsDepthExtensionSupported())
+  if (vtkOpenXRManager::GetInstance().IsDepthExtensionSupported())
   {
     glBlitFramebuffer(0, 0, this->Size[0], this->Size[1], 0, 0, this->Size[0], this->Size[1],
       GL_DEPTH_BUFFER_BIT, GL_NEAREST);
@@ -367,97 +383,26 @@ void vtkOpenXRRenderWindow::RenderFramebuffer(FramebufferDesc& framebufferDesc)
 }
 
 //------------------------------------------------------------------------------
-void vtkOpenXRRenderWindow::ConvertOpenXRPoseToWorldCoordinates(const XrPosef& xrPose,
-  double pos[3],  // Output world position
-  double wxyz[4], // Output world orientation quaternion
-  double ppos[3], // Output physical position
-  double wdir[3]) // Output world view direction (-Z)
+uint32_t vtkOpenXRRenderWindow::GetDeviceHandleForOpenXRHandle(uint32_t index)
 {
-  vtkNew<vtkMatrix4x4> poseMatrixPhysical;
-  vtkNew<vtkMatrix4x4> poseMatrixWorld;
-  this->ConvertOpenXRPoseToMatrices(xrPose, poseMatrixWorld, poseMatrixPhysical);
-
-  ppos[0] = poseMatrixPhysical->Element[0][3];
-  ppos[1] = poseMatrixPhysical->Element[1][3];
-  ppos[2] = poseMatrixPhysical->Element[2][3];
-
-  vtkNew<vtkTransform> worldT;
-  worldT->SetMatrix(poseMatrixWorld);
-
-  worldT->GetPosition(pos);
-  worldT->GetOrientationWXYZ(wxyz);
-  worldT->GetOrientation(wdir);
+  return index;
 }
 
-//------------------------------------------------------------------------------
-void vtkOpenXRRenderWindow::ConvertOpenXRPoseToMatrices(const XrPosef& xrPose,
-  vtkMatrix4x4* poseMatrixWorld, vtkMatrix4x4* poseMatrixPhysical /*=nullptr*/)
+vtkEventDataDevice vtkOpenXRRenderWindow::GetDeviceForOpenXRHandle(uint32_t ohandle)
 {
-  if (!poseMatrixWorld && !poseMatrixPhysical)
+  if (ohandle == vtkOpenXRManager::ControllerIndex::Left)
   {
-    return;
+    return vtkEventDataDevice::LeftController;
+  }
+  if (ohandle == vtkOpenXRManager::ControllerIndex::Right)
+  {
+    return vtkEventDataDevice::RightController;
+  }
+  if (ohandle == vtkOpenXRManager::ControllerIndex::Head)
+  {
+    return vtkEventDataDevice::HeadMountedDisplay;
   }
 
-  vtkNew<vtkMatrix4x4> modelMatrix;
-  vtkOpenXRUtilities::CreateModelMatrix(modelMatrix, xrPose);
-
-  if (poseMatrixPhysical)
-  {
-    poseMatrixPhysical->DeepCopy(modelMatrix);
-  }
-
-  if (poseMatrixWorld)
-  {
-    // Transform from physical to world space
-    vtkNew<vtkMatrix4x4> physicalToWorldMatrix;
-    this->GetPhysicalToWorldMatrix(physicalToWorldMatrix);
-    vtkMatrix4x4::Multiply4x4(modelMatrix, physicalToWorldMatrix, poseMatrixWorld);
-  }
+  return vtkEventDataDevice::Unknown;
 }
-
-//------------------------------------------------------------------------------
-uint32_t vtkOpenXRRenderWindow::GetTrackedDeviceIndexForDevice(
-  vtkEventDataDevice controller, uint32_t vtkNotUsed(index))
-{
-  if (controller == vtkEventDataDevice::HeadMountedDisplay)
-  {
-    vtkWarningMacro(<< "Controller is a HeadMountedDisplay, not supported yet");
-    return static_cast<uint32_t>(vtkOpenXRManager::ControllerIndex::Inactive);
-  }
-  if (controller == vtkEventDataDevice::LeftController)
-  {
-    return static_cast<uint32_t>(vtkOpenXRManager::ControllerIndex::Left);
-  }
-  if (controller == vtkEventDataDevice::RightController)
-  {
-    return static_cast<uint32_t>(vtkOpenXRManager::ControllerIndex::Right);
-  }
-  if (controller == vtkEventDataDevice::GenericTracker)
-  {
-    vtkWarningMacro(<< "Controller is a GenericTracker, not supported yet");
-    return static_cast<uint32_t>(vtkOpenXRManager::ControllerIndex::Inactive);
-  }
-
-  return this->InvalidDeviceIndex;
-}
-
-//------------------------------------------------------------------------------
-vtkVRModel* vtkOpenXRRenderWindow::GetTrackedDeviceModel(uint32_t idx)
-{
-  if (idx == vtkOpenXRManager::ControllerIndex::Inactive)
-  {
-    return nullptr;
-  }
-  if (idx > vtkOpenXRManager::ControllerIndex::Right)
-  {
-    vtkWarningMacro(<< "Unsupported tracked device index");
-    return nullptr;
-  }
-
-  // Now, check if the model is active and return nullptr if not
-  if (!this->ModelsActiveState[idx])
-  {
-    return nullptr;
-  }
-  return this->Models[idx];
-}
+VTK_ABI_NAMESPACE_END

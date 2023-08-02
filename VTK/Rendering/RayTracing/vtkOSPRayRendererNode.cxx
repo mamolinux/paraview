@@ -60,6 +60,7 @@ namespace ospray
 {
 namespace opengl
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 // code borrowed from ospray::modules::opengl to facilitate updating
 // and linking
@@ -172,9 +173,11 @@ OSPTexture getOSPDepthTextureFromOpenGLPerspective(const double& fovy, const dou
 
   return depthTexture;
 }
+VTK_ABI_NAMESPACE_END
 }
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkInformationKeyMacro(vtkOSPRayRendererNode, SAMPLES_PER_PIXEL, Integer);
 vtkInformationKeyMacro(vtkOSPRayRendererNode, MAX_CONTRIBUTION, Double);
 vtkInformationKeyMacro(vtkOSPRayRendererNode, MAX_DEPTH, Integer);
@@ -637,33 +640,6 @@ int vtkOSPRayRendererNode::GetRouletteDepth(vtkRenderer* renderer)
     return (info->Get(vtkOSPRayRendererNode::ROULETTE_DEPTH()));
   }
   return DEFAULT_ROULETTE_DEPTH;
-}
-
-//----------------------------------------------------------------------------
-void vtkOSPRayRendererNode::SetVolumeAnisotropy(double value, vtkRenderer* renderer)
-{
-  if (!renderer)
-  {
-    return;
-  }
-  vtkInformation* info = renderer->GetInformation();
-  info->Set(vtkOSPRayRendererNode::VOLUME_ANISOTROPY(), value);
-}
-
-//----------------------------------------------------------------------------
-double vtkOSPRayRendererNode::GetVolumeAnisotropy(vtkRenderer* renderer)
-{
-  constexpr double DEFAULT_VOLUME_ANISOTROPY = 0.0;
-  if (!renderer)
-  {
-    return DEFAULT_VOLUME_ANISOTROPY;
-  }
-  vtkInformation* info = renderer->GetInformation();
-  if (info && info->Has(vtkOSPRayRendererNode::VOLUME_ANISOTROPY()))
-  {
-    return (info->Get(vtkOSPRayRendererNode::VOLUME_ANISOTROPY()));
-  }
-  return DEFAULT_VOLUME_ANISOTROPY;
 }
 
 //----------------------------------------------------------------------------
@@ -1467,7 +1443,7 @@ void vtkOSPRayRendererNode::Render(bool prepass)
       {
         // check camera
         // Why not cam->mtime?
-        // cam->mtime is bumped by synch after this in parallel so never reuses
+        // cam->mtime is bumped by sync after this in parallel so never reuses
         // Why not cam->MVTO->mtime?
         //  cam set's elements directly, so the mtime doesn't bump with motion
         vtkMatrix4x4* camnow = ren->GetActiveCamera()->GetModelViewTransformObject()->GetMatrix();
@@ -1799,3 +1775,4 @@ RTW::Backend* vtkOSPRayRendererNode::GetBackend()
 {
   return this->Internal->Backend;
 }
+VTK_ABI_NAMESPACE_END

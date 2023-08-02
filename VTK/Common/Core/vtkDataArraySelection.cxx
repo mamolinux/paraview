@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDataArraySelection);
 
 class vtkDataArraySelection::vtkInternals
@@ -324,7 +325,7 @@ void vtkDataArraySelection::SetArraysWithDefault(
   {
     // Fill in the setting.  Use the old value if available.
     // Otherwise, use the given default.
-    bool setting = defaultStatus ? true : false;
+    bool setting = defaultStatus != 0;
     auto iter = this->Internal->Find(names[i]);
     if (iter != this->Internal->Arrays.end())
     {
@@ -402,3 +403,4 @@ void vtkDataArraySelection::Union(vtkDataArraySelection* other, bool skipModifie
     this->Modified();
   }
 }
+VTK_ABI_NAMESPACE_END

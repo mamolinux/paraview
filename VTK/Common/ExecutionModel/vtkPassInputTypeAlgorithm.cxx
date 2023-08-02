@@ -17,6 +17,7 @@
 #include "vtkCommand.h"
 #include "vtkDataObject.h"
 #include "vtkGraph.h"
+#include "vtkHyperTreeGrid.h"
 #include "vtkInformation.h"
 #include "vtkInformationVector.h"
 #include "vtkMolecule.h"
@@ -30,6 +31,7 @@
 #include "vtkTable.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPassInputTypeAlgorithm);
 
 //------------------------------------------------------------------------------
@@ -57,6 +59,13 @@ vtkDataObject* vtkPassInputTypeAlgorithm::GetOutput(int port)
 vtkImageData* vtkPassInputTypeAlgorithm::GetImageDataOutput()
 {
   return vtkImageData::SafeDownCast(this->GetOutput());
+}
+
+//------------------------------------------------------------------------------
+// Get the output as vtkHyperTreeGrid
+vtkHyperTreeGrid* vtkPassInputTypeAlgorithm::GetHyperTreeGridOutput()
+{
+  return vtkHyperTreeGrid::SafeDownCast(this->GetOutput());
 }
 
 //------------------------------------------------------------------------------
@@ -248,3 +257,4 @@ void vtkPassInputTypeAlgorithm::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

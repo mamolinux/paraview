@@ -38,10 +38,9 @@ JB
 #ifndef vtkHyperTreeGridGeometryEntry_h
 #define vtkHyperTreeGridGeometryEntry_h
 
-#ifndef __VTK_WRAP__
-
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkHyperTree;
 class vtkHyperTreeGrid;
 
@@ -222,12 +221,11 @@ private:
   vtkIdType Index;
 
   /**
-   * origin coiordinates of the current cell
+   * origin coordinates of the current cell
    */
   double Origin[3];
 };
 
-#endif // __VTK_WRAP__
-
+VTK_ABI_NAMESPACE_END
 #endif // vtkHyperTreeGridGeometryEntry_h
 // VTK-HeaderTest-Exclude: vtkHyperTreeGridGeometryEntry.h

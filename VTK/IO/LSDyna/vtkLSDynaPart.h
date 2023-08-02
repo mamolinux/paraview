@@ -14,13 +14,13 @@
 
 #ifndef vtkLSDynaPart_h
 #define vtkLSDynaPart_h
-#ifndef __VTK_WRAP__
 
 #include "LSDynaMetaData.h"    //needed for lsdyna types
 #include "vtkIOLSDynaModule.h" // For export macro
 #include "vtkObject.h"
 #include "vtkStdString.h" //needed for string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkUnstructuredGrid;
 class vtkPoints;
 
@@ -184,5 +184,5 @@ private:
   void operator=(const vtkLSDynaPart&) = delete;
 };
 
-#endif
-#endif // VTKLSDYNAPART
+VTK_ABI_NAMESPACE_END
+#endif // vtkLSDynaPart_h

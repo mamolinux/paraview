@@ -31,6 +31,7 @@
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 #include <string>                      // For string usage
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkImageData;
 class vtkMatrix4x4;
@@ -59,7 +60,7 @@ public:
   /**
    * Get the renderwindow that's being exported.
    */
-  vtkGetMacro(RenderWindow, vtkRenderWindow*);
+  vtkGetObjectMacro(RenderWindow, vtkRenderWindow);
   ///@}
 
   enum State
@@ -170,7 +171,7 @@ protected:
 
   vtkSetMacro(ActiveState, State);
   vtkSetMacro(TextAsPath, bool);
-  vtkSetMacro(RenderWindow, vtkRenderWindow*); // Doesn't ref count, not needed.
+  virtual void SetRenderWindow(vtkRenderWindow*);
   vtkSetMacro(PointSizeFactor, float);
   vtkSetMacro(LineWidthFactor, float);
 
@@ -190,4 +191,5 @@ private:
   void operator=(const vtkOpenGLGL2PSHelper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLGL2PSHelper_h

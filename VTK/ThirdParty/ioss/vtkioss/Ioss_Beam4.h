@@ -1,11 +1,12 @@
-// Copyright(C) 1999-2020 National Technology & Engineering Solutions
+// Copyright(C) 1999-2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
 // See packages/seacas/LICENSE for details
 
-#ifndef IOSS_Ioss_Beam4_h
-#define IOSS_Ioss_Beam4_h
+#pragma once
+
+#include "ioss_export.h"
 
 #include "vtk_ioss_mangle.h"
 
@@ -15,20 +16,21 @@
 // STL Includes
 
 namespace Ioss {
-  class Beam4 : public Ioss::ElementTopology
+  class IOSS_EXPORT Beam4 : public Ioss::ElementTopology
   {
 
   public:
     static const char *name;
 
     static void factory();
-    ~Beam4() override;
+    ~Beam4() override    = default;
     Beam4(const Beam4 &) = delete;
 
     ElementShape shape() const override { return ElementShape::LINE; }
     int          spatial_dimension() const override;
     int          parametric_dimension() const override;
     bool         is_element() const override { return true; }
+    bool         is_shell() const override { return false; }
     int          order() const override;
 
     int number_corner_nodes() const override;
@@ -49,10 +51,5 @@ namespace Ioss {
 
   protected:
     Beam4();
-
-  private:
-    static Beam4 instance_;
   };
 } // namespace Ioss
-
-#endif // IOSS_Ioss_Beam4_h

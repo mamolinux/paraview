@@ -28,7 +28,6 @@
 #include "vtkSelection.h"
 #include "vtkSelectionNode.h"
 #include "vtkSmartPointer.h"
-#include "vtkStdString.h"
 #include "vtkTable.h"
 #include "vtkUnsignedCharArray.h"
 #include "vtkVariant.h"
@@ -47,6 +46,7 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 class vtkQtTableModelAdapter::vtkInternal
 {
 public:
@@ -871,3 +871,4 @@ void vtkQtTableModelAdapter::SetIconSize(int w, int h)
   this->IconSize[0] = w;
   this->IconSize[1] = h;
 }
+VTK_ABI_NAMESPACE_END

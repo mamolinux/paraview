@@ -59,7 +59,7 @@ static int vtkWrapPython_IsValueWrappable(
 
 /* weed out methods that will never be called */
 static void vtkWrapPython_RemovePrecededMethods(
-  FunctionInfo* wrappedFunctions[], int numberOfWrappedFunctions, int fnum);
+  FunctionInfo* const wrappedFunctions[], int numberOfWrappedFunctions, int fnum);
 
 /* -------------------------------------------------------------------- */
 /* Check for type precedence. Some method signatures will just never
@@ -71,9 +71,9 @@ static void vtkWrapPython_RemovePrecededMethods(
  */
 
 static void vtkWrapPython_RemovePrecededMethods(
-  FunctionInfo* wrappedFunctions[], int numberOfWrappedFunctions, int fnum)
+  FunctionInfo* const wrappedFunctions[], int numberOfWrappedFunctions, int fnum)
 {
-  FunctionInfo* theFunc = wrappedFunctions[fnum];
+  const FunctionInfo* theFunc = wrappedFunctions[fnum];
   const char* name = theFunc->Name;
   FunctionInfo* sig1;
   FunctionInfo* sig2;
@@ -295,7 +295,6 @@ void vtkWrapPython_GenerateMethods(FILE* fp, const char* classname, ClassInfo* d
   int numberOfWrappedFunctions = 0;
   FunctionInfo** wrappedFunctions;
   FunctionInfo* theFunc;
-  char* cp;
   const char* ccp;
 
   wrappedFunctions = (FunctionInfo**)malloc(data->NumberOfFunctions * sizeof(FunctionInfo*));
@@ -323,9 +322,7 @@ void vtkWrapPython_GenerateMethods(FILE* fp, const char* classname, ClassInfo* d
       (!vtkWrap_IsConstructor(data, theFunc) == !do_constructors))
     {
       ccp = vtkWrapText_PythonSignature(theFunc);
-      cp = (char*)malloc(strlen(ccp) + 1);
-      strcpy(cp, ccp);
-      theFunc->Signature = cp;
+      theFunc->Signature = vtkParse_CacheString(finfo->Strings, ccp, strlen(ccp));
       wrappedFunctions[numberOfWrappedFunctions++] = theFunc;
     }
   }
@@ -344,7 +341,7 @@ void vtkWrapPython_GenerateMethods(FILE* fp, const char* classname, ClassInfo* d
     {
       fprintf(fp, "\n");
 
-      vtkWrapPython_GenerateOneMethod(fp, classname, data, hinfo, wrappedFunctions,
+      vtkWrapPython_GenerateOneMethod(fp, classname, data, finfo, hinfo, wrappedFunctions,
         numberOfWrappedFunctions, fnum, is_vtkobject, do_constructors);
 
     } /* is this method non NULL */
@@ -453,16 +450,12 @@ static void vtkWrapPython_ClassMethodDef(FILE* fp, const char* classname, ClassI
 static int vtkWrapPython_IsValueWrappable(
   ClassInfo* data, ValueInfo* val, HierarchyInfo* hinfo, int flags)
 {
-  static unsigned int wrappableTypes[] = { VTK_PARSE_VOID, VTK_PARSE_BOOL, VTK_PARSE_FLOAT,
+  static const unsigned int wrappableTypes[] = { VTK_PARSE_VOID, VTK_PARSE_BOOL, VTK_PARSE_FLOAT,
     VTK_PARSE_DOUBLE, VTK_PARSE_CHAR, VTK_PARSE_UNSIGNED_CHAR, VTK_PARSE_SIGNED_CHAR, VTK_PARSE_INT,
     VTK_PARSE_UNSIGNED_INT, VTK_PARSE_SHORT, VTK_PARSE_UNSIGNED_SHORT, VTK_PARSE_LONG,
     VTK_PARSE_UNSIGNED_LONG, VTK_PARSE_SSIZE_T, VTK_PARSE_SIZE_T, VTK_PARSE_UNKNOWN,
     VTK_PARSE_LONG_LONG, VTK_PARSE_UNSIGNED_LONG_LONG, VTK_PARSE_OBJECT, VTK_PARSE_QOBJECT,
-    VTK_PARSE_STRING,
-#ifndef VTK_PYTHON_NO_UNICODE
-    VTK_PARSE_UNICODE_STRING,
-#endif
-    0 };
+    VTK_PARSE_STRING, 0 };
 
   const char* aClass;
   unsigned int baseType;
@@ -484,15 +477,13 @@ static int vtkWrapPython_IsValueWrappable(
   /* wrap std::vector<T> (IsScalar means "not pointer or array") */
   if (vtkWrap_IsStdVector(val) && vtkWrap_IsScalar(val))
   {
-    size_t l, n;
-    const char* tname;
-    const char** args;
-    const char* defaults[2] = { NULL, "" };
     int wrappable = 0;
-    vtkParse_DecomposeTemplatedType(val->Class, &tname, 2, &args, defaults);
-    l = vtkParse_BasicTypeFromString(args[0], &baseType, &aClass, &n);
-    /* check that type has no following '*', '[]', or '<>' decorators */
-    if (args[0][l] == '\0')
+    char* arg = vtkWrap_TemplateArg(val->Class);
+    size_t n;
+    size_t l = vtkParse_BasicTypeFromString(arg, &baseType, &aClass, &n);
+
+    /* check that type has no following '*' or '[]' decorators */
+    if (arg[l] == '\0')
     {
       if (baseType != VTK_PARSE_UNKNOWN && baseType != VTK_PARSE_OBJECT &&
         baseType != VTK_PARSE_QOBJECT && baseType != VTK_PARSE_CHAR)
@@ -506,8 +497,16 @@ static int vtkWrapPython_IsValueWrappable(
           }
         }
       }
+      else if (strncmp(arg, "vtkSmartPointer<", 16) == 0)
+      {
+        if (arg[strlen(arg) - 1] == '>')
+        {
+          wrappable = 1;
+        }
+      }
     }
-    vtkParse_FreeTemplateDecomposition(tname, 2, args);
+
+    free(arg);
     return wrappable;
   }
 
@@ -544,7 +543,11 @@ static int vtkWrapPython_IsValueWrappable(
     {
       return 1;
     }
-    if (vtkWrap_IsObject(val) && vtkWrap_IsClassWrapped(hinfo, aClass))
+    if (vtkWrap_IsVTKSmartPointer(val))
+    {
+      return 1;
+    }
+    else if (vtkWrap_IsObject(val) && vtkWrap_IsClassWrapped(hinfo, aClass))
     {
       return 1;
     }
@@ -934,7 +937,7 @@ static void vtkWrapPython_ObjectBaseMethods(FILE* fp, const char* classname, Cla
       "  if (op && ap.CheckArgCount(1) &&\n"
       "      ap.GetValue(temp0))\n"
       "  {\n"
-      "    sprintf(tempr, \"Addr=%%p\", static_cast<void*>(op));\n"
+      "    snprintf(tempr, sizeof(tempr), \"Addr=%%p\", static_cast<void*>(op));\n"
       "\n"
       "    result = ap.BuildValue(tempr);\n"
       "  }\n"

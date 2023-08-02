@@ -40,8 +40,7 @@
  *
  * The horizontal space between two cells can be set with vtkTextProperty::SetCellOffset
  *
- * Currently, it is not possible to draw separators between grid cells. Only exterior
- * edges can be drawn with vtkTextProperty::SetFrame
+ * Line separators between grid cells can also be drawn.
  */
 
 #ifndef vtkMatplotlibMathTextUtilities_h
@@ -54,10 +53,12 @@
 
 struct _object;
 typedef struct _object PyObject;
-class vtkSmartPyObject;
+
+VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 class vtkPath;
 class vtkPythonInterpreter;
+class vtkSmartPyObject;
 class vtkTextProperty;
 struct TextColors;
 
@@ -128,7 +129,7 @@ protected:
   bool CheckForError(PyObject* object);
 
   /**
-   * Replace each occurence of strToFind in str by replacementStr.
+   * Replace each occurrence of strToFind in str by replacementStr.
    * Used to protect escaped pipe before the splitting process, and recover them
    * after.
    */
@@ -174,6 +175,9 @@ protected:
 
   bool ScaleToPowerOfTwo;
   bool PrepareImageData(vtkImageData* data, int bbox[4]);
+
+  std::vector<int> VerticalLinesPosition;
+  std::vector<int> HorizontalLinesPosition;
 
 private:
   vtkMatplotlibMathTextUtilities(const vtkMatplotlibMathTextUtilities&) = delete;
@@ -242,6 +246,12 @@ private:
     const std::int64_t colStart, vtkSmartPyObject& pythonData, const std::uint64_t pythonRows,
     const std::uint64_t pythonCols, const std::uint64_t cellRows, const std::uint64_t cellCols,
     vtkTextProperty* tprop, const TextColors& tcolors);
+
+  /**
+   * Draw interior borders between cells.
+   */
+  bool DrawInteriorLines(vtkImageData* image, int bbox[4], vtkTextProperty* tprop);
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkHigherOrderQuadrilateral.h"
 
 #include "vtkCellData.h"
@@ -32,13 +29,7 @@
 #include "vtkVector.h"
 #include "vtkVectorOperators.h"
 
-vtkHigherOrderCurve* vtkHigherOrderQuadrilateral::getEdgeCell()
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkHigherOrderQuadrilateral::getEdgeCell, "VTK 9.1", vtkHigherOrderQuadrilateral::GetEdgeCell);
-  return this->GetEdgeCell();
-}
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkHigherOrderQuadrilateral::vtkHigherOrderQuadrilateral()
 {
   this->Approx = nullptr;
@@ -500,7 +491,7 @@ bool vtkHigherOrderQuadrilateral::SubCellCoordinatesFromId(int& i, int& j, int& 
   i = subId % this->Order[0];
   j = (subId / this->Order[0]) % this->Order[1];
   k = 0;
-  return i + this->Order[0] * j == subId ? true : false;
+  return i + this->Order[0] * j == subId;
 }
 
 /**\brief A convenience function to get a connectivity offset from a control-point tuple.
@@ -624,3 +615,4 @@ const int* vtkHigherOrderQuadrilateral::GetOrder()
   }
   return this->Order;
 }
+VTK_ABI_NAMESPACE_END

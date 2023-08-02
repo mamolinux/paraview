@@ -23,6 +23,7 @@
 
 namespace details
 {
+VTK_ABI_NAMESPACE_BEGIN
 // trim strings. This should go in vtksys at some point
 static inline void ltrim(std::string& s)
 {
@@ -78,8 +79,10 @@ std::vector<std::string> ParseCommand(std::string command)
 
   return res;
 }
+VTK_ABI_NAMESPACE_END
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkExecutableRunner);
 
@@ -103,13 +106,13 @@ void vtkExecutableRunner::Execute()
 
     // Configure and launch process
     vtksysProcess* process = vtksysProcess_New();
-    vtksysProcess_SetCommand(process, &stringViewC[0]);
+    vtksysProcess_SetCommand(process, stringViewC.data());
     vtksysProcess_SetPipeShared(process, vtksysProcess_Pipe_STDOUT, 0);
     vtksysProcess_SetPipeShared(process, vtksysProcess_Pipe_STDERR, 0);
     vtksysProcess_SetTimeout(process, this->Timeout);
     vtksysProcess_Execute(process);
 
-    // Get ouput streams
+    // Get output streams
     int pipe;
     std::string out;
     std::string err;
@@ -194,3 +197,4 @@ void vtkExecutableRunner::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Timeout: " << this->GetTimeout() << std::endl;
   os << indent << "RightTrimResult: " << this->GetRightTrimResult() << std::endl;
 }
+VTK_ABI_NAMESPACE_END

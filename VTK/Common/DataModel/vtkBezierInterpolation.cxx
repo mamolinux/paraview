@@ -13,9 +13,6 @@
 
   =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkBezierInterpolation.h"
 #include <array>
 #include <functional>
@@ -31,6 +28,7 @@
 #include "vtkVectorOperators.h"
 #include <numeric> // std::accumulate
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBezierInterpolation);
 
 vtkBezierInterpolation::vtkBezierInterpolation() = default;
@@ -117,13 +115,6 @@ static vtkVector3i unflattenTetrahedron(const int deg, const vtkIdType flat)
   return { cv_tri[0], cv_tri[1], level };
 }
 
-int vtkBezierInterpolation::flattenSimplex(const int dim, const int deg, const vtkVector3i coord)
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkBezierInterpolation::flattenSimplex, "VTK 9.1", vtkBezierInterpolation::FlattenSimplex);
-  return vtkBezierInterpolation::FlattenSimplex(dim, deg, coord);
-}
-
 int vtkBezierInterpolation::FlattenSimplex(const int dim, const int deg, const vtkVector3i coord)
 {
   switch (dim)
@@ -144,14 +135,6 @@ int vtkBezierInterpolation::FlattenSimplex(const int dim, const int deg, const v
     default:
       throw "flattenSimplex unsupported dim";
   }
-}
-
-vtkVector3i vtkBezierInterpolation::unflattenSimplex(
-  const int dim, const int deg, const vtkIdType flat)
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkBezierInterpolation::unFlattenSimplex, "VTK 9.1", vtkBezierInterpolation::UnFlattenSimplex);
-  return vtkBezierInterpolation::UnFlattenSimplex(dim, deg, flat);
 }
 
 vtkVector3i vtkBezierInterpolation::UnFlattenSimplex(
@@ -198,14 +181,6 @@ void iterateSimplex(
     }
     break;
   }
-}
-
-void vtkBezierInterpolation::deCasteljauSimplex(
-  const int dim, const int deg, const double pcoords[3], double* weights)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkBezierInterpolation::deCasteljauSimplex, "VTK 9.1",
-    vtkBezierInterpolation::DeCasteljauSimplex);
-  vtkBezierInterpolation::DeCasteljauSimplex(dim, deg, pcoords, weights);
 }
 
 // FIXME this could be greatly optimized
@@ -255,20 +230,12 @@ void vtkBezierInterpolation::DeCasteljauSimplex(
   }
 }
 
-void vtkBezierInterpolation::deCasteljauSimplexDeriv(
-  const int dim, const int deg, const double pcoords[3], double* weights)
-{
-  VTK_LEGACY_REPLACED_BODY(vtkBezierInterpolation::deCasteljauSimplexDeriv, "VTK 9.1",
-    vtkBezierInterpolation::DeCasteljauSimplexDeriv);
-  vtkBezierInterpolation::DeCasteljauSimplexDeriv(dim, deg, pcoords, weights);
-}
-
 void vtkBezierInterpolation::DeCasteljauSimplexDeriv(
   const int dim, const int deg, const double pcoords[3], double* weights)
 {
   const int num_funcs = NumberOfSimplexFunctions(dim, deg - 1);
   std::vector<double> evals(num_funcs);
-  DeCasteljauSimplex(dim, deg - 1, pcoords, &evals[0]);
+  DeCasteljauSimplex(dim, deg - 1, pcoords, evals.data());
   for (int idim = 0; idim < dim; ++idim)
   {
     for (int ifunc = 0; ifunc < num_funcs; ++ifunc)
@@ -316,7 +283,7 @@ void vtkBezierInterpolation::EvaluateShapeAndGradient(
   std::vector<double> shape_deriv(order + 1);
 
   EvaluateShapeFunctions(order, pcoord, shape);
-  EvaluateShapeFunctions(order - 1, pcoord, &shape_deriv[0]);
+  EvaluateShapeFunctions(order - 1, pcoord, shape_deriv.data());
 
   for (int ifunc_l = 0; ifunc_l <= order; ++ifunc_l)
   {
@@ -414,3 +381,4 @@ void vtkBezierInterpolation::WedgeEvaluateDerivative(const int order[3], const d
   this->vtkHigherOrderInterpolation::WedgeEvaluateDerivative(order, pcoords, points, fieldVals,
     fieldDim, fieldDerivs, *tri, vtkBezierInterpolation::EvaluateShapeAndGradient);
 }
+VTK_ABI_NAMESPACE_END

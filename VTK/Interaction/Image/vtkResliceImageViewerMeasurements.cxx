@@ -47,6 +47,7 @@
 #include "vtkSeedWidget.h"
 #include "vtkSmartPointer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkResliceImageViewerMeasurements);
 
 //------------------------------------------------------------------------------
@@ -267,7 +268,7 @@ bool vtkResliceImageViewerMeasurements ::IsWidgetOnReslicedPlane(vtkContourWidge
     {
       double p[3];
       rep->GetNthNodeWorldPosition(i, p);
-      if (this->IsPositionOnReslicedPlane(p) == false)
+      if (!this->IsPositionOnReslicedPlane(p))
       {
         return false;
       }
@@ -347,3 +348,4 @@ void vtkResliceImageViewerMeasurements::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Tolerance: " << this->Tolerance << endl;
 }
+VTK_ABI_NAMESPACE_END

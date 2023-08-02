@@ -19,6 +19,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkTree.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkNewickTreeWriter);
 
 //------------------------------------------------------------------------------
@@ -79,7 +80,7 @@ void vtkNewickTreeWriter::WriteVertex(ostream* fp, vtkTree* const input, vtkIdTy
 
   if (this->NodeNameArray)
   {
-    vtkStdString name = this->NodeNameArray->GetVariantValue(vertex).ToString();
+    std::string name = this->NodeNameArray->GetVariantValue(vertex).ToString();
     if (!name.empty())
     {
       *fp << name;
@@ -127,3 +128,4 @@ void vtkNewickTreeWriter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "EdgeWeightArrayName: " << this->EdgeWeightArrayName << endl;
   os << indent << "NodeNameArrayName: " << this->NodeNameArrayName << endl;
 }
+VTK_ABI_NAMESPACE_END

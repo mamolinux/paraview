@@ -31,6 +31,7 @@
 #include "vtkSmartPointer.h" // For protected ivars.
 #include <vector>            // For protected ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSFLOWPATHS_EXPORT ParticlePathFilterInternal
 {
 public:
@@ -71,7 +72,8 @@ protected:
   void ResetCache() override;
   int OutputParticles(vtkPolyData* particles) override;
   void InitializeExtraPointDataArrays(vtkPointData* outputPD) override;
-  void AppendToExtraPointDataArrays(vtkParticleTracerBaseNamespace::ParticleInformation&) override;
+  void SetToExtraPointDataArrays(
+    vtkIdType particleId, vtkParticleTracerBaseNamespace::ParticleInformation&) override;
 
   void Finalize() override;
 
@@ -89,4 +91,5 @@ private:
   vtkIntArray* SimulationTimeStep;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

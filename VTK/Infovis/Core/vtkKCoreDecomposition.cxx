@@ -34,6 +34,7 @@
 
 #include <unordered_map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkKCoreDecomposition);
 
 namespace
@@ -61,14 +62,7 @@ public:
 
   void Initialize(vtkGraph* g, int v)
   {
-    if (vtkUndirectedGraph::SafeDownCast(g))
-    {
-      this->Undirected = true;
-    }
-    else
-    {
-      this->Undirected = false;
-    }
+    this->Undirected = vtkUndirectedGraph::SafeDownCast(g) != nullptr;
 
     this->iti->Initialize(g, vtkIdType(v - 1));
 
@@ -469,3 +463,4 @@ void vtkKCoreDecomposition::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "UseOutDegreeNeighbors: " << (this->UseOutDegreeNeighbors ? "on" : "off") << endl;
   os << indent << "CheckInputGraph: " << (this->CheckInputGraph ? "on" : "off") << endl;
 }
+VTK_ABI_NAMESPACE_END

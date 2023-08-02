@@ -1,8 +1,6 @@
 #ifndef vtkScalarBarActorInternal_h
 #define vtkScalarBarActorInternal_h
 
-#ifndef __VTK_WRAP__
-
 #include "vtkColor.h"                     // for AnnotationColors, LabelColorMap, and tuples
 #include "vtkRenderingAnnotationModule.h" // For export macro
 #include "vtkSmartPointer.h"              // for "smart vectors"
@@ -11,6 +9,7 @@
 #include <map>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor2D;
 class vtkCellArray;
 class vtkTextActor;
@@ -190,7 +189,6 @@ public:
   ///@}
 };
 
-#endif
-
+VTK_ABI_NAMESPACE_END
 #endif // vtkScalarBarActorInternal_h
 // VTK-HeaderTest-Exclude: vtkScalarBarActorInternal.h

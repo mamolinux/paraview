@@ -38,6 +38,7 @@
 
 #include <sys/types.h>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 const std::map<std::string, std::map<std::string, std::string>> Aliases = {
@@ -737,8 +738,7 @@ void vtkOSPRayMaterialLibrary::WriteFile(const std::string& filename, bool write
 
   if (!rstring.empty())
   {
-    std::ofstream fstream;
-    fstream.open(filename, std::ofstream::out | std::ofstream::trunc);
+    vtksys::ofstream fstream(filename.c_str(), std::ios::out | std::ios::trunc);
     fstream << rstring;
     fstream.close();
   }
@@ -1235,3 +1235,4 @@ vtkOSPRayMaterialLibrary::GetParametersDictionary()
   };
   return dic;
 }
+VTK_ABI_NAMESPACE_END

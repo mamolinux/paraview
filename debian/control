@@ -44,7 +44,7 @@ Build-Depends: debhelper-compat (= 13),
                libxml2-dev,
                libexpat-dev,
                zlib1g-dev,
-               libfreetype6-dev,
+               libfreetype-dev,
                default-libmysqlclient-dev,
                libpq-dev,
                libtheora-dev,
@@ -55,7 +55,6 @@ Build-Depends: debhelper-compat (= 13),
                libgl2ps-dev,
                libeigen3-dev,
                libnetcdf-dev (>= 1:4.9.0),
-               libnetcdf-cxx-legacy-dev,
                libjsoncpp-dev,
                libglew-dev,
                libxdmf-dev,
@@ -65,9 +64,9 @@ Build-Depends: debhelper-compat (= 13),
                python3-mpi4py,
                python3-six,
                python3-twisted
-Standards-Version: 4.6.0
+Standards-Version: 4.6.2
 Vcs-Browser: https://salsa.debian.org/science-team/paraview
-Vcs-Git: https://salsa.debian.org/science-team/paraview.git
+Vcs-Git: https://salsa.debian.org/science-team/paraview.git -b debian/latest
 Homepage: https://www.paraview.org/
 
 Package: paraview
@@ -108,35 +107,9 @@ Section: libdevel
 Depends: qttools5-dev-tools,
          ${shlibs:Depends},
          ${misc:Depends},
-         python3:any | python3-minimal:any,
+         python3:any,
          paraview (= ${binary:Version}),
-         libeigen3-dev,
-         libavcodec-dev,
-         libavformat-dev,
-         libfreetype-dev,
-         libgdal-dev,
-         libgl2ps-dev,
-         libglew-dev,
-         libogg-dev,
-         libopenmpi-dev,
-         libswscale-dev,
-         libtheora-dev
-         libdouble-conversion-dev,
-         libfftw3-dev,
-         libgdcm-tools,
-         liblz4-dev,
-         libopengl-dev,
-         libqt5opengl5-dev,
-         libqt5svg5-dev,
-         libutfcpp-dev,
-         libvtkgdcm-cil,
-         libvtkgdcm-dev,
-         libvtkgdcm-java,
-         libx11-dev,
-         python3-vtkgdcm,
-         qtbase5-dev,
-         qttools5-dev,
-         qtxmlpatterns5-dev-tools,
+         libeigen3-dev
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
@@ -186,7 +159,7 @@ Depends: paraview (= ${binary:Version}),
          ${shlibs:Depends}
 Conflicts: python3-vtk9
 Provides: ${python3:Provides}
-Breaks: paraview-python
+Breaks: paraview-python 
 Replaces: paraview-python
 Description: Parallel Visualization Application. python-support
  ParaView is an open-source, multi-platform application designed to

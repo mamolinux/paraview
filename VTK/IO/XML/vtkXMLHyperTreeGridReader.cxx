@@ -36,6 +36,7 @@
 #include <limits>
 #include <numeric>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLHyperTreeGridReader);
 
 //------------------------------------------------------------------------------
@@ -720,7 +721,7 @@ void vtkXMLHyperTreeGridReader::ReadTrees_1(vtkXMLDataElement* elem)
     int numberOfLevels;
     eTree->GetScalarAttribute("Index", treeIndxInHTG);
 
-    // Functionnality not available on older versions
+    // Functionality not available on older versions
     if (!this->IsSelectedHT(output, treeIndxInHTG))
     {
       continue;
@@ -1052,3 +1053,4 @@ void vtkXMLHyperTreeGridReader::ReadTrees_2(vtkXMLDataElement* element)
     inputOffset += treeSize;
   }
 }
+VTK_ABI_NAMESPACE_END

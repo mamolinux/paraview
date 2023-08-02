@@ -36,6 +36,7 @@
 #include <list>   // for std::list
 #include <vector> // STL Header
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMatrix4x4;
 class vtkOpenGLExtensionManager;
 class vtkOpenGLHelper;
@@ -172,21 +173,6 @@ public:
    * NOTE: This function does not take account of the text rotation.
    */
   void ComputeStringBounds(const vtkStdString& string, float bounds[4]) override;
-
-  /**
-   * Draw some text to the screen.
-   */
-  void DrawString(float* point, const vtkUnicodeString& string) override;
-
-  /**
-   * Compute the bounds of the supplied string. The bounds will be copied to the
-   * supplied bounds variable, the first two elements are the bottom corner of
-   * the string, and the second two elements are the width and height of the
-   * bounding box. An empty bounding box (0, 0, 0, 0) is returned for an
-   * empty string or string with only characters that cannot be rendered.
-   * NOTE: This function does not take account of the text rotation.
-   */
-  void ComputeStringBounds(const vtkUnicodeString& string, float bounds[4]) override;
 
   /**
    * Compute the bounds of the supplied string while taking into account the
@@ -493,7 +479,7 @@ private:
     bool operator==(vtkTypeUInt64 key) { return this->Key == key; }
   };
 
-  void ComputeStringBoundsInternal(const vtkUnicodeString& string, float bounds[4]);
+  void ComputeStringBoundsInternal(const std::string& string, float bounds[4]);
 
   vtkTransform* ProjectionMatrix;
   vtkTransform* ModelMatrix;
@@ -508,4 +494,5 @@ private:
   vtkImageData* GenerateMarker(int shape, int size, bool highlight);
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLContextDevice2D_h

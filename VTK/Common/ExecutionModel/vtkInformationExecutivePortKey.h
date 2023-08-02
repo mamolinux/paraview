@@ -29,6 +29,7 @@
 
 #include "vtkFilteringInformationKeyManager.h" // Manage instances of this type.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkExecutive;
 
 class VTKCOMMONEXECUTIONMODEL_EXPORT vtkInformationExecutivePortKey : public vtkInformationKey
@@ -45,7 +46,8 @@ public:
    * name and a location. This method is provided for wrappers. Use the
    * constructor directly from C++ instead.
    */
-  static vtkInformationExecutivePortKey* MakeKey(const char* name, const char* location)
+  static VTK_NEWINSTANCE vtkInformationExecutivePortKey* MakeKey(
+    const char* name, const char* location)
   {
     return new vtkInformationExecutivePortKey(name, location);
   }
@@ -83,4 +85,5 @@ private:
   void operator=(const vtkInformationExecutivePortKey&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

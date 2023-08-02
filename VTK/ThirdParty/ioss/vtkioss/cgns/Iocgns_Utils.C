@@ -1,13 +1,13 @@
-// Copyright(C) 1999-2021 National Technology & Engineering Solutions
+// Copyright(C) 1999-2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
 // See packages/seacas/LICENSE for details
 
-
 #include <Ioss_Assembly.h>
 #include <Ioss_Beam2.h>
 #include <Ioss_Beam3.h>
+#include <Ioss_CodeTypes.h>
 #include <Ioss_FaceGenerator.h>
 #include <Ioss_Hex20.h>
 #include <Ioss_Hex27.h>
@@ -34,8 +34,9 @@
 #include <Ioss_Wedge18.h>
 #include <Ioss_Wedge6.h>
 
-#include <fmt/color.h>
-#include <fmt/ostream.h>
+#include "vtk_fmt.h"
+#include VTK_FMT(fmt/color.h)
+#include VTK_FMT(fmt/ostream.h)
 #include <numeric>
 #include <set>
 #include <tokenize.h>
@@ -45,6 +46,7 @@
 
 #include <vtk_cgns.h> // xxx(kitware)
 #include VTK_CGNS(cgnsconfig.h)
+#include VTK_CGNS(cgnstypes.h)
 #if CG_BUILD_PARALLEL
 #include VTK_CGNS(pcgnslib.h)
 #else
@@ -53,22 +55,8 @@
 
 #include <cgns/Iocgns_Defines.h>
 
-#if defined(_WIN32)
-#include <algorithm>
-static std::string to_lower(std::string s)
-{
-  std::transform(s.begin(), s.end(), s.begin(),
-      [](char c){ return static_cast<char>(std::tolower(c)); });
-  return s;
-}
-static const char* strcasestr(const char* haystack, const char* needle)
-{
-  std::string lneedle(to_lower(needle));
-  std::string lhaystack(to_lower(haystack));
-
-  auto pos = lhaystack.find(lneedle);
-  return pos != std::string::npos ? haystack + pos : nullptr;
-}
+#ifdef CG_BUILD_HDF5
+#include "vtk_hdf5.h"
 #endif
 
 #define CGERR(funcall)                                                                             \
@@ -76,21 +64,18 @@ static const char* strcasestr(const char* haystack, const char* needle)
     Iocgns::Utils::cgns_error(file_ptr, __FILE__, __func__, __LINE__, -1);                         \
   }
 
-#ifdef _WIN32
-#ifdef _MSC_VER
-#define strncasecmp strnicmp
-#endif
-char *strcasestr(char *haystack, const char *needle)
-{
-  char *c;
-  for (c = haystack; *c; c++)
-    if (!strncasecmp(c, needle, strlen(needle)))
-      return c;
-  return 0;
-}
+namespace {
+#if defined(__IOSS_WINDOWS__)
+  const char *strcasestr(const char *haystack, const char *needle)
+  {
+    std::string lneedle(Ioss::Utils::lowercase(needle));
+    std::string lhaystack(Ioss::Utils::lowercase(haystack));
+
+    auto pos = lhaystack.find(lneedle);
+    return pos != std::string::npos ? haystack + pos : nullptr;
+  }
 #endif
 
-namespace {
   int power_2(int count)
   {
     // Return the maximum power of two which is less than or equal to 'count'
@@ -190,14 +175,14 @@ namespace {
     return val;
   }
 
-  ssize_t proc_with_minimum_work(Iocgns::StructuredZoneData *zone, const std::vector<size_t> &work,
-                                 std::set<std::pair<int, int>> &proc_adam_map)
+  int proc_with_minimum_work(Iocgns::StructuredZoneData *zone, const std::vector<size_t> &work,
+                             std::set<std::pair<int, int>> &proc_adam_map)
   {
-    size_t  min_work = std::numeric_limits<size_t>::max();
-    ssize_t min_proc = -1;
-    for (ssize_t i = 0; i < (ssize_t)work.size(); i++) {
+    size_t min_work = std::numeric_limits<size_t>::max();
+    int    min_proc = -1;
+    for (int i = 0; i < static_cast<int>(work.size()); i++) {
       if (work[i] < min_work &&
-          proc_adam_map.find(std::make_pair(zone->m_adam->m_zone, static_cast<int>(i))) == proc_adam_map.end()) {
+          proc_adam_map.find(std::make_pair(zone->m_adam->m_zone, i)) == proc_adam_map.end()) {
         min_work = work[i];
         min_proc = i;
         if (min_work == 0) {
@@ -208,13 +193,13 @@ namespace {
     return min_proc;
   }
   void add_bc_to_block(Ioss::StructuredBlock *block, const std::string &boco_name,
-                       const std::string &fam_name, int ibc, cgsize_t *range, CGNS_ENUMT(BCType_t) bocotype,
-                       bool is_parallel_io)
+                       const std::string &fam_name, int ibc, cgsize_t *range,
+                       CGNS_ENUMT(BCType_t) bocotype, bool is_parallel_io)
   {
     Ioss::SideSet *sset = block->get_database()->get_region()->get_sideset(fam_name);
     if (sset == nullptr) {
       if (block->get_database()->parallel_rank() == 0) {
-        fmt::print(Ioss::WARNING(),
+        fmt::print(Ioss::WarnOut(),
                    "On block '{}', found the boundary condition named '{}' in family '{}'.\n"
                    "         This family was not previously defined at the top-level of the file"
                    " which is not normal.\n"
@@ -281,10 +266,10 @@ namespace {
       // Check that the 'bocotype' value matches the value of the property.
       auto old_bocotype = sset->get_property("bc_type").get_int();
       if (old_bocotype != bocotype && bocotype != CGNS_ENUMV(FamilySpecified)) {
-        fmt::print(Ioss::WARNING(),
+        fmt::print(Ioss::WarnOut(),
                    "On sideset '{}', the boundary condition type was previously set to {}"
                    " which does not match the current value of {}. It will keep the old value.\n",
-                   sset->name(), old_bocotype, bocotype);
+                   sset->name(), old_bocotype, static_cast<int>(bocotype));
       }
     }
     else {
@@ -307,7 +292,7 @@ namespace {
     // broadcast back...
     // Need: 'name' and 'VariableType'.  Assume all are double and the
     // size will be processor dependent.
-    auto &           sblocks = region->get_structured_blocks();
+    auto            &sblocks = region->get_structured_blocks();
     std::vector<int> fld_count;
     fld_count.reserve(sblocks.size());
     for (const auto &block : sblocks) {
@@ -323,9 +308,8 @@ namespace {
 
     size_t offset = 0;
     for (size_t i = 0; i < sblocks.size(); i++) {
-      const auto &   block = sblocks[i];
-      Ioss::NameList fields;
-      block->field_describe(Ioss::Field::TRANSIENT, &fields);
+      const auto    &block  = sblocks[i];
+      Ioss::NameList fields = block->field_describe(Ioss::Field::TRANSIENT);
       if (!fields.empty()) {
         for (const auto &field_name : fields) {
           const Ioss::Field &field = block->get_fieldref(field_name);
@@ -371,13 +355,13 @@ namespace {
   }
 
 #if IOSS_DEBUG_OUTPUT
-  void output_table(const Ioss::ElementBlockContainer &            ebs,
+  void output_table(const Ioss::ElementBlockContainer             &ebs,
                     std::map<std::string, Ioss::FaceUnorderedSet> &boundary_faces)
   {
     // Get maximum name and face_count length...
     size_t max_name = std::string("Block Name").length();
     size_t max_face = std::string("Face Count").length();
-    for (auto eb : ebs) {
+    for (auto &eb : ebs) {
       const std::string &name = eb->name();
       if (name.length() > max_name) {
         max_name = name.length();
@@ -391,10 +375,10 @@ namespace {
     fmt::print("\t+{2:-^{0}}+{2:-^{1}}+\n", max_name, max_face, "");
     fmt::print("\t|{2:^{0}}|{3:^{1}}|\n", max_name, max_face, "Block Name", "Face Count");
     fmt::print("\t+{2:-^{0}}+{2:-^{1}}+\n", max_name, max_face, "");
-    for (auto eb : ebs) {
+    for (auto &eb : ebs) {
       const std::string &name = eb->name();
-      fmt::print("\t|{2:^{0}}|{3:{1}L}  |\n", max_name, max_face - 2, name,
-                 boundary_faces[name].size());
+      fmt::print("\t|{2:^{0}}|{3:{1}}  |\n", max_name, max_face - 2, name,
+                 fmt::group_digits(boundary_faces[name].size()));
     }
     fmt::print("\t+{2:-^{0}}+{2:-^{1}}+\n", max_name, max_face, "");
   }
@@ -583,7 +567,7 @@ int Iocgns::Utils::get_db_zone(const Ioss::GroupingEntity *entity)
 namespace {
   const size_t CG_CELL_CENTER_FIELD_ID = 1ul << 30;
   const size_t CG_VERTEX_FIELD_ID      = 1ul << 31;
-}
+} // namespace
 
 size_t Iocgns::Utils::index(const Ioss::Field &field) { return field.get_index() & 0x00ffffff; }
 
@@ -770,9 +754,9 @@ namespace {
       assert(off_name % count == 0 && off_name / count == BYTE_PER_NAME);
 
 #if IOSS_DEBUG_OUTPUT
-      fmt::print(Ioss::DEBUG(), "ZGC_CONSOLIDATE: Before consolidation: ({})\n", zgc.size());
+      fmt::print(Ioss::DebugOut(), "ZGC_CONSOLIDATE: Before consolidation: ({})\n", zgc.size());
       for (const auto &z : zgc) {
-        fmt::print(Ioss::DEBUG(), "\tOZ {}{}\n", z.m_ownerZone, z);
+        fmt::print(Ioss::DebugOut(), "\tOZ {}{}\n", z.m_ownerZone, z);
       }
 #endif
 
@@ -828,21 +812,19 @@ namespace {
       assert(off_name % count == 0 && off_name / count == BYTE_PER_NAME);
 
 #if IOSS_DEBUG_OUTPUT
-      fmt::print(Ioss::DEBUG(), "ZGC_CONSOLIDATE: After consolidation: ({})\n", zgc.size());
+      fmt::print(Ioss::DebugOut(), "ZGC_CONSOLIDATE: After consolidation: ({})\n", zgc.size());
       for (const auto &z : zgc) {
-        fmt::print(Ioss::DEBUG(), "\tOZ {}{}\n", z.m_ownerZone, z);
+        fmt::print(Ioss::DebugOut(), "\tOZ {}{}\n", z.m_ownerZone, z);
       }
 #endif
     } // End of processor 0 only processing...
 
     // Send the list of unique zgc instances to all processors so they can all output.
-    MPI_Bcast(&count, 1, MPI_INT, 0, region.get_database()->util().communicator());
+    region.get_database()->util().broadcast(count);
     snd_zgc_name.resize(count * BYTE_PER_NAME);
     snd_zgc_data.resize(count * INT_PER_ZGC);
-    MPI_Bcast(snd_zgc_name.data(), (int)snd_zgc_name.size(), MPI_BYTE, 0,
-              region.get_database()->util().communicator());
-    MPI_Bcast(snd_zgc_data.data(), (int)snd_zgc_data.size(), MPI_INT, 0,
-              region.get_database()->util().communicator());
+    region.get_database()->util().broadcast(snd_zgc_name);
+    region.get_database()->util().broadcast(snd_zgc_data);
 
     // Now clean out existing ZGC lists for all blocks and add on the consolidated instances.
     // Also create a vector for mapping from zone to sb name.
@@ -956,15 +938,14 @@ void Iocgns::Utils::write_state_meta_data(int file_ptr, const Ioss::Region &regi
 
   region.get_database()->progress("\tElement Blocks");
   const Ioss::ElementBlockContainer &ebs = region.get_element_blocks();
-  for (auto eb : ebs) {
+  for (auto &eb : ebs) {
     const std::string &name    = eb->name();
     int                db_zone = 0;
     cgsize_t           size[3] = {0, 0, 0};
     size[1]                    = eb->get_property("zone_element_count").get_int();
     size[0]                    = eb->get_property("zone_node_count").get_int();
 
-    if (is_parallel_io) {
-    }
+    if (is_parallel_io) {}
 
     CGERR(cg_zone_write(file_ptr, base, name.c_str(), size, CGNS_ENUMV(Unstructured), &db_zone));
     int prev_db_zone = get_db_zone(eb);
@@ -1052,11 +1033,7 @@ size_t Iocgns::Utils::common_write_meta_data(int file_ptr, const Ioss::Region &r
     // platform_information() contained different node info ("ser9"
     // and "ser43") on certain ranks which caused an HDF5 failure way
     // downstream -- basically at file close.
-    char tmp[2048];
-    Ioss::Utils::copy_string(tmp, version, 2048);
-    MPI_Bcast(tmp, (int)version.size() + 1, MPI_BYTE, 0,
-              region.get_database()->util().communicator());
-    version = std::string{tmp};
+    region.get_database()->util().broadcast(version);
   }
 #endif
 
@@ -1074,7 +1051,7 @@ size_t Iocgns::Utils::common_write_meta_data(int file_ptr, const Ioss::Region &r
     int fam = 0;
     CGERR(cg_family_write(file_ptr, base, ss->name().c_str(), &fam));
 
-    int         bc_index = 0;
+    int bc_index                  = 0;
     CGNS_ENUMT(BCType_t) bocotype = CGNS_ENUMV(BCTypeNull);
     if (ss->property_exists("bc_type")) {
       bocotype = (CGNS_ENUMT(BCType_t))ss->get_property("bc_type").get_int();
@@ -1258,8 +1235,9 @@ size_t Iocgns::Utils::common_write_meta_data(int file_ptr, const Ioss::Region &r
 
       if (is_parallel_io ||
           (bc_range[idx + 3] > 0 && bc_range[idx + 4] > 0 && bc_range[idx + 5] > 0)) {
-        CGERR(cg_boco_write(file_ptr, base, db_zone, bc.m_bcName.c_str(), CGNS_ENUMV(FamilySpecified),
-                            CGNS_ENUMV(PointRange), 2, &bc_range[idx], &bc_idx));
+        CGERR(cg_boco_write(file_ptr, base, db_zone, bc.m_bcName.c_str(),
+                            CGNS_ENUMV(FamilySpecified), CGNS_ENUMV(PointRange), 2, &bc_range[idx],
+                            &bc_idx));
         CGERR(
             cg_goto(file_ptr, base, name.c_str(), 0, "ZoneBC_t", 1, bc.m_bcName.c_str(), 0, "end"));
         CGERR(cg_famname_write(bc.m_famName.c_str()));
@@ -1276,7 +1254,8 @@ size_t Iocgns::Utils::common_write_meta_data(int file_ptr, const Ioss::Region &r
     std::set<std::string> zgc_names;
 
     for (const auto &zgc : sb->m_zoneConnectivity) {
-      if (zgc.is_valid() && zgc.is_active()) {
+      if (zgc.is_valid() &&
+          (zgc.is_active() || (!is_parallel && zgc.m_donorProcessor != zgc.m_ownerProcessor))) {
         int                     zgc_idx = 0;
         std::array<cgsize_t, 6> owner_range{{zgc.m_ownerRangeBeg[0], zgc.m_ownerRangeBeg[1],
                                              zgc.m_ownerRangeBeg[2], zgc.m_ownerRangeEnd[0],
@@ -1388,7 +1367,7 @@ std::string Iocgns::Utils::map_cgns_to_topology_type(CGNS_ENUMT(ElementType_t) t
   case CGNS_ENUMV(HEXA_20): topology = Ioss::Hex20::name; break;
   case CGNS_ENUMV(HEXA_27): topology = Ioss::Hex27::name; break;
   default:
-    fmt::print(Ioss::WARNING(), "Found topology of type {} which is not currently supported.\n",
+    fmt::print(Ioss::WarnOut(), "Found topology of type {} which is not currently supported.\n",
                cg_ElementTypeName(type));
     topology = Ioss::Unknown::name;
   }
@@ -1462,7 +1441,7 @@ CGNS_ENUMT(ElementType_t) Iocgns::Utils::map_topology_to_cgns(const std::string 
     topo = CGNS_ENUMV(HEXA_27);
   }
   else {
-    fmt::print(Ioss::WARNING(), "Found topology of type {} which is not currently supported.\n",
+    fmt::print(Ioss::WarnOut(), "Found topology of type {} which is not currently supported.\n",
                name);
   }
   return topo;
@@ -1552,7 +1531,7 @@ int Iocgns::Utils::find_solution_index(int cgns_file_ptr, int base, int zone, in
   bool location_matches = false;
   for (int i = 0; i < nsols; i++) {
     CGNS_ENUMT(GridLocation_t) db_location;
-    char              db_name[CGNS_MAX_NAME_LENGTH + 1];
+    char db_name[CGNS_MAX_NAME_LENGTH + 1];
     CGCHECKNP(cg_sol_info(cgns_file_ptr, base, zone, i + 1, db_name, &db_location));
     if (location == db_location) {
       location_matches = true;
@@ -1598,7 +1577,7 @@ int Iocgns::Utils::find_solution_index(int cgns_file_ptr, int base, int zone, in
     return step;
   }
 
-  fmt::print(Ioss::WARNING(),
+  fmt::print(Ioss::WarnOut(),
              "CGNS: Could not find valid solution index for step {}, zone {}, and location {}\n",
              step, zone, cg_GridLocationName(location));
   return 0;
@@ -1606,20 +1585,23 @@ int Iocgns::Utils::find_solution_index(int cgns_file_ptr, int base, int zone, in
 
 void Iocgns::Utils::add_sidesets(int cgns_file_ptr, Ioss::DatabaseIO *db)
 {
+  static int fake_id =
+      std::numeric_limits<int>::max(); // Used in case CGNS file does not specify an id.
+
   int base         = 1;
   int num_families = 0;
   CGCHECKNP(cg_nfamilies(cgns_file_ptr, base, &num_families));
 
   for (int family = 1; family <= num_families; family++) {
-    char        name[CGNS_MAX_NAME_LENGTH + 1];
+    char name[CGNS_MAX_NAME_LENGTH + 1];
     CGNS_ENUMT(BCType_t) bocotype;
-    int         num_bc  = 0;
-    int         num_geo = 0;
+    int num_bc  = 0;
+    int num_geo = 0;
     CGCHECKNP(cg_family_read(cgns_file_ptr, base, family, name, &num_bc, &num_geo));
 
 #if IOSS_DEBUG_OUTPUT
     if (db->parallel_rank() == 0) {
-      fmt::print(Ioss::DEBUG(), "Family {} named {} has {} BC, and {} geometry references.\n",
+      fmt::print(Ioss::DebugOut(), "Family {} named {} has {} BC, and {} geometry references.\n",
                  family, name, num_bc, num_geo);
     }
 #endif
@@ -1649,6 +1631,11 @@ void Iocgns::Utils::add_sidesets(int cgns_file_ptr, Ioss::DatabaseIO *db)
       }
       if (id == 0) {
         id = Ioss::Utils::extract_id(ss_name);
+        if (id == 0 && ss_name != "Unspecified") {
+          // Assign a fake_id to this sideset.  No checking to make
+          // sure there are no duplicates...
+          id = fake_id--;
+        }
       }
       if (id != 0) {
         auto *ss = new Ioss::SideSet(db, ss_name);
@@ -1659,7 +1646,7 @@ void Iocgns::Utils::add_sidesets(int cgns_file_ptr, Ioss::DatabaseIO *db)
       }
       else {
         if (db->parallel_rank() == 0) {
-          fmt::print(Ioss::WARNING(),
+          fmt::print(Ioss::WarnOut(),
                      "Skipping BC with name '{}' since FamBC_UserId is equal to 0.\n\n", ss_name);
         }
       }
@@ -1704,7 +1691,7 @@ void Iocgns::Utils::add_assemblies(int cgns_file_ptr, Ioss::DatabaseIO *db)
           }
           cg_free(dtext);
         }
-        if (!assem_name.empty()) {
+        if (!assem_name.empty() && assem_name != "Unspecified") {
           // Create an assembly with this name...
           auto *assem = new Ioss::Assembly(db, assem_name);
           db->get_region()->add(assem);
@@ -1714,7 +1701,7 @@ void Iocgns::Utils::add_assemblies(int cgns_file_ptr, Ioss::DatabaseIO *db)
 
 #if IOSS_DEBUG_OUTPUT
           if (db->parallel_rank() == 0) {
-            fmt::print(Ioss::DEBUG(),
+            fmt::print(Ioss::DebugOut(),
                        "Adding Family {} named {} as an assembly named {} with id {}.\n", family,
                        name, assem_name, id);
           }
@@ -1743,14 +1730,14 @@ size_t Iocgns::Utils::resolve_nodes(Ioss::Region &region, int my_processor, bool
 
   // Create a vector of size which is the sum of the on-processor cell_nodes size for each block
   size_t num_total_cell_nodes = 0;
-  auto & blocks               = region.get_structured_blocks();
+  auto  &blocks               = region.get_structured_blocks();
   for (auto &block : blocks) {
     size_t node_count = block->get_property("node_count").get_int();
     num_total_cell_nodes += node_count;
   }
 
-  ssize_t              ss_max = std::numeric_limits<ssize_t>::max();
-  std::vector<ssize_t> cell_node_map(num_total_cell_nodes, ss_max);
+  int64_t              ss_max = std::numeric_limits<int64_t>::max();
+  std::vector<int64_t> cell_node_map(num_total_cell_nodes, ss_max);
 
   // Each cell_node location in the cell_node_map is currently initialized to ss_max.
   // Iterate each block and then each blocks non-intra-block (i.e., not
@@ -1781,8 +1768,8 @@ size_t Iocgns::Utils::resolve_nodes(Ioss::Region &region, int my_processor, bool
               // the owner (unless it is already owned by another
               // block)
 
-              ssize_t owner_global_offset = owner_block->get_global_node_offset(owner_index);
-              ssize_t donor_global_offset = donor_block->get_global_node_offset(donor_index);
+              int64_t owner_global_offset = owner_block->get_global_node_offset(owner_index);
+              int64_t donor_global_offset = donor_block->get_global_node_offset(donor_index);
 
               if (owner_global_offset > donor_global_offset) {
                 if (is_parallel && (zgc.m_donorProcessor != my_processor)) {
@@ -1793,7 +1780,7 @@ size_t Iocgns::Utils::resolve_nodes(Ioss::Region &region, int my_processor, bool
                 }
                 else if (!is_parallel || (zgc.m_ownerProcessor != my_processor)) {
                   size_t  owner_local_offset = owner_block->get_local_node_offset(owner_index);
-                  ssize_t donor_local_offset = donor_block->get_local_node_offset(donor_index);
+                  int64_t donor_local_offset = donor_block->get_local_node_offset(donor_index);
 
                   if (cell_node_map[owner_local_offset] == ss_max) {
                     cell_node_map[owner_local_offset] = donor_local_offset;
@@ -1886,11 +1873,11 @@ Iocgns::Utils::resolve_processor_shared_nodes(Ioss::Region &region, int my_proce
               // should refer to the same node.
 
               if (my_processor == zgc.m_ownerProcessor) {
-                ssize_t owner_offset = owner_block->get_block_local_node_offset(owner_index);
+                int64_t owner_offset = owner_block->get_block_local_node_offset(owner_index);
                 shared_nodes[owner_zone].emplace_back(owner_offset, zgc.m_donorProcessor);
               }
               else if (my_processor == zgc.m_donorProcessor) {
-                ssize_t donor_offset = donor_block->get_block_local_node_offset(donor_index);
+                int64_t donor_offset = donor_block->get_block_local_node_offset(donor_index);
                 shared_nodes[donor_zone].emplace_back(donor_offset, zgc.m_ownerProcessor);
               }
             }
@@ -1899,8 +1886,8 @@ Iocgns::Utils::resolve_processor_shared_nodes(Ioss::Region &region, int my_proce
       }
     }
 #if IOSS_DEBUG_OUTPUT
-    fmt::print(Ioss::DEBUG(), "P{}, Block {} Shared Nodes: {}\n", my_processor, owner_block->name(),
-               shared_nodes[owner_zone].size());
+    fmt::print(Ioss::DebugOut(), "P{}, Block {} Shared Nodes: {}\n", my_processor,
+               owner_block->name(), shared_nodes[owner_zone].size());
 #endif
   }
   return shared_nodes;
@@ -1956,15 +1943,15 @@ void Iocgns::Utils::add_structured_boundary_conditions_pio(int                  
   std::vector<char> bc_names(2 * (CGNS_MAX_NAME_LENGTH + 1) * num_bcs);
 
   for (int ibc = 0; ibc < num_bcs; ibc++) {
-    cgsize_t          range[6];
-    char              boco_name[CGNS_MAX_NAME_LENGTH + 1];
-    char              fam_name[CGNS_MAX_NAME_LENGTH + 1];
-    CGNS_ENUMT(BCType_t)       bocotype;
+    cgsize_t range[6];
+    char     boco_name[CGNS_MAX_NAME_LENGTH + 1];
+    char     fam_name[CGNS_MAX_NAME_LENGTH + 1];
+    CGNS_ENUMT(BCType_t) bocotype;
     CGNS_ENUMT(PointSetType_t) ptset_type;
-    cgsize_t          npnts;
-    cgsize_t          NormalListSize;
-    CGNS_ENUMT(DataType_t)     NormalDataType;
-    int               ndataset;
+    cgsize_t npnts;
+    cgsize_t NormalListSize;
+    CGNS_ENUMT(DataType_t) NormalDataType;
+    int ndataset;
 
     // All we really want from this is 'boco_name'
     CGCHECKNP(cg_boco_info(cgns_file_ptr, base, zone, ibc + 1, boco_name, &bocotype, &ptset_type,
@@ -1988,7 +1975,7 @@ void Iocgns::Utils::add_structured_boundary_conditions_pio(int                  
       int same_count = (range[0] == range[3] ? 1 : 0) + (range[1] == range[4] ? 1 : 0) +
                        (range[2] == range[5] ? 1 : 0);
       if (same_count != 1) {
-        fmt::print(Ioss::WARNING(),
+        fmt::print(Ioss::WarnOut(),
                    "CGNS: Skipping Boundary Condition '{}' on block '{}'. It is applied to "
                    "{}. This code only supports surfaces.\n",
                    boco_name, block->name(), (same_count == 2 ? "an edge" : "a vertex"));
@@ -2014,10 +2001,10 @@ void Iocgns::Utils::generate_boundary_faces(
     face_generator.generate_faces((int64_t)0, true);
   }
   const Ioss::ElementBlockContainer &ebs = region->get_element_blocks();
-  for (auto eb : ebs) {
+  for (auto &eb : ebs) {
     const std::string &name     = eb->name();
-    auto &             boundary = boundary_faces[name];
-    auto &             faces    = face_generator.faces(name);
+    auto              &boundary = boundary_faces[name];
+    auto              &faces    = face_generator.faces(name);
     for (auto &face : faces) {
       if (face.elementCount_ == 1) {
         boundary.insert(face);
@@ -2042,15 +2029,15 @@ void Iocgns::Utils::add_structured_boundary_conditions_fpp(int                  
   CGCHECKNP(cg_nbocos(cgns_file_ptr, base, zone, &num_bcs));
 
   for (int ibc = 0; ibc < num_bcs; ibc++) {
-    char              boco_name[CGNS_MAX_NAME_LENGTH + 1];
-    char              fam_name[CGNS_MAX_NAME_LENGTH + 1];
-    CGNS_ENUMT(BCType_t)       bocotype;
+    char boco_name[CGNS_MAX_NAME_LENGTH + 1];
+    char fam_name[CGNS_MAX_NAME_LENGTH + 1];
+    CGNS_ENUMT(BCType_t) bocotype;
     CGNS_ENUMT(PointSetType_t) ptset_type;
-    cgsize_t          npnts;
-    cgsize_t          NormalListSize;
-    CGNS_ENUMT(DataType_t)     NormalDataType;
-    int               ndataset;
-    cgsize_t          range[6];
+    cgsize_t npnts;
+    cgsize_t NormalListSize;
+    CGNS_ENUMT(DataType_t) NormalDataType;
+    int      ndataset;
+    cgsize_t range[6];
 
     // All we really want from this is 'boco_name'
     CGCHECKNP(cg_boco_info(cgns_file_ptr, base, zone, ibc + 1, boco_name, &bocotype, &ptset_type,
@@ -2073,7 +2060,7 @@ void Iocgns::Utils::add_structured_boundary_conditions_fpp(int                  
     int same_count = (range[0] == range[3] ? 1 : 0) + (range[1] == range[4] ? 1 : 0) +
                      (range[2] == range[5] ? 1 : 0);
     if (same_count != 1) {
-      fmt::print(Ioss::WARNING(),
+      fmt::print(Ioss::WarnOut(),
                  "CGNS: Skipping Boundary Condition '{}' on block '{}'. It is applied to "
                  "{}. This code only supports surfaces.\n",
                  boco_name, block->name(), (same_count == 2 ? "an edge" : "a vertex"));
@@ -2114,7 +2101,7 @@ void Iocgns::Utils::finalize_database(int cgns_file_ptr, const std::vector<doubl
   // Output the ZoneIterativeData which maps a zones flow solutions to timesteps.
   // One per zone and the number of entries matches the number of timesteps...
   const auto &nblocks = region->get_node_blocks();
-  auto &      nblock  = nblocks[0];
+  auto       &nblock  = nblocks[0];
 
   bool has_nodal_fields = nblock->field_count(Ioss::Field::TRANSIENT) > 0;
 
@@ -2159,7 +2146,8 @@ void Iocgns::Utils::finalize_database(int cgns_file_ptr, const std::vector<doubl
           index += increment;
         }
 
-        CGCHECK(cg_array_write("VertexSolutionIndices", CGNS_ENUMV(Integer), 1, &dim[1], indices.data()));
+        CGCHECK(cg_array_write("VertexSolutionIndices", CGNS_ENUMV(Integer), 1, &dim[1],
+                               indices.data()));
         CGCHECK(cg_descriptor_write("VertexPrefix", "Vertex"));
       }
       if (has_cell_center_fields) {
@@ -2170,7 +2158,8 @@ void Iocgns::Utils::finalize_database(int cgns_file_ptr, const std::vector<doubl
           index += increment;
         }
 
-        CGCHECK(cg_array_write("CellCenterIndices", CGNS_ENUMV(Integer), 1, &dim[1], indices.data()));
+        CGCHECK(
+            cg_array_write("CellCenterIndices", CGNS_ENUMV(Integer), 1, &dim[1], indices.data()));
         CGCHECK(cg_descriptor_write("CellCenterPrefix", "CellCenter"));
       }
     }
@@ -2192,8 +2181,7 @@ void Iocgns::Utils::finalize_database(int cgns_file_ptr, const std::vector<doubl
 }
 
 void Iocgns::Utils::add_transient_variables(int cgns_file_ptr, const std::vector<double> &timesteps,
-                                            Ioss::Region *region, bool enable_field_recognition,
-                                            char suffix_separator, int myProcessor,
+                                            Ioss::Region *region, int myProcessor,
                                             bool is_parallel_io)
 {
   // ==========================================
@@ -2213,7 +2201,7 @@ void Iocgns::Utils::add_transient_variables(int cgns_file_ptr, const std::vector
     assert(sol_count % (int)timesteps.size() == 0);
 
     for (int sol = 1; sol <= sol_per_step; sol++) {
-      char              solution_name[CGNS_MAX_NAME_LENGTH + 1];
+      char solution_name[CGNS_MAX_NAME_LENGTH + 1];
       CGNS_ENUMT(GridLocation_t) grid_loc;
       CGCHECK(cg_sol_info(cgns_file_ptr, b, z, sol, solution_name, &grid_loc));
 
@@ -2223,7 +2211,7 @@ void Iocgns::Utils::add_transient_variables(int cgns_file_ptr, const std::vector
       char **field_names = Ioss::Utils::get_name_array(field_count, CGNS_MAX_NAME_LENGTH);
       for (int field = 1; field <= field_count; field++) {
         CGNS_ENUMT(DataType_t) data_type;
-        char          field_name[CGNS_MAX_NAME_LENGTH + 1];
+        char field_name[CGNS_MAX_NAME_LENGTH + 1];
         CGCHECK(cg_field_info(cgns_file_ptr, b, z, sol, field, &data_type, field_name));
         Ioss::Utils::copy_string(field_names[field - 1], field_name, CGNS_MAX_NAME_LENGTH + 1);
       }
@@ -2233,7 +2221,7 @@ void Iocgns::Utils::add_transient_variables(int cgns_file_ptr, const std::vector
       if (grid_loc == CGNS_ENUMV(CellCenter)) {
         size_t entity_count = block->entity_count();
         Ioss::Utils::get_fields(entity_count, field_names, field_count, Ioss::Field::TRANSIENT,
-                                enable_field_recognition, suffix_separator, nullptr, fields);
+                                region->get_database(), nullptr, fields);
         size_t index = 1;
         for (const auto &field : fields) {
           Utils::set_field_index(field, index, grid_loc);
@@ -2247,10 +2235,16 @@ void Iocgns::Utils::add_transient_variables(int cgns_file_ptr, const std::vector
             (block->type() == Ioss::STRUCTUREDBLOCK)
                 ? &(dynamic_cast<Ioss::StructuredBlock *>(block)->get_node_block())
                 : region->get_node_blocks()[0];
-        auto * nb           = const_cast<Ioss::NodeBlock *>(cnb);
+        auto *nb = const_cast<Ioss::NodeBlock *>(cnb);
+        if (nb == nullptr) {
+          std::ostringstream errmsg;
+          fmt::print(errmsg, "ERROR: CGNS: Null entity accesing nodeblock for structured block {}.",
+                     block->name());
+          IOSS_ERROR(errmsg);
+        }
         size_t entity_count = nb->entity_count();
         Ioss::Utils::get_fields(entity_count, field_names, field_count, Ioss::Field::TRANSIENT,
-                                enable_field_recognition, suffix_separator, nullptr, fields);
+                                region->get_database(), nullptr, fields);
         size_t index = 1;
         for (const auto &field : fields) {
           Utils::set_field_index(field, index, grid_loc);
@@ -2362,7 +2356,7 @@ void Iocgns::Utils::set_line_decomposition(int cgns_file_ptr, const std::string 
     }
   }
 
-  for (auto zone : zones) {
+  for (auto &zone : zones) {
     // Read BCs applied to this zone and see if they match any of
     // the BCs in 'bcs' list.  If so, determine the face the BC is
     // applied to and set the m_lineOrdinal to the ordinal
@@ -2372,13 +2366,13 @@ void Iocgns::Utils::set_line_decomposition(int cgns_file_ptr, const std::string 
     CGCHECKNP(cg_nbocos(cgns_file_ptr, base, izone, &num_bcs));
 
     for (int ibc = 0; ibc < num_bcs; ibc++) {
-      char              boconame[CGNS_MAX_NAME_LENGTH + 1];
-      CGNS_ENUMT(BCType_t)       bocotype;
+      char boconame[CGNS_MAX_NAME_LENGTH + 1];
+      CGNS_ENUMT(BCType_t) bocotype;
       CGNS_ENUMT(PointSetType_t) ptset_type;
-      cgsize_t          npnts;
-      cgsize_t          NormalListSize;
-      CGNS_ENUMT(DataType_t)     NormalDataType;
-      int               ndataset;
+      cgsize_t npnts;
+      cgsize_t NormalListSize;
+      CGNS_ENUMT(DataType_t) NormalDataType;
+      int ndataset;
 
       // All we really want from this is 'boconame'
       CGCHECKNP(cg_boco_info(cgns_file_ptr, base, izone, ibc + 1, boconame, &bocotype, &ptset_type,
@@ -2417,8 +2411,14 @@ void Iocgns::Utils::set_line_decomposition(int cgns_file_ptr, const std::string 
           }
           zone->m_lineOrdinal |= ordinal;
           if (verbose && rank == 0) {
-            fmt::print(Ioss::DEBUG(), "Setting line ordinal to {} on {} for surface: {}\n",
+            fmt::print(Ioss::DebugOut(), "Setting line ordinal to {} on {} for surface: {}\n",
                        zone->m_lineOrdinal, zone->m_name, boconame);
+            if (zone->m_lineOrdinal == 7) {
+              fmt::print(Ioss::DebugOut(),
+                         "NOTE: Zone {} with work {} will not be decomposed due to line ordinal "
+                         "setting.\n",
+                         zone->m_name, fmt::group_digits(zone->work()));
+            }
           }
         }
       }
@@ -2443,10 +2443,11 @@ void Iocgns::Utils::decompose_model(std::vector<Iocgns::StructuredZoneData *> &z
     if (rank == 0) {
       fmt::print(
           Ioss::OUTPUT(),
-          "Decomposing structured mesh with {} zones for {} processors.\nAverage workload is {:L}, "
-          "Load Balance Threshold is {}, Work range {:L} to {:L}\n",
-          num_active, proc_count, (size_t)avg_work, load_balance_threshold,
-          (size_t)(avg_work / load_balance_threshold), (size_t)(avg_work * load_balance_threshold));
+          "Decomposing structured mesh with {} zones for {} processors.\nAverage workload is {}, "
+          "Load Balance Threshold is {}, Work range {} to {}\n",
+          num_active, proc_count, fmt::group_digits((size_t)avg_work), load_balance_threshold,
+          fmt::group_digits((size_t)(avg_work / load_balance_threshold)),
+          fmt::group_digits((size_t)(avg_work * load_balance_threshold)));
     }
   }
 
@@ -2459,20 +2460,20 @@ void Iocgns::Utils::decompose_model(std::vector<Iocgns::StructuredZoneData *> &z
 
   if (verbose) {
     if (rank == 0) {
-      fmt::print(Ioss::DEBUG(),
+      fmt::print(Ioss::DebugOut(),
                  "========================================================================\n");
-      fmt::print(Ioss::DEBUG(), "Pre-Splitting: (Average = {:L}, LB Threshold = {}\n",
-                 (size_t)avg_work, load_balance_threshold);
+      fmt::print(Ioss::DebugOut(), "Pre-Splitting: (Average = {}, LB Threshold = {}\n",
+                 fmt::group_digits((size_t)avg_work), load_balance_threshold);
     }
   }
   // Split all blocks where block->work() > avg_work * load_balance_threshold
-  size_t new_zone_id =
+  int new_zone_id =
       Utils::pre_split(zones, avg_work, load_balance_threshold, rank, proc_count, verbose);
 
   // At this point, there should be no zone with block->work() > avg_work * load_balance_threshold
   if (verbose) {
     if (rank == 0) {
-      fmt::print(Ioss::DEBUG(),
+      fmt::print(Ioss::DebugOut(),
                  "========================================================================\n");
     }
   }
@@ -2491,21 +2492,21 @@ void Iocgns::Utils::decompose_model(std::vector<Iocgns::StructuredZoneData *> &z
         exceeds[i] = true;
         px++;
         if (verbose && rank == 0) {
-          fmt::print(Ioss::DEBUG(), "{}",
+          fmt::print(Ioss::DebugOut(), "{}",
                      fmt::format(fg(fmt::color::red),
-                                 "\nProcessor {} work: {:L}, workload ratio: {} (exceeds)", i,
-                                 work_vector[i], workload_ratio));
+                                 "\nProcessor {} work: {}, workload ratio: {} (exceeds)", i,
+                                 fmt::group_digits(work_vector[i]), workload_ratio));
         }
       }
       else {
         if (verbose && rank == 0) {
-          fmt::print(Ioss::DEBUG(), "\nProcessor {} work: {:L}, workload ratio: {}", i,
-                     work_vector[i], workload_ratio);
+          fmt::print(Ioss::DebugOut(), "\nProcessor {} work: {}, workload ratio: {}", i,
+                     fmt::group_digits(work_vector[i]), workload_ratio);
         }
       }
     }
     if (verbose && rank == 0) {
-      fmt::print(Ioss::DEBUG(), "\n\nWorkload threshold exceeded on {} processors.\n", px);
+      fmt::print(Ioss::DebugOut(), "\n\nWorkload threshold exceeded on {} processors.\n", px);
     }
     bool single_zone = zones.size() == 1;
     if (single_zone) {
@@ -2518,14 +2519,14 @@ void Iocgns::Utils::decompose_model(std::vector<Iocgns::StructuredZoneData *> &z
     num_split = 0;
     if (px > 0) {
       auto zone_new(zones);
-      for (auto zone : zones) {
+      for (auto &zone : zones) {
         if (zone->is_active() && exceeds[zone->m_proc]) {
           // Since 'zones' is sorted from most work to least,
           // we just iterate zones and check whether the zone
           // is on a proc where the threshold was exceeded.
           // if so, split the block and set exceeds[proc] to false;
           // Exit the loop when num_split >= px.
-          auto children = zone->split(static_cast<int>(new_zone_id), zone->work() / 2.0, rank, verbose);
+          auto children = zone->split(new_zone_id, zone->work() / 2.0, rank, verbose);
           if (children.first != nullptr && children.second != nullptr) {
             zone_new.push_back(children.first);
             zone_new.push_back(children.second);
@@ -2545,9 +2546,9 @@ void Iocgns::Utils::decompose_model(std::vector<Iocgns::StructuredZoneData *> &z
       auto active = std::count_if(zones.begin(), zones.end(),
                                   [](Iocgns::StructuredZoneData *a) { return a->is_active(); });
       if (rank == 0) {
-        fmt::print(Ioss::DEBUG(), "Number of active zones = {}, average work = {:L}\n", active,
-                   (size_t)avg_work);
-        fmt::print(Ioss::DEBUG(),
+        fmt::print(Ioss::DebugOut(), "Number of active zones = {}, average work = {}\n", active,
+                   fmt::group_digits((size_t)avg_work));
+        fmt::print(Ioss::DebugOut(),
                    "========================================================================\n");
       }
     }
@@ -2587,12 +2588,13 @@ void Iocgns::Utils::assign_zones_to_procs(std::vector<Iocgns::StructuredZoneData
   size_t i = 0;
   for (; i < work_vector.size(); i++) {
     auto &zone   = zones[i];
-    zone->m_proc = static_cast<int>(i);
+    zone->m_proc = i;
     if (verbose) {
-      fmt::print(
-          Ioss::DEBUG(),
-          "Assigning zone '{}' with work {:L} to processor {}. Changing work from {:L} to {:L}\n",
-          zone->m_name, zone->work(), zone->m_proc, work_vector[i], zone->work() + work_vector[i]);
+      fmt::print(Ioss::DebugOut(),
+                 "Assigning zone '{}' with work {} to processor {}. Changing work from {} to {}\n",
+                 zone->m_name, fmt::group_digits(zone->work()), zone->m_proc,
+                 fmt::group_digits(work_vector[i]),
+                 fmt::group_digits(zone->work() + work_vector[i]));
     }
     work_vector[i] += zone->work();
     proc_adam_map.insert(std::make_pair(zone->m_adam->m_zone, zone->m_proc));
@@ -2603,19 +2605,20 @@ void Iocgns::Utils::assign_zones_to_procs(std::vector<Iocgns::StructuredZoneData
 
     // Assign zone to processor with minimum work that does not already have a zone with the same
     // adam zone...
-    ssize_t proc = proc_with_minimum_work(zone, work_vector, proc_adam_map);
+    int proc = proc_with_minimum_work(zone, work_vector, proc_adam_map);
 
     // See if any other zone on this processor has the same adam zone...
     if (proc >= 0) {
-      auto success = proc_adam_map.insert(std::make_pair(zone->m_adam->m_zone, static_cast<int>(proc)));
+      auto success = proc_adam_map.insert(std::make_pair(zone->m_adam->m_zone, proc));
       if (success.second) {
-        zone->m_proc = static_cast<int>(proc);
+        zone->m_proc = proc;
         if (verbose) {
-          fmt::print(Ioss::DEBUG(),
-                     "Assigning zone '{}' with work {:L} to processor {}. Changing work from {:L} "
-                     "to {:L}\n",
-                     zone->m_name, zone->work(), zone->m_proc, work_vector[proc],
-                     zone->work() + work_vector[proc]);
+          fmt::print(Ioss::DebugOut(),
+                     "Assigning zone '{}' with work {} to processor {}. Changing work from {} "
+                     "to {}\n",
+                     zone->m_name, fmt::group_digits(zone->work()), zone->m_proc,
+                     fmt::group_digits(work_vector[proc]),
+                     fmt::group_digits(zone->work() + work_vector[proc]));
         }
         work_vector[proc] += zone->work();
       }
@@ -2633,29 +2636,29 @@ void Iocgns::Utils::assign_zones_to_procs(std::vector<Iocgns::StructuredZoneData
   }
 }
 
-size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones, double avg_work,
-                                double load_balance, int proc_rank, int proc_count, bool verbose)
+int Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones, double avg_work,
+                             double load_balance, int proc_rank, int proc_count, bool verbose)
 {
   auto original_zones(zones); // In case we need to call this again...
 
-  auto   new_zones(zones);
-  size_t new_zone_id = zones.size() + 1;
+  auto new_zones(zones);
+  int  new_zone_id = static_cast<int>(zones.size()) + 1;
 
   // See if can split each zone over a set of procs...
-  double           total_work = 0.0;
   std::vector<int> splits(zones.size());
 
   for (size_t i = 0; i < zones.size(); i++) {
-    auto   zone = zones[i];
-    double work = static_cast<double>(zone->work());
-    total_work += work;
-    if (load_balance <= 1.2) {
-      splits[i] = int(std::ceil(work / avg_work));
+    auto zone = zones[i];
+    if (zone->m_lineOrdinal != 7) {
+      double work = zone->work();
+      if (load_balance <= 1.2) {
+        splits[i] = int(std::ceil(work / avg_work));
+      }
+      else {
+        splits[i] = int(std::round(work / avg_work + 0.2));
+      }
+      splits[i] = splits[i] == 0 ? 1 : splits[i];
     }
-    else {
-      splits[i] = int(std::round(work / avg_work + 0.2));
-    }
-    splits[i] = splits[i] == 0 ? 1 : splits[i];
   }
 
   int  num_splits        = std::accumulate(splits.begin(), splits.end(), 0);
@@ -2670,7 +2673,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
     double min_delta = 1.0e27;
     for (size_t i = 0; i < zones.size(); i++) {
       auto   zone = zones[i];
-      double work = static_cast<double>(zone->work());
+      double work = zone->work();
 
       if (splits[i] == 0) {
         continue;
@@ -2696,7 +2699,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
   if (!adjustment_needed) {
     for (size_t i = 0; i < zones.size(); i++) {
       auto   zone = zones[i];
-      double work = static_cast<double>(zone->work());
+      double work = zone->work();
       if (splits[i] == 0) {
         adaptive_avg = false;
         break;
@@ -2711,8 +2714,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
 
   if (adaptive_avg) {
     for (size_t i = 0; i < zones.size(); i++) {
-      auto zone       = zones[i];
-      int  num_active = 0;
+      auto zone = zones[i];
 
       auto work_average = avg_work;
       int  split_cnt    = splits[i];
@@ -2722,6 +2724,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
 
       std::vector<std::pair<int, Iocgns::StructuredZoneData *>> active;
       active.emplace_back(split_cnt, zone);
+      int num_active = 0;
       do {
         assert(!active.empty());
         split_cnt = active.back().first;
@@ -2739,7 +2742,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
               work_average = zone->work() / (double(split_cnt) / double(max_power_2));
             }
 
-            auto children = zone->split(static_cast<int>(new_zone_id), work_average, proc_rank, verbose);
+            auto children = zone->split(new_zone_id, work_average, proc_rank, verbose);
             if (children.first != nullptr && children.second != nullptr) {
               new_zones.push_back(children.first);
               new_zones.push_back(children.second);
@@ -2758,22 +2761,22 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
     }
   }
   else {
-    for (auto zone : zones) {
-      int num_active = 0;
+    for (auto &zone : zones) {
       if (zone->work() <= max_avg) {
         // This zone is already in `new_zones`; just skip doing anything else with it.
       }
       else {
         std::vector<std::pair<int, Iocgns::StructuredZoneData *>> active;
 
-        double work      = static_cast<double>(zone->work());
-        int    split_cnt = int(work / avg_work);
+        double work       = zone->work();
+        int    split_cnt  = int(work / avg_work);
+        int    num_active = 0;
 
         // Find modulus of work % avg_work and split off that amount
         // which will be < avg_work.
         double mod_work = work - avg_work * split_cnt;
         if (mod_work > max_avg - avg_work) {
-          auto children = zone->split(static_cast<int>(new_zone_id), mod_work, proc_rank, verbose);
+          auto children = zone->split(new_zone_id, mod_work, proc_rank, verbose);
           if (children.first != nullptr && children.second != nullptr) {
             new_zones.push_back(children.first);
             new_zones.push_back(children.second);
@@ -2811,7 +2814,7 @@ size_t Iocgns::Utils::pre_split(std::vector<Iocgns::StructuredZoneData *> &zones
               if (max_power_2 == split_cnt) {
                 max_power_2 /= 2;
               }
-              auto children = zone->split(static_cast<int>(new_zone_id), work_average, proc_rank, verbose);
+              auto children = zone->split(new_zone_id, work_average, proc_rank, verbose);
               if (children.first != nullptr && children.second != nullptr) {
                 new_zones.push_back(children.first);
                 new_zones.push_back(children.second);
@@ -2869,13 +2872,13 @@ std::vector<Iocgns::ZoneBC> Iocgns::Utils::parse_zonebc_sideblocks(int cgns_file
   zonebc.reserve(num_bc);
 
   for (int i = 0; i < num_bc; i++) {
-    char              boco_name[CGNS_MAX_NAME_LENGTH + 1];
-    CGNS_ENUMT(BCType_t)       boco_type;
+    char boco_name[CGNS_MAX_NAME_LENGTH + 1];
+    CGNS_ENUMT(BCType_t) boco_type;
     CGNS_ENUMT(PointSetType_t) ptset_type;
-    cgsize_t          num_pnts;
-    cgsize_t          normal_list_size; // ignore
-    CGNS_ENUMT(DataType_t)     normal_data_type; // ignore
-    int               num_dataset;      // ignore
+    cgsize_t num_pnts;
+    cgsize_t normal_list_size;               // ignore
+    CGNS_ENUMT(DataType_t) normal_data_type; // ignore
+    int num_dataset;                         // ignore
     CGCHECK(cg_boco_info(cgns_file_ptr, base, zone, i + 1, boco_name, &boco_type, &ptset_type,
                          &num_pnts, nullptr, &normal_list_size, &normal_data_type, &num_dataset));
 
@@ -2897,8 +2900,7 @@ std::vector<Iocgns::ZoneBC> Iocgns::Utils::parse_zonebc_sideblocks(int cgns_file
 }
 
 #ifdef CG_BUILD_HDF5
-// xxx(kitware)
-// extern "C" int H5get_libversion(unsigned *, unsigned *, unsigned *);
+/* extern "C" int H5get_libversion(unsigned *, unsigned *, unsigned *); */
 #endif
 
 std::string Iocgns::Utils::show_config()
@@ -2926,12 +2928,11 @@ std::string Iocgns::Utils::show_config()
   fmt::print(config, "\t\tParallel NOT enabled\n");
 #endif
 #if CG_BUILD_HDF5
-  // xxx(kitware)
-  // unsigned major;
-  // unsigned minor;
-  // unsigned release;
-  // H5get_libversion(&major, &minor, &release);
-  // fmt::print(config, "\t\tHDF5 enabled ({}.{}.{})\n", major, minor, release);
+  unsigned major;
+  unsigned minor;
+  unsigned release;
+  H5get_libversion(&major, &minor, &release);
+  fmt::print(config, "\t\tHDF5 enabled ({}.{}.{})\n", major, minor, release);
 #else
 #error "Not defined..."
 #endif

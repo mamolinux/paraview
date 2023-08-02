@@ -52,39 +52,28 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkRenderingOpenXRModule.h" // For export macro
 #include "vtkVRRenderWindow.h"
 
-#include "vtkEventData.h"
-#include "vtkOpenGLHelper.h"
-#include "vtkOpenXR.h"
-#include "vtkVRRay.h"
+#include "vtkEventData.h" // for method sig
 
-#include <array>  // array
-#include <vector> // vector
+#include <array> // array
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMatrix4x4;
-class vtkVRModel;
 
 class VTKRENDERINGOPENXR_EXPORT vtkOpenXRRenderWindow : public vtkVRRenderWindow
 {
 public:
   static vtkOpenXRRenderWindow* New();
   vtkTypeMacro(vtkOpenXRRenderWindow, vtkVRRenderWindow);
-  void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
    * Create an interactor to control renderers in this window.
    */
-  vtkRenderWindowInteractor* MakeRenderWindowInteractor() override;
+  VTK_NEWINSTANCE vtkRenderWindowInteractor* MakeRenderWindowInteractor() override;
 
   /**
    * Add a renderer to the list of renderers.
    */
   void AddRenderer(vtkRenderer*) override;
-
-  /**
-   * Free up any graphics resources associated with this window
-   * a value of nullptr means the context may already be destroyed
-   */
-  void ReleaseGraphicsResources(vtkWindow*) override;
 
   /**
    * Update the system, if needed, due to stereo rendering. For some stereo
@@ -109,9 +98,7 @@ public:
    * application's rendering. Avoiding round trip.
    */
   void Render() override;
-  //@}
 
-  //@{
   /**
    * Initialize the rendering window.  This will setup all system-specific
    * resources.  This method and Finalize() must be symmetric and it
@@ -144,58 +131,20 @@ public:
    */
   vtkTypeBool GetEventPending() override { return 0; }
 
-  bool GetPoseMatrixWorldFromDevice(
-    vtkEventDataDevice device, vtkMatrix4x4* poseMatrixWorld) override;
-
-  //@{
-  /*
-   * Convert a device pose to pose matrices
-   * \param poseMatrixPhysical Optional output pose matrix in physical space
-   * \param poseMatrixWorld    Optional output pose matrix in world space
-   */
-  void ConvertOpenXRPoseToMatrices(const XrPosef& xrPose, vtkMatrix4x4* poseMatrixWorld,
-    vtkMatrix4x4* poseMatrixPhysical = nullptr);
-  //@}
-
-  //@{
-  /*
-   * Convert a device pose to a world coordinate position and orientation
-   * \param pos  Output world position
-   * \param wxyz Output world orientation quaternion
-   * \param ppos Output physical position
-   * \param wdir Output world view direction (-Z)
-   */
-  void ConvertOpenXRPoseToWorldCoordinates(
-    const XrPosef& xrPose, double pos[3], double wxyz[4], double ppos[3], double wdir[3]);
-  //@}
-
-  //@{
-  /*
-   * Get the index corresponding to this EventDataDevice
-   */
-  uint32_t GetTrackedDeviceIndexForDevice(vtkEventDataDevice dev, uint32_t index = 0) override;
-  //@}
-
-  //@{
-  /*
-   * Get the OpenXRModel corresponding to the device index.
-   */
-  vtkVRModel* GetTrackedDeviceModel(uint32_t idx) override;
-  //@}
-
-  //@{
-  /**
-   * True if the window has been initialized successfully.
-   */
-  vtkGetMacro(Initialized, bool);
-  //@}
-
-  //@{
   /**
    * Set the active state (active: true / inactive: false) of the specified hand.
    */
   void SetModelActiveState(const int hand, bool state) { this->ModelsActiveState[hand] = state; }
-  //@}
+
+  uint32_t GetDeviceHandleForOpenXRHandle(uint32_t index);
+  vtkEventDataDevice GetDeviceForOpenXRHandle(uint32_t ohandle);
+
+  /**
+   * Update the HMD pose based on hardware pose and physical to world transform.
+   * VR camera properties are directly modified based on physical to world to
+   * simulate \sa PhysicalTranslation, \sa PhysicalScale, etc.
+   */
+  void UpdateHMDMatrixPose() override;
 
 protected:
   vtkOpenXRRenderWindow();
@@ -207,12 +156,11 @@ protected:
   bool BindTextureToFramebuffer(FramebufferDesc& framebufferDesc);
   void RenderFramebuffer(FramebufferDesc& framebufferDesc);
 
-  void RenderOneEye(const uint32_t eye);
+  virtual void RenderOneEye(uint32_t eye);
 
   void RenderModels();
 
-  // Controller models
-  std::array<vtkSmartPointer<vtkVRModel>, 2> Models;
+  vtkNew<vtkMatrix4x4> TempMatrix4x4;
 
   // Store if a model is active or not here as openxr do not have a concept
   // of active/inactive controller
@@ -223,5 +171,6 @@ private:
   void operator=(const vtkOpenXRRenderWindow&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkOpenXRRenderWindow.h

@@ -37,6 +37,7 @@
 #include "vtkSmartPointer.h"
 #include "vtkTable.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQtRecordView);
 
 //------------------------------------------------------------------------------
@@ -108,7 +109,7 @@ void vtkQtRecordView::Update()
   this->LastMTime = this->GetMTime();
   this->CurrentSelectionMTime = s->GetMTime();
 
-  vtkStdString html;
+  std::string html;
   if (!rep)
   {
     this->TextWidget->setHtml(html.c_str());
@@ -162,3 +163,4 @@ void vtkQtRecordView::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

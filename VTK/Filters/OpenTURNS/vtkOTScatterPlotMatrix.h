@@ -32,6 +32,7 @@
 #include "vtkScatterPlotMatrix.h"
 #include "vtkSmartPointer.h" // For SmartPointer
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOTDensityMap;
 class vtkScalarsToColors;
 
@@ -88,11 +89,12 @@ private:
 
   class DensityMapSettings;
   std::map<int, DensityMapSettings*> DensityMapsSettings;
-  typedef std::map<std::pair<vtkStdString, vtkStdString>, vtkSmartPointer<vtkOTDensityMap>>
+  typedef std::map<std::pair<std::string, std::string>, vtkSmartPointer<vtkOTDensityMap>>
     DensityMapCacheMap;
   DensityMapCacheMap DensityMapCache;
 
   vtkSmartPointer<vtkScalarsToColors> TransferFunction;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkOTScatterPlotMatrix_h

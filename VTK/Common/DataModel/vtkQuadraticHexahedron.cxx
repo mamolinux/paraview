@@ -25,6 +25,7 @@
 #include "vtkQuadraticEdge.h"
 #include "vtkQuadraticQuad.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadraticHexahedron);
 
 //------------------------------------------------------------------------------
@@ -941,7 +942,7 @@ void vtkQuadraticHexahedron::InterpolationDerivs(const double pcoords[3], double
   derivs[58] = -0.5 * t * rp * sp;
   derivs[59] = -0.5 * t * rm * sp;
 
-  // we compute derivatives in in [-1; 1] but we need them in [ 0; 1]
+  // we compute derivatives in [-1; 1] but we need them in [ 0; 1]
   for (int i = 0; i < 60; i++)
     derivs[i] *= 2;
 }
@@ -992,3 +993,4 @@ void vtkQuadraticHexahedron::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalars:\n";
   this->Scalars->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

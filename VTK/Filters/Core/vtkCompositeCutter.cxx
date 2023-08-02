@@ -32,11 +32,11 @@
 #include "vtkPolyData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-#include "vtkObjectFactory.h"
 #include "vtkSmartPointer.h"
 #include <cassert>
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCompositeCutter);
 
 #ifdef DEBUGME
@@ -127,7 +127,7 @@ int vtkCompositeCutter::RequestUpdateExtent(
       }
     }
     PRINT("Cutter demand " << intersected.size() << " blocks");
-    inInfo->Set(vtkCompositeDataPipeline::UPDATE_COMPOSITE_INDICES(), &intersected[0],
+    inInfo->Set(vtkCompositeDataPipeline::UPDATE_COMPOSITE_INDICES(), intersected.data(),
       static_cast<int>(intersected.size()));
   }
   return 1;
@@ -146,6 +146,7 @@ int vtkCompositeCutter::RequestData(
   }
 
   vtkNew<vtkAppendPolyData> append;
+  append->SetContainerAlgorithm(this);
   int numObjects(0);
 
   using Opts = vtk::CompositeDataSetOptions;
@@ -172,3 +173,4 @@ void vtkCompositeCutter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

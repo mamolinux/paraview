@@ -50,6 +50,7 @@
 
 #include <string> // for std::string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkDataSet;
 class vtkDoubleArray;
@@ -138,7 +139,7 @@ public:
   virtual void SetCamera(vtkIdType vtkNotUsed(camIndex)) {}
 
   /**
-   * Get temporal informations for the currently enabled animations.
+   * Get temporal information for the currently enabled animations.
    * the three return arguments can be defined or not.
    * Return true in case of success, false otherwise.
    */
@@ -175,4 +176,5 @@ private:
   void operator=(const vtkImporter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -31,6 +31,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkSystemIncludes.h"
 #include <atomic> // For threaded bounding box computation
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPoints;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkBoundingBox
@@ -78,14 +79,28 @@ public:
    * Compute the bounding box from an array of vtkPoints. It uses a fast
    * (i.e., threaded) path when possible. The second signature (with point
    * uses) only considers points with ptUses[i] != 0 in the bounds
-   * calculation. The non-static ComputeBounds() methods update the current
-   * bounds of an instance of this class.
+   * calculation. The third signature uses point ids.
+   * The non-static ComputeBounds() methods update the current bounds of an instance of this class.
    */
   static void ComputeBounds(vtkPoints* pts, double bounds[6]);
   static void ComputeBounds(vtkPoints* pts, const unsigned char* ptUses, double bounds[6]);
   static void ComputeBounds(
     vtkPoints* pts, const std::atomic<unsigned char>* ptUses, double bounds[6]);
-  void ComputeBounds(vtkPoints* pts) { this->ComputeBounds(pts, (unsigned char*)nullptr); }
+  static void ComputeBounds(
+    vtkPoints* pts, const long long* ptIds, long long numPointIds, double bounds[6]);
+  static void ComputeBounds(vtkPoints* pts, const long* ptIds, long numPointIds, double bounds[6]);
+  static void ComputeBounds(vtkPoints* pts, const int* ptIds, int numPointIds, double bounds[6]);
+  void ComputeBounds(vtkPoints* pts)
+  {
+    double bds[6];
+    vtkBoundingBox::ComputeBounds(pts, bds);
+    this->MinPnt[0] = bds[0];
+    this->MinPnt[1] = bds[2];
+    this->MinPnt[2] = bds[4];
+    this->MaxPnt[0] = bds[1];
+    this->MaxPnt[1] = bds[3];
+    this->MaxPnt[2] = bds[5];
+  }
   void ComputeBounds(vtkPoints* pts, unsigned char* ptUses)
   {
     double bds[6];
@@ -281,14 +296,18 @@ public:
   /**
    * Expand the bounding box. Inflate(delta) expands by delta on each side,
    * the box will grow by 2*delta in x, y, and z. Inflate(dx,dy,dz) expands
-   * by the given amounts in each of the x, y, z directions. Finally,
-   * Inflate() expands the bounds so that it has non-zero volume. Edges that
-   * are inflated are adjusted 1% of the longest edge. Or if an edge is
-   * zero length, the bounding box is inflated by 1 unit in that direction.
+   * by the given amounts in each of the x, y, z directions.  Inflate()
+   * expands the bounds so that it has non-zero volume. Sides that are
+   * inflated are adjusted by 1% of the longest edge. Or if an edge is zero
+   * length, the bounding box is inflated by 1 unit in that direction.
+   * Finally, InflateSlice(delta) will expand any side of the bounding box by
+   * +/- delta if that side has length <2*delta (i.e., it is a slice as
+   * measured by the user-specified delta)).
    */
   void Inflate(double delta);
   void Inflate(double deltaX, double deltaY, double deltaZ);
   void Inflate();
+  void InflateSlice(double delta);
   ///@}
 
   ///@{
@@ -563,5 +582,6 @@ inline void vtkBoundingBox::GetCorner(int corner, double p[3]) const
   p[2] = pts[iz][2];
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkBoundingBox.h

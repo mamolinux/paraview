@@ -42,14 +42,20 @@ set(classes
   vtkCheckerboardRepresentation
   vtkCheckerboardWidget
   vtkClosedSurfacePointPlacer
+  vtkCompassRepresentation
+  vtkCompassWidget
   vtkConstrainedPointHandleRepresentation
   vtkContinuousValueWidget
   vtkContinuousValueWidgetRepresentation
   vtkContourLineInterpolator
   vtkContourRepresentation
   vtkContourWidget
+  vtkCoordinateFrameRepresentation
+  vtkCoordinateFrameWidget
   vtkCurveRepresentation
   vtkDijkstraImageContourLineInterpolator
+  vtkDisplaySizedImplicitPlaneWidget
+  vtkDisplaySizedImplicitPlaneRepresentation
   vtkDistanceRepresentation
   vtkDistanceRepresentation2D
   vtkDistanceRepresentation3D
@@ -158,3 +164,4 @@ set(classes
 
 vtk_module_add_module(VTK::InteractionWidgets
   CLASSES ${classes})
+vtk_add_test_mangling(VTK::InteractionWidgets)

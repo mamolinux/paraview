@@ -32,6 +32,7 @@
 #include <cfloat>
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractSurface);
 
 //------------------------------------------------------------------------------
@@ -392,7 +393,6 @@ public:
       for (; slice < end; ++slice)
       {
         // It's possible to skip entire slices if there is nothing to generate
-        if (true)
         //          if ( eMD1[3] > eMD0[3] ) //there are triangle primitives!
         {
           for (row = 0, rowPtr = slicePtr; row < this->Algo->Dims[1] - 1; ++row)
@@ -449,7 +449,7 @@ vtkExtractSurfaceAlgorithm<T>::vtkExtractSurfaceAlgorithm()
   int i, j, k, l, ii, eCase, index, numTris;
   static const int vertMap[8] = { 0, 1, 3, 2, 4, 5, 7, 6 };
   static const int CASE_MASK[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
-  EDGE_LIST* edge;
+  int* edge;
   vtkMarchingCubesTriangleCases* triCase;
   unsigned char* edgeCase;
 
@@ -1425,3 +1425,4 @@ void vtkExtractSurface::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Compute Normals: " << (this->ComputeNormals ? "On\n" : "Off\n");
   os << indent << "Compute Gradients: " << (this->ComputeGradients ? "On\n" : "Off\n");
 }
+VTK_ABI_NAMESPACE_END

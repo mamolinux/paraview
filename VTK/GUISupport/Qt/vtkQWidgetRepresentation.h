@@ -18,17 +18,20 @@
  *
  * This class renders a QWidget as a simple vtkPlaneSource with a vtkTexture
  * that contains a vtkQWidgetTexture which imports the OpenGL texture handle
- * from Qt into the vtk scene. Qt and VTK may need to be useing the same
+ * from Qt into the vtk scene. Qt and VTK may need to be using the same
  * graphics context.
  */
 
 #ifndef vtkQWidgetRepresentation_h
 #define vtkQWidgetRepresentation_h
 
+#include "vtkDeprecation.h"        // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkGUISupportQtModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
 class QWidget;
+
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkCellPicker;
 class vtkOpenGLTexture;
@@ -63,7 +66,7 @@ public:
    * Satisfies the superclass API.  This will change the state of the widget
    * to match changes that have been made to the underlying PolyDataSource
    */
-  void UpdatePlacement(void);
+  void UpdatePlacement();
 
   ///@{
   /**
@@ -88,11 +91,15 @@ public:
   ///@}
 
   // Manage the state of the widget
-  enum _InteractionState
+  enum InteractionStateType
   {
     Outside = 0,
     Inside
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
   ///@{
   /**
@@ -151,4 +158,5 @@ private:
   void operator=(const vtkQWidgetRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

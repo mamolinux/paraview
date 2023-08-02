@@ -27,6 +27,7 @@
 // Create a vtkViewport with a black background, a white ambient light,
 // two-sided lighting turned on, a viewport of (0,0,1,1), and backface culling
 // turned off.
+VTK_ABI_NAMESPACE_BEGIN
 vtkViewport::vtkViewport()
 {
   this->VTKWindow = nullptr;
@@ -93,6 +94,10 @@ vtkViewport::vtkViewport()
 
   this->Props = vtkPropCollection::New();
   this->Actors2D = vtkActor2DCollection::New();
+
+  this->LastComputeAspectSize.fill(-1);
+  this->LastComputeAspectVPort.fill(-1);
+  this->LastComputeAspectPixelAspect.fill(-1);
 }
 
 //------------------------------------------------------------------------------
@@ -730,6 +735,23 @@ vtkAssemblyPath* vtkViewport::PickPropFrom(double selectionX1, double selectionY
 }
 
 //------------------------------------------------------------------------------
+vtkAssemblyPath* vtkViewport::PickPropFrom(double selectionX, double selectionY,
+  vtkPropCollection* pickfrom, int fieldAssociation, vtkSmartPointer<vtkSelection> sel)
+{
+  this->PickFromProps = pickfrom;
+  return this->PickProp(selectionX, selectionY, fieldAssociation, sel);
+}
+
+//------------------------------------------------------------------------------
+vtkAssemblyPath* vtkViewport::PickPropFrom(double selectionX1, double selectionY1,
+  double selectionX2, double selectionY2, vtkPropCollection* pickfrom, int fieldAssociation,
+  vtkSmartPointer<vtkSelection> sel)
+{
+  this->PickFromProps = pickfrom;
+  return this->PickProp(selectionX1, selectionY1, selectionX2, selectionY2, fieldAssociation, sel);
+}
+
+//------------------------------------------------------------------------------
 // This complicated method determines the size of the current tile in pixels
 // this is useful in computeing the actual aspcet ration of the current tile
 void vtkViewport::GetTiledSize(int* usize, int* vsize)
@@ -796,3 +818,4 @@ void vtkViewport::GetTiledSizeAndOrigin(int* usize, int* vsize, int* lowerLeftU,
     *vsize = 0;
   }
 }
+VTK_ABI_NAMESPACE_END

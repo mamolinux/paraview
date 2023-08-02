@@ -35,6 +35,7 @@
 //============================================================================
 
 //----------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkFileSeriesHelper::vtkTimeInformation::vtkTimeInformation()
   : TimeRange(0, 0)
   , TimeRangeValid(false)
@@ -72,7 +73,7 @@ vtkFileSeriesHelper::vtkTimeInformation::vtkTimeInformation(vtkInformation* info
     this->TimeSteps.resize(info->Length(vtkStreamingDemandDrivenPipeline::TIME_STEPS()));
     if (!this->TimeSteps.empty())
     {
-      info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->TimeSteps[0]);
+      info->Get(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->TimeSteps.data());
     }
   }
 }
@@ -418,7 +419,7 @@ void vtkFileSeriesHelper::FillTimeInformation(vtkInformation* info) const
   }
   if (!this->AggregatedTimeSteps.empty())
   {
-    info->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->AggregatedTimeSteps[0],
+    info->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->AggregatedTimeSteps.data(),
       static_cast<int>(this->AggregatedTimeSteps.size()));
   }
   else
@@ -444,7 +445,7 @@ std::vector<std::string> vtkFileSeriesHelper::GetActiveFiles(vtkInformation* out
     if (!this->AggregatedTimeSteps.empty())
     {
       tindex = vtkFileSeriesHelperNS::GetTimeStepIndex(
-        time, &this->AggregatedTimeSteps[0], static_cast<int>(this->AggregatedTimeSteps.size()));
+        time, this->AggregatedTimeSteps.data(), static_cast<int>(this->AggregatedTimeSteps.size()));
     }
   }
 
@@ -473,7 +474,7 @@ std::vector<std::string> vtkFileSeriesHelper::GetActiveFiles(vtkInformation* out
     }
   }
 
-  if (this->PartitionedFiles == false)
+  if (!this->PartitionedFiles)
   {
     // This means the file series is a temporal file series. If so,
     // all files providing the timestep requested are processed by the current
@@ -544,3 +545,4 @@ void vtkFileSeriesHelper::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Controller: " << this->Controller << endl;
   os << indent << "IgnoreReaderTime: " << this->IgnoreReaderTime << endl;
 }
+VTK_ABI_NAMESPACE_END

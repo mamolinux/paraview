@@ -20,6 +20,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkPExtractHistogram2D.h"
 
 #include "vtkDataArray.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkImageData.h"
@@ -29,6 +30,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkPointData.h"
 #include "vtkTable.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPExtractHistogram2D);
 vtkCxxSetObjectMacro(vtkPExtractHistogram2D, Controller, vtkMultiProcessController);
 //------------------------------------------------------------------------------
@@ -110,13 +112,14 @@ void vtkPExtractHistogram2D::Learn(
   primaryTab->AddColumn(outImage->GetPointData()->GetScalars());
 }
 
-int vtkPExtractHistogram2D::ComputeBinExtents(vtkDataArray* col1, vtkDataArray* col2)
+int vtkPExtractHistogram2D::ComputeBinExtents(
+  vtkDataSetAttributes* rowData, vtkDataArray* col1, vtkDataArray* col2)
 {
   if (!this->Controller || this->Controller->GetNumberOfProcesses() <= 1 ||
     this->UseCustomHistogramExtents)
   {
     // Nothing extra to do for single process.
-    return this->Superclass::ComputeBinExtents(col1, col2);
+    return this->Superclass::ComputeBinExtents(rowData, col1, col2);
   }
 
   vtkCommunicator* comm = this->Controller->GetCommunicator();
@@ -129,7 +132,7 @@ int vtkPExtractHistogram2D::ComputeBinExtents(vtkDataArray* col1, vtkDataArray* 
   // have everyone compute their own bin extents
   double myRange[4] = { VTK_DOUBLE_MAX, VTK_DOUBLE_MIN, VTK_DOUBLE_MAX, VTK_DOUBLE_MIN };
   double allRange[4] = { VTK_DOUBLE_MAX, VTK_DOUBLE_MIN, VTK_DOUBLE_MAX, VTK_DOUBLE_MIN };
-  if (this->Superclass::ComputeBinExtents(col1, col2))
+  if (this->Superclass::ComputeBinExtents(rowData, col1, col2))
   {
     double* r = this->GetHistogramExtents();
     myRange[0] = r[0];
@@ -155,3 +158,4 @@ int vtkPExtractHistogram2D::ComputeBinExtents(vtkDataArray* col1, vtkDataArray* 
   r[3] = allRange[3];
   return 1;
 }
+VTK_ABI_NAMESPACE_END

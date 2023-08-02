@@ -27,6 +27,7 @@ set(classes
   Ioss_Beam3
   Ioss_Beam4
   Ioss_Blob
+  Ioss_ChainGenerator
   Ioss_CommSet
   Ioss_Compare
   Ioss_CompositeVariableType
@@ -43,6 +44,7 @@ set(classes
   Ioss_EdgeBlock
   Ioss_EdgeSet
   Ioss_ElementBlock
+  Ioss_ElementPermutation
   Ioss_ElementSet
   Ioss_ElementTopology
   Ioss_EntityBlock
@@ -53,6 +55,7 @@ set(classes
   Ioss_Field
   Ioss_FieldManager
   Ioss_FileInfo
+  Ioss_Getline
   Ioss_GetLongOpt
   Ioss_GroupingEntity
   Ioss_Hex16
@@ -61,6 +64,7 @@ set(classes
   Ioss_Hex32
   Ioss_Hex64
   Ioss_Hex8
+  Ioss_Hex9
   Ioss_Initializer
   Ioss_IOFactory
   Ioss_Map
@@ -170,9 +174,8 @@ set(classes
 if (SEACAS_HAVE_MPI)
   list(APPEND classes
     Ioss_Decomposition
-    # For now, we don't support MPI-enabled CGNS.
-    # cgns/Iocgns_DecompositionData
-    # cgns/Iocgns_ParallelDatabaseIO
+    cgns/Iocgns_DecompositionData
+    cgns/Iocgns_ParallelDatabaseIO
     exodus/Ioex_DecompositionData
     exodus/Ioex_ParallelDatabaseIO)
 endif ()
@@ -184,19 +187,10 @@ foreach (class IN LISTS classes)
   list(APPEND headers "${class}.h")
 endforeach ()
 
-set(c_sources
-  Ioss_Getline)
-
-foreach (c_source IN LISTS c_sources)
-  list(APPEND sources "${c_source}.c")
-  list(APPEND headers "${c_source}.h")
-endforeach ()
-
 list(APPEND sources
   transform/Iotr_Factory.C)
 
 list(APPEND headers
-  catch.hpp
   bhopscotch_map.h
   bhopscotch_set.h
   hopscotch_growth_policy.h
@@ -340,6 +334,16 @@ list(APPEND headers
   robin_map.h
   robin_set.h
   tokenize.h
+
+  "${CMAKE_CURRENT_BINARY_DIR}/ioss_export.h"
+  iocgns_export.h
+  ioex_export.h
+  iogn_export.h
+  iogs_export.h
+  iohb_export.h
+  ionit_export.h
+  iotr_export.h
+
   vtk_ioss_mangle.h)
 
 vtk_module_find_package(PACKAGE Threads)
@@ -362,9 +366,11 @@ vtk_module_definitions(VTK::ioss
 vtk_module_link(VTK::ioss
   PRIVATE
     Threads::Threads)
-vtk_module_include(VTK::ioss
-  PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/private_copy_fmt")
+
+include(GenerateExportHeader)
+generate_export_header(ioss
+  EXPORT_MACRO_NAME IOSS_EXPORT
+  EXPORT_FILE_NAME ioss_export.h)
 
 # for GetProcessMemoryInfo
 if (MINGW)

@@ -34,6 +34,7 @@
 #include <vector>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 class vtkLSDynaPartCollection::LSDynaPartStorage
 {
 protected:
@@ -871,11 +872,7 @@ namespace
 // we use both to enforce better weak ordering
 bool sortPartsOnGlobalIds(const vtkLSDynaPart* p1, const vtkLSDynaPart* p2)
 {
-  if (p1->GetMaxGlobalPointId() < p2->GetMaxGlobalPointId())
-  {
-    return true;
-  }
-  return false;
+  return p1->GetMaxGlobalPointId() < p2->GetMaxGlobalPointId();
 }
 }
 
@@ -947,3 +944,4 @@ void vtkLSDynaPartCollection::FillPointProperty(const vtkIdType& numTuples,
   }
   p->Fam.SkipWords(numPointsToSkipEnd * numComps);
 }
+VTK_ABI_NAMESPACE_END

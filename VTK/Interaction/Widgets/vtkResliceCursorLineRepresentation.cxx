@@ -48,6 +48,7 @@
 
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkResliceCursorLineRepresentation);
 
 //------------------------------------------------------------------------------
@@ -56,7 +57,7 @@ vtkResliceCursorLineRepresentation::vtkResliceCursorLineRepresentation()
   this->ResliceCursorActor = vtkResliceCursorActor::New();
 
   this->Picker = vtkResliceCursorPicker::New();
-  this->Picker->SetTolerance(0.025);
+  this->ApplyTolerance();
 
   this->MatrixReslice = vtkMatrix4x4::New();
   this->MatrixView = vtkMatrix4x4::New();
@@ -111,9 +112,9 @@ int vtkResliceCursorLineRepresentation::ComputeInteractionState(int X, int Y, in
   this->Picker->SetResliceCursorAlgorithm(this->ResliceCursorActor->GetCursorAlgorithm());
   int picked = this->Picker->Pick(X, Y, 0, this->Renderer);
 
-  const bool pickedAxis1 = this->Picker->GetPickedAxis1() ? true : false;
-  const bool pickedAxis2 = this->Picker->GetPickedAxis2() ? true : false;
-  const bool pickedCenter = this->Picker->GetPickedCenter() ? true : false;
+  const bool pickedAxis1 = this->Picker->GetPickedAxis1() != 0;
+  const bool pickedAxis2 = this->Picker->GetPickedAxis2() != 0;
+  const bool pickedCenter = this->Picker->GetPickedCenter() != 0;
   if (picked)
   {
     this->Picker->GetPickPosition(this->StartPickPosition);
@@ -327,7 +328,7 @@ double vtkResliceCursorLineRepresentation ::RotateAxis(double e[2], int axis)
   vtkMath::Normalize(lastVector);
   vtkMath::Normalize(currVector);
 
-  // compute the angle betweem both vectors. This is the amount to
+  // compute the angle between both vectors. This is the amount to
   // rotate by.
   double angle = acos(vtkMath::Dot(lastVector, currVector));
   double crossVector[3];
@@ -424,11 +425,16 @@ void vtkResliceCursorLineRepresentation::BuildRepresentation()
     (this->Renderer && this->Renderer->GetVTKWindow() &&
       this->Renderer->GetVTKWindow()->GetMTime() > this->BuildTime))
   {
-
+    this->Superclass::BuildRepresentation();
     this->BuildTime.Modified();
   }
 
-  this->Superclass::BuildRepresentation();
+  if (this->Renderer)
+  {
+    const int planeOrientation = this->GetCursorAlgorithm()->GetReslicePlaneNormal();
+    double* viewUp = this->GetResliceCursor()->GetViewUp(planeOrientation);
+    this->Renderer->GetActiveCamera()->GetViewUp(viewUp);
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -469,35 +475,27 @@ void vtkResliceCursorLineRepresentation::SetUserMatrix(vtkMatrix4x4* m)
 }
 
 //------------------------------------------------------------------------------
+void vtkResliceCursorLineRepresentation::SetTolerance(int t)
+{
+  this->Superclass::SetTolerance(t);
+  this->ApplyTolerance();
+}
+
+//------------------------------------------------------------------------------
+void vtkResliceCursorLineRepresentation::ApplyTolerance()
+{
+  // Tolerance is clamped to 100 in superclass. Picker expects tolerance values
+  // between 0.0 and 1.0 (fraction of the window size)
+  // dividing by 200.0 to allow specifying tolerance smaller than 0.01
+  this->Picker->SetTolerance(this->Tolerance / 200.0);
+}
+
+//------------------------------------------------------------------------------
 int vtkResliceCursorLineRepresentation ::RenderOpaqueGeometry(vtkViewport* viewport)
 {
   this->BuildRepresentation();
 
-  const int normalAxis = this->ResliceCursorActor->GetCursorAlgorithm()->GetReslicePlaneNormal();
-
-  // When the reslice plane is changed, update the camera to look at the
-  // normal to the reslice plane always.
-
-  double fp[3], cp[3], n[3];
-  this->Renderer->GetActiveCamera()->GetFocalPoint(fp);
-  this->Renderer->GetActiveCamera()->GetPosition(cp);
-  this->GetResliceCursor()->GetPlane(normalAxis)->GetNormal(n);
-
-  const double d = sqrt(vtkMath::Distance2BetweenPoints(cp, fp));
-  double newCamPos[3] = { fp[0] + (d * n[0]), fp[1] + (d * n[1]), fp[2] + (d * n[2]) };
-  this->Renderer->GetActiveCamera()->SetPosition(newCamPos);
-
-  // intersect with the plane to get updated focal point
-  double intersectionPos[3], t;
-  this->GetResliceCursor()
-    ->GetPlane(normalAxis)
-    ->IntersectWithLine(fp, newCamPos, t, intersectionPos);
-  this->Renderer->GetActiveCamera()->SetFocalPoint(intersectionPos);
-
-  // Don't clip away any part of the data.
-  this->Renderer->ResetCameraClippingRange();
-
-  // Now Render all the actors.
+  // Render all the actors.
 
   int count = 0;
   if (this->TexturePlaneActor->GetVisibility() && !this->UseImageActor)
@@ -608,3 +606,4 @@ void vtkResliceCursorLineRepresentation::PrintSelf(ostream& os, vtkIndent indent
   // this->StartPickPosition;
   // this->StartCenterPosition;
 }
+VTK_ABI_NAMESPACE_END

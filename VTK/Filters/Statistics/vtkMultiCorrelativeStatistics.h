@@ -81,6 +81,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkFiltersStatisticsModule.h" // For export macro
 #include "vtkStatisticsAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDoubleArray;
 class vtkMultiBlockDataSet;
 class vtkOrderStatistics;
@@ -109,9 +110,25 @@ public:
   vtkBooleanMacro(MedianAbsoluteDeviation, bool);
   ///@}
 
+  ///@{
+  /** If there is a ghost array in the input, then ghosts matching `GhostsToSkip` mask
+   * will be skipped. It is set to 0xff by default (every ghosts types are skipped).
+   *
+   * @sa
+   * vtkDataSetAttributes
+   * vtkFieldData
+   * vtkPointData
+   * vtkCellData
+   */
+  vtkSetMacro(GhostsToSkip, unsigned char);
+  vtkGetMacro(GhostsToSkip, unsigned char);
+  ///@}
+
 protected:
   vtkMultiCorrelativeStatistics();
   ~vtkMultiCorrelativeStatistics() override;
+
+  int RequestData(vtkInformation*, vtkInformationVector**, vtkInformationVector*) override;
 
   /**
    * Execute the calculations required by the Learn option.
@@ -152,9 +169,17 @@ protected:
 
   bool MedianAbsoluteDeviation;
 
+  /**
+   * Storing the number of ghosts in the input to avoid computing this value multiple times.
+   */
+  vtkIdType NumberOfGhosts;
+
+  unsigned char GhostsToSkip;
+
 private:
   vtkMultiCorrelativeStatistics(const vtkMultiCorrelativeStatistics&) = delete;
   void operator=(const vtkMultiCorrelativeStatistics&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

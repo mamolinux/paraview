@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkRenderWindow.h"
 
 #include "vtkCamera.h"
@@ -38,6 +35,7 @@
 #include <utility> // for std::swap
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkRenderWindow);
 
 // Construct an instance of  vtkRenderWindow with its screen size
@@ -185,6 +183,20 @@ void vtkRenderWindow::SetInteractor(vtkRenderWindowInteractor* rwi)
       }
     }
   }
+}
+
+void vtkRenderWindow::GetPhysicalToWorldMatrix(vtkMatrix4x4* matrix)
+{
+  if (matrix)
+  {
+    matrix->Identity();
+  }
+}
+
+bool vtkRenderWindow::GetDeviceToWorldMatrixForDevice(
+  vtkEventDataDevice vtkNotUsed(device), vtkMatrix4x4* vtkNotUsed(deviceToWorldMatrix))
+{
+  return false;
 }
 
 //------------------------------------------------------------------------------
@@ -671,11 +683,4 @@ const char* vtkRenderWindow::GetStereoTypeAsString(int type)
       return "";
   }
 }
-
-//----------------------------------------------------------------------------
-bool vtkRenderWindow::IsDrawable()
-{
-  VTK_LEGACY_BODY(vtkRenderWindow::IsDrawable, "VTK 9.1");
-
-  return true;
-}
+VTK_ABI_NAMESPACE_END

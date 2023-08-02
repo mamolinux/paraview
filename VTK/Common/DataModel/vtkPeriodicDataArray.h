@@ -32,6 +32,7 @@
 #include "vtkAOSDataArrayTemplate.h" // Template
 #include "vtkGenericDataArray.h"     // Parent
 
+VTK_ABI_NAMESPACE_BEGIN
 template <class Scalar>
 class vtkPeriodicDataArray : public vtkGenericDataArray<vtkPeriodicDataArray<Scalar>, Scalar>
 {
@@ -198,6 +199,12 @@ public:
   /**
    * Read only container, not supported.
    */
+  void InsertTuplesStartingAt(
+    vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source) override;
+
+  /**
+   * Read only container, not supported.
+   */
   void InsertTuples(
     vtkIdType dstStart, vtkIdType n, vtkIdType srcStart, vtkAbstractArray* source) override;
 
@@ -323,6 +330,11 @@ protected:
    */
   virtual void Transform(Scalar* tuple) const = 0;
 
+  using Superclass::ComputeFiniteScalarRange;
+  using Superclass::ComputeFiniteVectorRange;
+  using Superclass::ComputeScalarRange;
+  using Superclass::ComputeVectorRange;
+
   /**
    * Get the transformed range by components
    */
@@ -334,9 +346,19 @@ protected:
   bool ComputeVectorRange(double range[2]) override;
 
   /**
+   * Get the finite transformed range by components
+   */
+  bool ComputeFiniteScalarRange(double* range) override;
+
+  /**
+   * Get the transformed finite range on all components
+   */
+  bool ComputeFiniteVectorRange(double range[2]) override;
+
+  /**
    * Update the transformed periodic range
    */
-  virtual void ComputePeriodicRange();
+  virtual void ComputePeriodicRange(bool finite = false);
 
   /**
    * Set the invalid range flag to false
@@ -356,10 +378,13 @@ private:
   vtkIdType TempTupleIdx;                // Location of currently stored Temp Tuple to use as cache
   vtkAOSDataArrayTemplate<Scalar>* Data; // Original data
 
-  bool InvalidRange;
+  bool InvalidRange = true;
   double PeriodicRange[6]; // Transformed periodic range
+  bool InvalidFiniteRange = true;
+  double PeriodicFiniteRange[6]; // Transformed periodic finite range
 };
 
+VTK_ABI_NAMESPACE_END
 #include "vtkPeriodicDataArray.txx"
 
 #endif // vtkPeriodicDataArray_h

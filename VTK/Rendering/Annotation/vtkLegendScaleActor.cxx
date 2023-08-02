@@ -31,6 +31,7 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkWindow.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkLegendScaleActor);
 
 //------------------------------------------------------------------------------
@@ -285,7 +286,7 @@ int vtkLegendScaleActor::RenderOverlay(vtkViewport* viewport)
 //------------------------------------------------------------------------------
 void vtkLegendScaleActor::BuildRepresentation(vtkViewport* viewport)
 {
-  if (true) // it's probably best just to rerender every time
+  // it's probably best just to rerender every time
   //   if ( this->GetMTime() > this->BuildTime ||
   //        (this->Renderer && this->Renderer->GetVTKWindow() &&
   //         this->Renderer->GetVTKWindow()->GetMTime() > this->BuildTime) )
@@ -578,3 +579,4 @@ void vtkLegendScaleActor::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

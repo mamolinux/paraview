@@ -56,6 +56,7 @@ statement of authorship are reproduced on all copies.
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkDataSet;
 class vtkDataSetEdgeSubdivisionCriterion;
@@ -94,7 +95,10 @@ public:
   vtkGetMacro(OutputDimension, int);
   ///@}
 
+// With VTK_USE_FUTURE_CONST, vtkGetMacro already makes the member const.
+#if !VTK_USE_FUTURE_CONST
   int GetOutputDimension() const;
+#endif
 
   ///@{
   /**
@@ -191,9 +195,13 @@ private:
   void operator=(const vtkTessellatorFilter&) = delete;
 };
 
+// With VTK_USE_FUTURE_CONST, vtkGetMacro already makes the member const.
+#if !VTK_USE_FUTURE_CONST
 inline int vtkTessellatorFilter::GetOutputDimension() const
 {
   return this->OutputDimension;
 }
+#endif
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkTessellatorFilter_h

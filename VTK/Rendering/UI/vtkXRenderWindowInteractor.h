@@ -36,6 +36,7 @@
 #include "vtkRenderingUIModule.h" // For export macro
 #include <X11/Xlib.h>             // Needed for X types in the public interface
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCallbackCommand;
 class vtkXRenderWindowInteractorInternals;
 
@@ -106,6 +107,7 @@ protected:
   static int NumAppInitialized;
 
   Display* DisplayId;
+  bool OwnDisplay = false;
   Window WindowId;
   Atom KillAtom;
   int PositionBeforeStereo[2];
@@ -142,9 +144,16 @@ protected:
    */
   void StartEventLoop() override;
 
+  /**
+   * Deallocate X resource that may have been allocated
+   * Also calls finalize on the render window if available
+   */
+  void Finalize();
+
 private:
   vtkXRenderWindowInteractor(const vtkXRenderWindowInteractor&) = delete;
   void operator=(const vtkXRenderWindowInteractor&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

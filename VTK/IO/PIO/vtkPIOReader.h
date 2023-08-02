@@ -30,6 +30,7 @@
 #include "vtkMultiBlockDataSetAlgorithm.h"
 #include "vtkStdString.h" // for vtkStdString
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCallbackCommand;
 class vtkDataArraySelection;
 class vtkFloatArray;
@@ -152,6 +153,7 @@ protected:
   bool Float64;       // Load variable data as 64 bit float
 
   // Controls initializing and querrying MPI
+  void SetController(vtkMultiProcessController*);
   vtkMultiProcessController* Controller;
 
   // Selected field of interest
@@ -179,4 +181,5 @@ private:
   void operator=(const vtkPIOReader&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

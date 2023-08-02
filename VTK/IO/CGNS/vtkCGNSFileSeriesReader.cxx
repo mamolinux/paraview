@@ -60,6 +60,7 @@ private:
   void operator=(const SCOPED_SET&) = delete;
 };
 }
+VTK_ABI_NAMESPACE_BEGIN
 
 vtkStandardNewMacro(vtkCGNSFileSeriesReader);
 vtkCxxSetObjectMacro(vtkCGNSFileSeriesReader, Controller, vtkMultiProcessController);
@@ -138,7 +139,7 @@ void vtkCGNSFileSeriesReader::SetReader(vtkCGNSReader* reader)
 //----------------------------------------------------------------------------
 void vtkCGNSFileSeriesReader::OnReaderModifiedEvent()
 {
-  if (this->InProcessRequest == false)
+  if (!this->InProcessRequest)
   {
     this->Modified();
   }
@@ -214,9 +215,11 @@ int vtkCGNSFileSeriesReader::ProcessRequest(
   this->FileSeriesHelper->FillTimeInformation(outInfo);
   return 1;
 }
+VTK_ABI_NAMESPACE_END
 
 namespace vtkCGNSFileSeriesReaderNS
 {
+VTK_ABI_NAMESPACE_BEGIN
 static bool SetFileNameCallback(vtkAlgorithm* reader, const std::string& fname)
 {
   if (vtkCGNSReader* cgnsReader = vtkCGNSReader::SafeDownCast(reader))
@@ -226,8 +229,10 @@ static bool SetFileNameCallback(vtkAlgorithm* reader, const std::string& fname)
   }
   return false;
 };
+VTK_ABI_NAMESPACE_END
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 bool vtkCGNSFileSeriesReader::UpdateActiveFileSet(vtkInformation* outInfo)
 {
@@ -285,6 +290,7 @@ void vtkCGNSFileSeriesReader::ChooseActiveFile(int index)
 // data structure, we ignore this warning.
 #pragma warning(disable : 4503)
 #endif
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -435,9 +441,9 @@ private:
     int numRanks = controller->GetNumberOfProcesses();
     std::vector<char> buffer(numRanks * maxslen, '\0');
     std::vector<char> sbuffer(maxslen, '\0');
-    strcpy(&sbuffer[0], str.str().c_str());
+    strcpy(sbuffer.data(), str.str().c_str());
 
-    controller->AllGather(&sbuffer[0], &buffer[0], maxslen);
+    controller->AllGather(sbuffer.data(), buffer.data(), maxslen);
     names.clear();
     for (int cc = 0; cc < numRanks; ++cc)
     {
@@ -449,6 +455,7 @@ private:
 };
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 int vtkCGNSFileSeriesReader::RequestData(
   vtkInformation* request, vtkInformationVector** inputVector, vtkInformationVector* outputVector)
@@ -493,6 +500,7 @@ int vtkCGNSFileSeriesReader::RequestData(
 
   vtkMultiBlockDataSet* output = vtkMultiBlockDataSet::GetData(outputVector, 0);
   output->Initialize();
-  output->ShallowCopy(hierarchy.Get());
+  output->CompositeShallowCopy(vtkMultiBlockDataSet::SafeDownCast(hierarchy.Get()));
   return 1;
 }
+VTK_ABI_NAMESPACE_END

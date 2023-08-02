@@ -28,7 +28,7 @@
  *
  * vtkPropAssembly's and vtkProp's that compose a prop assembly need not be
  * added to a renderer's list of props, as long as the parent assembly is in
- * the prop list. This is because they are automatically renderered during
+ * the prop list. This is because they are automatically rendered during
  * the hierarchical traversal process.
  *
  * @warning
@@ -47,6 +47,7 @@
 #include "vtkProp.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGCORE_EXPORT vtkPropAssembly : public vtkProp
 {
 public:
@@ -152,4 +153,5 @@ private:
   void operator=(const vtkPropAssembly&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

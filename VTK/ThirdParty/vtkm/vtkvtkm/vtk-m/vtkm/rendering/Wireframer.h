@@ -513,7 +513,7 @@ private:
     vtkm::Id subsetWidth = width;
     vtkm::Id subsetHeight = height;
 
-    bool ortho2d = Camera.GetMode() == vtkm::rendering::Camera::MODE_2D;
+    bool ortho2d = Camera.GetMode() == vtkm::rendering::Camera::Mode::TwoD;
     if (ortho2d)
     {
       vtkm::Float32 vl, vr, vb, vt;
@@ -529,12 +529,12 @@ private:
       xOffset = static_cast<vtkm::Id>(_x);
     }
 
-    const bool isSupportedField = ScalarField.IsFieldCell() || ScalarField.IsFieldPoint();
+    const bool isSupportedField = ScalarField.IsCellField() || ScalarField.IsPointField();
     if (!isSupportedField)
     {
       throw vtkm::cont::ErrorBadValue("Field not associated with cell set or points");
     }
-    const bool isAssocPoints = ScalarField.IsFieldPoint();
+    const bool isAssocPoints = ScalarField.IsPointField();
 
     {
       vtkm::cont::Token token;

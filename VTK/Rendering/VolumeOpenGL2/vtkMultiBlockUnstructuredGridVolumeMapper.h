@@ -22,11 +22,14 @@
 
 #include <vector> // For DataBlocks
 
+#include "vtkNew.h"                          // for ivars
 #include "vtkRenderingVolumeOpenGL2Module.h" // For export macro
 #include "vtkUnstructuredGridVolumeMapper.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataObjectTree;
 class vtkDataSet;
+class vtkMatrix4x4;
 class vtkMultiBlockDataSet;
 class vtkUnstructuredGrid;
 class vtkRenderWindow;
@@ -102,6 +105,7 @@ protected:
 
   vtkRenderWindow* DebugWin;
   vtkRenderer* DebugRen;
+  vtkNew<vtkMatrix4x4> TempMatrix4x4;
 
 private:
   /**
@@ -152,4 +156,5 @@ private:
   vtkMTimeType BlockLoadingTime;
   vtkMTimeType BoundsComputeTime;
 };
+VTK_ABI_NAMESPACE_END
 #endif

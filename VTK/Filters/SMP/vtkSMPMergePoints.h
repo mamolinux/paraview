@@ -40,6 +40,7 @@
 
 #include <atomic> // for std::atomic
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPointData;
 
 class VTKFILTERSSMP_EXPORT vtkSMPMergePoints : public vtkMergePoints
@@ -99,7 +100,7 @@ public:
   /**
    * Returns the number of bins.
    */
-  vtkIdType GetNumberOfBuckets() override { return this->NumberOfBuckets; }
+  vtkIdType GetNumberOfBuckets() VTK_FUTURE_CONST override { return this->NumberOfBuckets; }
 
 protected:
   vtkSMPMergePoints();
@@ -112,4 +113,5 @@ private:
   void operator=(const vtkSMPMergePoints&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkSMPMergePoints_h

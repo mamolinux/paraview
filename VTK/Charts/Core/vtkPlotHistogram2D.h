@@ -29,6 +29,7 @@
 #include "vtkRect.h"         // Needed for vtkRectf
 #include "vtkSmartPointer.h" // Needed for SP ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 class vtkScalarsToColors;
 
@@ -118,14 +119,17 @@ public:
     vtkVector2f* location, vtkIdType* segmentId) override;
   using vtkPlot::GetNearestPoint;
 
+  /**
+   * Update the internal cache. Returns true if cache was successfully updated. Default does
+   * nothing.
+   * This method is called by Update() when either the plot's data has changed or
+   * CacheRequiresUpdate() returns true. It is not necessary to call this method explicitly.
+   */
+  bool UpdateCache() override;
+
 protected:
   vtkPlotHistogram2D();
   ~vtkPlotHistogram2D() override;
-
-  /**
-   * Where all the magic happens...
-   */
-  void GenerateHistogram();
 
   vtkSmartPointer<vtkImageData> Input;
   vtkSmartPointer<vtkImageData> Output;
@@ -137,4 +141,5 @@ private:
   void operator=(const vtkPlotHistogram2D&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkPlotHistogram2D_h

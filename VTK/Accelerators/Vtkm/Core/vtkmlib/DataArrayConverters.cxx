@@ -16,7 +16,6 @@
 #include "DataArrayConverters.hxx"
 
 #include "vtkmDataArray.h"
-#include "vtkmFilterPolicy.h"
 
 #include "vtkmlib/PortalTraits.h"
 
@@ -28,6 +27,7 @@
 
 namespace fromvtkm
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 namespace
 {
@@ -59,7 +59,7 @@ public:
     using ValueType = typename Traits::ComponentType;
     using VTKArrayType = vtkAOSDataArrayTemplate<ValueType>;
 
-    if (handle.GetNumberOfBuffers() == 0)
+    if (handle.GetBuffers().size() == 0)
     {
       return;
     }
@@ -100,7 +100,7 @@ public:
     using ValueType = typename Traits::ComponentType;
     using VTKArrayType = vtkSOADataArrayTemplate<ValueType>;
 
-    if (handle.GetNumberOfBuffers() != Traits::NUM_COMPONENTS)
+    if (handle.GetBuffers().size() != Traits::NUM_COMPONENTS)
     {
       return;
     }
@@ -150,15 +150,15 @@ vtkDataArray* Convert(const vtkm::cont::Field& input)
 {
   // We need to do the conversion from Field to a known vtkm::cont::ArrayHandle
   // after that we need to fill the vtkDataArray
-  vtkmOutputFilterPolicy policy;
   vtkDataArray* data = nullptr;
   ArrayConverter aConverter;
 
   try
   {
-    vtkm::cont::CastAndCall(vtkm::filter::ApplyPolicyFieldNotActive(input, policy), aConverter);
+    vtkm::cont::CastAndCall(
+      input.GetData().ResetTypes<tovtkm::FieldTypeOutVTK, VTKM_DEFAULT_STORAGE_LIST>(), aConverter);
     data = aConverter.Data;
-    if (data)
+    if (data && (input.GetName() != tovtkm::NoNameVTKFieldName()))
     {
       data->SetName(input.GetName().c_str());
     }
@@ -180,7 +180,7 @@ vtkDataArray* Convert(const vtkm::cont::UnknownArrayHandle& input, const char* n
   {
     vtkm::cont::CastAndCall(input, aConverter);
     data = aConverter.Data;
-    if (data && name)
+    if (data && name && (std::string(name) != tovtkm::NoNameVTKFieldName()))
     {
       data->SetName(name);
     }
@@ -212,4 +212,5 @@ vtkPoints* Convert(const vtkm::cont::CoordinateSystem& input)
   return points;
 }
 
+VTK_ABI_NAMESPACE_END
 }

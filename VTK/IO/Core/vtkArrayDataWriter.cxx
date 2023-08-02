@@ -25,6 +25,7 @@
 #include <sstream>
 #include <stdexcept>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkArrayDataWriter);
 
 vtkArrayDataWriter::vtkArrayDataWriter()
@@ -58,11 +59,11 @@ void vtkArrayDataWriter::WriteData()
 {
   if (this->WriteToOutputString)
   {
-    this->OutputString = this->Write(this->Binary > 0 ? true : false);
+    this->OutputString = this->Write(this->Binary > 0);
   }
   else
   {
-    this->Write(this->FileName ? this->FileName : "", this->Binary > 0 ? true : false);
+    this->Write(this->FileName ? this->FileName : "", this->Binary > 0);
   }
 }
 
@@ -140,3 +141,4 @@ vtkStdString vtkArrayDataWriter::Write(vtkArrayData* array_data, bool WriteBinar
   vtkArrayDataWriter::Write(array_data, oss, WriteBinary);
   return oss.str();
 }
+VTK_ABI_NAMESPACE_END

@@ -29,6 +29,7 @@
 #include <set>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCookieCutter);
 vtkCxxSetObjectMacro(vtkCookieCutter, Locator, vtkIncrementalPointLocator);
 
@@ -537,7 +538,6 @@ int ClassifyPolyline(
 
     if (currClass == SortPoint::VERTEX)
     { // propagate forward
-      ;
     }
     else if (currClass == SortPoint::INTERSECTION)
     { // Flip classification
@@ -606,7 +606,6 @@ int ClassifyPolygon(
 
     if (currClass == SortPoint::VERTEX)
     { // Propagate the classification forward
-      ;
     }
     else if (currClass == SortPoint::INTERSECTION)
     { // Flip the classification
@@ -1085,7 +1084,7 @@ int vtkCookieCutterHelper::ResolveTopology(vtkPolyData* pd)
     pd->GetPointCells(pid, ncells, cells);
     if (ncells == 0 || ncells == 2)
     {
-      ; // skip is ok
+      // skip is ok
     }
     else if (ncells == 1)
     {
@@ -1533,6 +1532,10 @@ int vtkCookieCutter::RequestData(vtkInformation* vtkNotUsed(request),
   const vtkIdType* pts;
   for (loopPolys->InitTraversal(); loopPolys->GetNextCell(npts, pts);)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkIdType cellId = 0;
     vtkIdType numLoopPts = npts;
     loop->Initialize(npts, pts, loopPts);
@@ -1683,3 +1686,4 @@ void vtkCookieCutter::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Locator: (none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

@@ -16,6 +16,7 @@
 
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
 #include "vtkInformation.h"
@@ -24,7 +25,9 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 #include "vtkSmartPointer.h"
+#include "vtkUnsignedCharArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkStripper);
 
 // Construct object with MaximumLength set to 1000.
@@ -97,7 +100,9 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
     // pass through verts
     output->CopyStructure(input);
     output->GetPointData()->PassData(input->GetPointData());
-    output->GetCellData()->PassData(input->GetCellData());
+    vtkCellData* outCD = output->GetCellData();
+    outCD->PassData(input->GetCellData());
+    outCD->RemoveArray(vtkDataSetAttributes::GhostArrayName());
     mesh->Delete();
     vtkDebugMacro(<< "No data to strip!");
     return 1;
@@ -128,6 +133,8 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
     // present strips are.
     newfdStrips->Allocate(3 * inNumPolys + 3);
   }
+
+  vtkUnsignedCharArray* ghostCells = input->GetCellData()->GetGhostArray();
 
   vtkIdTypeArray* OriginalCellIds = nullptr;
   vtkIdTypeArray* origPolyIds = nullptr;
@@ -161,6 +168,10 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
     cellId = inNumVerts + inNumLines + inNumPolys;
     for (inStrips->InitTraversal(); inStrips->GetNextCell(numStripPts, stripPts);)
     {
+      if (ghostCells && ghostCells->GetValue(cellId))
+      {
+        continue;
+      }
       newStrips->InsertNextCell(numStripPts, stripPts);
       if (this->PassCellDataAsFieldData)
       {
@@ -192,6 +203,10 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
     cellId = inNumVerts;
     for (inLines->InitTraversal(); inLines->GetNextCell(numLinePts, linePts); cellId++)
     {
+      if (ghostCells && ghostCells->GetValue(cellId))
+      {
+        continue;
+      }
       if (numLinePts > 2)
       {
         newLines->InsertNextCell(numLinePts, linePts);
@@ -211,7 +226,7 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
   visited = new char[numCells];
   for (i = 0; i < numCells; i++)
   {
-    visited[i] = 0;
+    visited[i] = ghostCells && ghostCells->GetValue(i) ? 1 : 0;
   }
 
   // Loop over all cells and find one that hasn't been visited.
@@ -225,14 +240,18 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
   numLines = 0;
 
   int cellType;
-  int abort = 0;
+  bool abort = false;
   vtkIdType progressInterval = numCells / 20 + 1;
   for (cellId = 0; cellId < numCells && !abort; cellId++)
   {
+    if (ghostCells && ghostCells->GetValue(cellId))
+    {
+      continue;
+    }
     if (!(cellId % progressInterval))
     {
       this->UpdateProgress((float)cellId / numCells);
-      abort = this->GetAbortExecute();
+      abort = this->CheckAbort();
     }
     if (!visited[cellId])
     {
@@ -529,7 +548,7 @@ int vtkStripper::RequestData(vtkInformation* vtkNotUsed(request),
           id++;
         } while (!done && (used[id] == 1));
 
-        if (done == false)
+        if (!done)
         {
           // Write it into our output line
           memcpy(out_p + out_n, p, n * sizeof(vtkIdType));
@@ -726,3 +745,4 @@ void vtkStripper::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "PassThroughPointIds: " << this->PassThroughPointIds << endl;
   os << indent << "JoinContiguousSegments: " << this->JoinContiguousSegments << endl;
 }
+VTK_ABI_NAMESPACE_END

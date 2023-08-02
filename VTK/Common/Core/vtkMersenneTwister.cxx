@@ -124,6 +124,7 @@ const int* MersenneExponentsEnd = MersenneExponents + NMersenneExponents;
 #include "vtkMersenneTwister.h"
 #include "vtkObjectFactory.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMersenneTwisterInternals : public MersenneTwister
 {
 public:
@@ -157,7 +158,7 @@ void vtkMersenneTwister::InitializeSequence(
     periodExp = MersenneExponents[periodExp % 15];
   }
 
-  if (this->Internal->Values.insert(vtkMersenneTwisterInternals::Value(id, 0.)).second == false)
+  if (!this->Internal->Values.insert(vtkMersenneTwisterInternals::Value(id, 0.)).second)
   {
     vtkWarningMacro(<< "Initializing process " << id << " which is already "
                     << "initialized. This may break sequence encapsulation.");
@@ -227,3 +228,4 @@ void vtkMersenneTwister::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

@@ -27,6 +27,7 @@
 #include <QWidget>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQWidgetTexture);
 
 //------------------------------------------------------------------------------
@@ -37,10 +38,10 @@ void vtkQWidgetTexture::PrintSelf(ostream& os, vtkIndent indent)
 
 //------------------------------------------------------------------------------
 vtkQWidgetTexture::vtkQWidgetTexture()
-  : ImageBufferDimensions({ 0, 0 })
-  , Scene(nullptr)
+  : Scene(nullptr)
   , Widget(nullptr)
   , ImageBuffer(nullptr)
+  , ImageBufferDimensions({ 0, 0 })
 {
   this->SetMagnificationFilter(vtkTextureObject::Linear);
   this->SetMinificationFilter(vtkTextureObject::LinearMipmapLinear);
@@ -182,3 +183,4 @@ void vtkQWidgetTexture::Activate()
   // do normal activate
   this->Superclass::Activate();
 }
+VTK_ABI_NAMESPACE_END

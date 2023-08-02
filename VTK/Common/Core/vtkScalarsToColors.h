@@ -50,11 +50,13 @@
 #include "vtkObject.h"
 #include "vtkVariant.h" // Set/get annotation methods require variants.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkDataArray;
 class vtkUnsignedCharArray;
 class vtkAbstractArray;
 class vtkStringArray;
+class vtkUnsignedCharArray;
 
 class VTKCOMMONCORE_EXPORT vtkScalarsToColors : public vtkObject
 {
@@ -71,6 +73,8 @@ public:
    */
   virtual int IsOpaque();
   virtual int IsOpaque(vtkAbstractArray* scalars, int colorMode, int component);
+  virtual int IsOpaque(vtkAbstractArray* scalars, int colorMode, int component,
+    vtkUnsignedCharArray* ghosts, unsigned char ghostsToSkip = 0xff);
   ///@}
 
   /**
@@ -480,4 +484,5 @@ inline unsigned char vtkScalarsToColors::ColorToUChar(float t)
 }
 ///@}
 
+VTK_ABI_NAMESPACE_END
 #endif

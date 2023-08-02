@@ -20,6 +20,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkTimerLog.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAnimationScene);
 
 //------------------------------------------------------------------------------
@@ -231,6 +232,8 @@ void vtkAnimationScene::TickInternal(double currenttime, double deltatime, doubl
     vtkAnimationCue* cue = vtkAnimationCue::SafeDownCast(iter->GetCurrentObject());
     if (cue)
     {
+      const PlayDirection dir = cue->GetDirection(); // back up cue's direction.
+      cue->SetDirection(this->Direction);
       switch (cue->GetTimeMode())
       {
         case vtkAnimationCue::TIMEMODE_RELATIVE:
@@ -245,6 +248,7 @@ void vtkAnimationScene::TickInternal(double currenttime, double deltatime, doubl
         default:
           vtkErrorMacro("Invalid cue time mode");
       }
+      cue->SetDirection(dir); // restore old direction.
     }
   }
 
@@ -291,3 +295,4 @@ void vtkAnimationScene::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "InPlay: " << this->InPlay << endl;
   os << indent << "StopPlay: " << this->StopPlay << endl;
 }
+VTK_ABI_NAMESPACE_END

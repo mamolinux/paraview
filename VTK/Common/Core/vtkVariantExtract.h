@@ -38,6 +38,7 @@
 #include "vtkVariant.h"
 #include <typeinfo> // for typeid
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 T vtkVariantExtract(const vtkVariant& value, bool& valid)
 {
@@ -145,21 +146,13 @@ inline vtkStdString vtkVariantExtract<vtkStdString>(const vtkVariant& value, boo
 }
 
 template <>
-VTK_DEPRECATED_IN_9_1_0(
-  "Use vtkStdString vtkVariantExtract<vtkStdString>(const vtkVariant& value, bool& valid)")
-inline vtkUnicodeString vtkVariantExtract<vtkUnicodeString>(const vtkVariant& value, bool& valid)
-{
-  valid = value.IsUnicodeString();
-  return valid ? value.ToUnicodeString() : vtkUnicodeString();
-}
-
-template <>
 inline vtkVariant vtkVariantExtract<vtkVariant>(const vtkVariant& value, bool& valid)
 {
   valid = true;
   return value;
 }
 
+VTK_ABI_NAMESPACE_END
 #endif
 
 // VTK-HeaderTest-Exclude: vtkVariantExtract.h

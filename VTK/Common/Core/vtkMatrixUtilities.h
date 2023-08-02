@@ -27,13 +27,16 @@
 #ifndef vtkMatrixUtilities_h
 #define vtkMatrixUtilities_h
 
+#include "vtkABINamespace.h"
+
 #include <type_traits> // for type traits
 
 namespace vtkMatrixUtilities
 {
+VTK_ABI_NAMESPACE_BEGIN
 //=============================================================================
 /**
- * This struct determines a prior transform to input matrices, chaging the
+ * This struct determines a prior transform to input matrices, changing the
  * way they are indexed
  */
 struct Layout
@@ -353,6 +356,7 @@ public:
       MatrixLayoutIs2D<MatrixT>()>::template Get<RowT, ColT>(M);
   }
 };
+VTK_ABI_NAMESPACE_END
 } // namespace vtkMatrixUtilities
 #endif
 

@@ -29,6 +29,7 @@
 #include "vtkRenderer.h"
 #include "vtkUniformHyperTreeGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkAbstractHyperTreeGridMapper, ColorMap, vtkScalarsToColors);
 
 //------------------------------------------------------------------------------
@@ -299,7 +300,7 @@ vtkMTimeType vtkAbstractHyperTreeGridMapper::GetMTime()
     if (camera)
     {
       // Update parallel projection if needed
-      bool usePP = camera->GetParallelProjection() ? true : false;
+      bool usePP = camera->GetParallelProjection() != 0;
       if (this->ParallelProjection != usePP)
       {
         this->ParallelProjection = usePP;
@@ -339,3 +340,4 @@ vtkMTimeType vtkAbstractHyperTreeGridMapper::GetMTime()
 }
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_END

@@ -24,6 +24,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkStringArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkArrayRename);
 
 //------------------------------------------------------------------------------
@@ -90,14 +91,6 @@ void vtkArrayRename::SetArrayName(int attributeType, const char* inputName, cons
     return;
   }
 
-  for (const std::pair<const std::string, std::string>& mapping : this->ArrayMapping[attributeType])
-  {
-    if (mapping.first != inputName && mapping.second == newName)
-    {
-      vtkWarningMacro(<< "Cannot use array name " << newName << ". Already set on another array.");
-      return;
-    }
-  }
   vtkDebugMacro(<< "Setting " << inputName << " "
                 << vtkDataObject::GetAssociationTypeAsString(attributeType) << " array name to "
                 << newName);
@@ -144,7 +137,7 @@ const char* vtkArrayRename::GetArrayNewName(int attributeType, int idx)
 
   vtkDebugMacro(<< "Returning " << originalName << " "
                 << vtkDataObject::GetAssociationTypeAsString(attributeType) << " array name as "
-                << this->ArrayMapping[attributeType][originalName].c_str());
+                << this->ArrayMapping[attributeType][originalName]);
 
   return this->ArrayMapping[attributeType][originalName].c_str();
 }
@@ -162,7 +155,10 @@ int vtkArrayRename::RequestData(vtkInformation* vtkNotUsed(request),
   vtkDataObject* output = outInfo->Get(vtkDataObject::DATA_OBJECT());
   output->ShallowCopy(input);
 
-  for (int type = vtkDataObject::POINT; type < vtkDataObject::NUMBER_OF_ATTRIBUTE_TYPES; type++)
+  bool abort = false;
+
+  for (int type = vtkDataObject::POINT; type < vtkDataObject::NUMBER_OF_ATTRIBUTE_TYPES && !abort;
+       type++)
   {
     if (type == vtkDataObject::POINT_THEN_CELL)
     {
@@ -179,6 +175,11 @@ int vtkArrayRename::RequestData(vtkInformation* vtkNotUsed(request),
     vtkFieldData::Iterator arrayIterator(inFd);
     for (vtkIdType idx = arrayIterator.BeginIndex(); idx != -1; idx = arrayIterator.NextIndex())
     {
+      if (this->CheckAbort())
+      {
+        abort = true;
+        break;
+      }
       vtkAbstractArray* array = inFd->GetAbstractArray(idx);
       vtkAbstractArray* newArray = array->NewInstance();
 
@@ -198,10 +199,15 @@ int vtkArrayRename::RequestData(vtkInformation* vtkNotUsed(request),
       std::string previousName = array->GetName();
       if (fieldMap.find(previousName) != fieldMap.end())
       {
+        vtkDebugMacro(<< "Renaming " << previousName << " into " << fieldMap[previousName]);
         newArray->SetName(fieldMap[previousName].c_str());
         outFd->RemoveArray(previousName.c_str());
+        if (outFd->HasArray(fieldMap[previousName].c_str()))
+        {
+          vtkWarningMacro(<< "Array name " << fieldMap[previousName]
+                          << " already in use. Overwriting an array.");
+        }
         outFd->AddArray(newArray);
-        vtkDebugMacro(<< "Renaming " << previousName << " into " << fieldMap[previousName]);
       }
       newArray->Delete();
     }
@@ -209,3 +215,4 @@ int vtkArrayRename::RequestData(vtkInformation* vtkNotUsed(request),
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

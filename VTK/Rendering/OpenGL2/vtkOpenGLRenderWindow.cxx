@@ -17,9 +17,9 @@
 
 #include "vtkOpenGLHelper.h"
 
-#include <cassert>
-
 #include "vtkFloatArray.h"
+#include "vtkImageData.h"
+#include "vtkJPEGReader.h"
 #include "vtkNew.h"
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLActor.h"
@@ -42,16 +42,17 @@
 #include "vtkRenderTimerLog.h"
 #include "vtkRendererCollection.h"
 #include "vtkShaderProgram.h"
-#include "vtkStdString.h"
 #include "vtkStringOutputWindow.h"
 #include "vtkTextureObject.h"
 #include "vtkTextureUnitManager.h"
 #include "vtkTimerLog.h"
 #include "vtkUnsignedCharArray.h"
 
+#include "BlueNoiseTexture64x64.h"
 #include "vtkTextureObjectVS.h" // a pass through shader
 
 #include <sstream>
+#include <type_traits>
 using std::ostringstream;
 
 #include <cassert>
@@ -59,13 +60,18 @@ using std::ostringstream;
 // Initialize static member that controls global maximum number of multisamples
 // (off by default on Apple because it causes problems on some Mac models).
 #if defined(__APPLE__)
+VTK_ABI_NAMESPACE_BEGIN
 static int vtkOpenGLRenderWindowGlobalMaximumNumberOfMultiSamples = 0;
+VTK_ABI_NAMESPACE_END
 #else
+VTK_ABI_NAMESPACE_BEGIN
 static int vtkOpenGLRenderWindowGlobalMaximumNumberOfMultiSamples = 8;
+VTK_ABI_NAMESPACE_END
 #endif
 
 // Some linux drivers have issues reading a multisampled texture,
 // so we check the driver's "Renderer" against this list of strings.
+VTK_ABI_NAMESPACE_BEGIN
 struct vtkOpenGLRenderWindowDriverInfo
 {
   const char* Vendor;
@@ -131,6 +137,238 @@ const char* DepthBlitShader =
   }
   )***";
 
+const char* DepthReadShader =
+  R"***(//VTK::System::Dec
+  in vec2 texCoord;
+  uniform sampler2D tex;
+  //VTK::Output::Dec
+
+  void main()
+  {
+    // scale up to max 32-bit unsigned integer.
+    float depth = texture(tex, texCoord).r;
+    float z = floor(depth * 4294967295.0f); // 0xFFFFFFFF
+    // gl_FragData[0] = vec4(z & 0xFF, (z >> 8) & 0xFF, (z >> 16) & 0xFF, (z >> 24) & 0xFF);
+    // extract four 8-bit unsigned integers from the 32-bit unsigned integer.
+    float r = mod(z, 256.0f);
+    z -= r;
+    z /= 256.0f;
+    float g = mod(z, 256.0f);
+    z -= g;
+    z /= 256.0f;
+    float b = mod(z, 256.0f);
+    z -= b;
+    z /= 256.0f;
+    float a = mod(z, 256.0f);
+    gl_FragData[0] = vec4(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+  }
+  )***";
+
+const char* FlipShader =
+  R"***(
+  //VTK::System::Dec
+  in vec2 texCoord;
+  uniform sampler2D tex;
+  //VTK::Output::Dec
+
+  void main()
+  {
+    gl_FragData[0] = texture(tex, texCoord);
+  }
+  )***";
+
+#ifdef GL_ES_VERSION_3_0
+namespace
+{
+// helpers to go from GL_ defines to vtkType*
+template <GLint GLType>
+struct GLTypeToVTKHelper
+{
+};
+
+template <>
+struct GLTypeToVTKHelper<GL_UNSIGNED_BYTE>
+{
+  using vtk_type = vtkTypeUInt8;
+};
+
+template <>
+struct GLTypeToVTKHelper<GL_UNSIGNED_INT>
+{
+  using vtk_type = vtkTypeUInt32;
+};
+
+template <>
+struct GLTypeToVTKHelper<GL_FLOAT>
+{
+  using vtk_type = vtkTypeFloat32;
+};
+
+template <>
+struct GLTypeToVTKHelper<GL_INT>
+{
+  using vtk_type = vtkTypeInt32;
+};
+
+int GetNumberOfColorComponents(const GLint& glFormat)
+{
+  switch (glFormat)
+  {
+    case GL_RGB:
+      return 3;
+    case GL_RGBA:
+    case GL_RGBA_INTEGER:
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+template <typename T1, typename T2>
+bool RGBToRGBA(const T1* const rgb, T2* rgba, const std::size_t& n)
+{
+  constexpr bool is_T1_uint_or_int = std::is_integral<T1>::value || std::is_unsigned<T1>::value;
+  constexpr bool is_T2_uint_or_int = std::is_integral<T2>::value || std::is_unsigned<T2>::value;
+  constexpr bool is_T1_float32 = std::is_floating_point<T1>::value;
+  constexpr bool is_T2_float32 = std::is_floating_point<T2>::value;
+  if ((is_T1_uint_or_int && is_T2_uint_or_int) || (is_T1_float32 && is_T2_float32))
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgba++) = rgb[idx++];
+      (*rgba++) = rgb[idx++];
+      (*rgba++) = rgb[idx++];
+      (*rgba++) = is_T2_uint_or_int ? 255 : 1.0f;
+    }
+  }
+  else if (is_T1_uint_or_int && is_T2_float32)
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgba++) = rgb[idx++] / 255.0f;
+      (*rgba++) = rgb[idx++] / 255.0f;
+      (*rgba++) = rgb[idx++] / 255.0f;
+      (*rgba++) = 1.0f;
+      idx++;
+    }
+  }
+  else if (is_T1_float32 && is_T2_uint_or_int)
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgba++) = static_cast<T2>(rgb[idx++] * 255.0f);
+      (*rgba++) = static_cast<T2>(rgb[idx++] * 255.0f);
+      (*rgba++) = static_cast<T2>(rgb[idx++] * 255.0f);
+      (*rgba++) = 1.0f;
+      idx++;
+    }
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+template <typename T1, typename T2>
+bool RGBAToRGB(const T1* const rgba, T2* rgb, const std::size_t& n)
+{
+  constexpr bool is_T1_uint_or_int = std::is_integral<T1>::value || std::is_unsigned<T1>::value;
+  constexpr bool is_T2_uint_or_int = std::is_integral<T2>::value || std::is_unsigned<T2>::value;
+  constexpr bool is_T1_float32 = std::is_floating_point<T1>::value;
+  constexpr bool is_T2_float32 = std::is_floating_point<T2>::value;
+  if ((is_T1_uint_or_int && is_T2_uint_or_int) || (is_T1_float32 && is_T2_float32))
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgb++) = rgba[idx++];
+      (*rgb++) = rgba[idx++];
+      (*rgb++) = rgba[idx++];
+      idx++;
+    }
+  }
+  else if (is_T1_uint_or_int && is_T2_float32)
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgb++) = rgba[idx++] / 255.0f;
+      (*rgb++) = rgba[idx++] / 255.0f;
+      (*rgb++) = rgba[idx++] / 255.0f;
+      idx++;
+    }
+  }
+  else if (is_T1_float32 && is_T2_uint_or_int)
+  {
+    std::size_t idx = 0;
+    while (idx < n)
+    {
+      (*rgb++) = static_cast<T2>(rgba[idx++] * 255.0f);
+      (*rgb++) = static_cast<T2>(rgba[idx++] * 255.0f);
+      (*rgb++) = static_cast<T2>(rgba[idx++] * 255.0f);
+      idx++;
+    }
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Read pixels with parameters <sourceFormat, SourceGLType> and cast into <destFormat,
+ * DestinationGLType> Acceptable glformats: GL_RGB, GL_RGBA, GL_RGBA_INTEGER Acceptable gltypes:
+ * GL_UNSIGNED_BYTE, GL_UNSIGNED_INT, GL_INT, GL_FLOAT
+ */
+template <GLint SourceGLType, GLint DestinationGLType>
+bool ConvertGLColor(GLint sourceFormat, const vtkRecti& rect, void* data, GLint destFormat)
+{
+  using SourceTypeNative = typename GLTypeToVTKHelper<SourceGLType>::vtk_type;
+  using DestinationTypeNative = typename GLTypeToVTKHelper<DestinationGLType>::vtk_type;
+
+  const int numSrcComponents = ::GetNumberOfColorComponents(sourceFormat);
+  const int numDestComponents = ::GetNumberOfColorComponents(destFormat);
+
+  // read pixels in the source color format.
+  std::vector<SourceTypeNative> srcPixels(rect.GetWidth() * rect.GetHeight() * numSrcComponents);
+  glReadPixels(rect.GetLeft(), rect.GetBottom(), rect.GetWidth(), rect.GetHeight(), sourceFormat,
+    SourceGLType, srcPixels.data());
+
+  // cast pixels to destination color format
+  auto dstPixels = static_cast<DestinationTypeNative*>(data);
+  if (sourceFormat == destFormat)
+  {
+    std::copy(srcPixels.begin(), srcPixels.end(), dstPixels);
+    return true;
+  }
+  else if (numSrcComponents == 3 && numDestComponents == 4)
+  {
+    return RGBToRGBA(srcPixels.data(), dstPixels, srcPixels.size());
+  }
+  else if (numSrcComponents == 4 && numDestComponents == 3)
+  {
+    return RGBAToRGB(srcPixels.data(), dstPixels, srcPixels.size());
+  }
+  else
+  {
+    return false;
+  }
+}
+
+// Convenient when both source, dest types are the same.
+template <GLint SameGLType>
+bool ConvertGLColor(GLint sourceFormat, const vtkRecti& rect, void* data, GLint destFormat)
+{
+  return ConvertGLColor<SameGLType, SameGLType>(sourceFormat, rect, data, destFormat);
+}
+}
+#endif
+
 //------------------------------------------------------------------------------
 void vtkOpenGLRenderWindow::SetGlobalMaximumNumberOfMultiSamples(int val)
 {
@@ -160,6 +398,9 @@ vtkOpenGLRenderWindow::vtkOpenGLRenderWindow()
   this->FrameBlitMode = BlitToHardware;
   this->ResolveQuad = nullptr;
   this->DepthBlitQuad = nullptr;
+  this->FlipQuad = nullptr;
+  this->DepthReadQuad = nullptr;
+  this->FramebufferFlipY = false;
 
   this->Initialized = false;
   this->GlewInitValid = false;
@@ -175,6 +416,8 @@ vtkOpenGLRenderWindow::vtkOpenGLRenderWindow()
   this->DisplayFramebuffer->SetContext(this);
   this->ResolveFramebuffer = vtkOpenGLFramebufferObject::New();
   this->ResolveFramebuffer->SetContext(this);
+  this->DepthFramebuffer = vtkOpenGLFramebufferObject::New();
+  this->DepthFramebuffer->SetContext(this);
 
   this->DrawPixelsTextureObject = nullptr;
 
@@ -217,6 +460,11 @@ vtkOpenGLRenderWindow::~vtkOpenGLRenderWindow()
   {
     this->ResolveFramebuffer->Delete();
     this->ResolveFramebuffer = nullptr;
+  }
+  if (this->DepthFramebuffer)
+  {
+    this->DepthFramebuffer->Delete();
+    this->DepthFramebuffer = nullptr;
   }
 
   if (this->DrawPixelsTextureObject != nullptr)
@@ -295,9 +543,16 @@ void vtkOpenGLRenderWindow::ReleaseGraphicsResources(vtkWindow* renWin)
   delete this->DepthBlitQuad;
   this->DepthBlitQuad = nullptr;
 
+  delete this->FlipQuad;
+  this->FlipQuad = nullptr;
+
+  delete this->DepthReadQuad;
+  this->DepthReadQuad = nullptr;
+
   this->RenderFramebuffer->ReleaseGraphicsResources(renWin);
   this->DisplayFramebuffer->ReleaseGraphicsResources(renWin);
   this->ResolveFramebuffer->ReleaseGraphicsResources(renWin);
+  this->DepthFramebuffer->ReleaseGraphicsResources(renWin);
 
   // release the registered resources
   if (this->NoiseTextureObject)
@@ -364,42 +619,6 @@ vtkOpenGLShaderCache* vtkOpenGLRenderWindow::GetShaderCache()
 vtkOpenGLVertexBufferObjectCache* vtkOpenGLRenderWindow::GetVBOCache()
 {
   return this->GetState()->GetVBOCache();
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetBackLeftBuffer()
-{
-  return 0;
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetBackRightBuffer()
-{
-  return 0;
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetFrontLeftBuffer()
-{
-  return 0;
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetFrontRightBuffer()
-{
-  return 0;
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetBackBuffer()
-{
-  return 0;
-}
-
-//------------------------------------------------------------------------------
-unsigned int vtkOpenGLRenderWindow::GetFrontBuffer()
-{
-  return 0;
 }
 
 //------------------------------------------------------------------------------
@@ -663,25 +882,41 @@ int vtkOpenGLRenderWindow::GetColorBufferSizes(int* rgba)
 
     glGetFramebufferAttachmentParameteriv(
       GL_DRAW_FRAMEBUFFER, attachment, GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, &size);
-    if (glGetError() == GL_NO_ERROR)
+    if (auto error = glGetError())
+    {
+      vtkErrorMacro(<< "Failed to get red color buffer size. Error code : " << error);
+    }
+    else
     {
       rgba[0] = static_cast<int>(size);
     }
     glGetFramebufferAttachmentParameteriv(
       GL_DRAW_FRAMEBUFFER, attachment, GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE, &size);
-    if (glGetError() == GL_NO_ERROR)
+    if (auto error = glGetError())
+    {
+      vtkErrorMacro(<< "Failed to get green color buffer size. Error code : " << error);
+    }
+    else
     {
       rgba[1] = static_cast<int>(size);
     }
     glGetFramebufferAttachmentParameteriv(
       GL_DRAW_FRAMEBUFFER, attachment, GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE, &size);
-    if (glGetError() == GL_NO_ERROR)
+    if (auto error = glGetError())
+    {
+      vtkErrorMacro(<< "Failed to get blue color buffer size. Error code : " << error);
+    }
+    else
     {
       rgba[2] = static_cast<int>(size);
     }
     glGetFramebufferAttachmentParameteriv(
       GL_DRAW_FRAMEBUFFER, attachment, GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE, &size);
-    if (glGetError() == GL_NO_ERROR)
+    if (auto error = glGetError())
+    {
+      vtkErrorMacro(<< "Failed to get alpha color buffer size. Error code : " << error);
+    }
+    else
     {
       rgba[3] = static_cast<int>(size);
     }
@@ -841,7 +1076,6 @@ int vtkOpenGLRenderWindow::ReadPixels(
   // Must clear previous errors first.
   while (glGetError() != GL_NO_ERROR)
   {
-    ;
   }
 
   this->GetState()->vtkglDisable(GL_SCISSOR_TEST);
@@ -883,9 +1117,109 @@ int vtkOpenGLRenderWindow::ReadPixels(
       this->ResolveFramebuffer->ActivateReadBuffer(0);
     }
   }
-
+#ifdef GL_ES_VERSION_3_0
+  // Open GL ES is very strict about the internal formats and data types that can be
+  // used in `glReadPixels`. Even the slightest mistake will result in GL_INVALID_OPERATION
+  // These restrictions are documented in the `Errors` section here -
+  // https://docs.gl/es3/glReadPixels This block of code queries the pixel format and data type of
+  // the currently bound read framebuffer. If those parameters agree with the arguments to this
+  // function, we're good. Otherwise, we need to use current parameters and cast as needed. Example,
+  // current bound read frame buffer is <GL_RGBA, GL_UNSIGNED_BYTE>, whereas this function was
+  // invoked with <GL_RGB, GL_FLOAT>. In this case, `glReadPixels` will be invoked with <GL_RGBA,
+  // GL_UNSIGNED_BYTE>. The result will be cast into <GL_RGB, GL_FLOAT>. Such color down-cast will
+  // skip the alpha channel. Color up-cast sets alpha = 255
+  bool castOk = false;
+  GLint currentGlType = 0;
+  glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_TYPE, &currentGlType);
+  GLint currentGlFormat = 0;
+  glGetIntegerv(GL_IMPLEMENTATION_COLOR_READ_FORMAT, &currentGlFormat);
+  if (currentGlType == gltype)
+  {
+    if (currentGlFormat == glformat)
+    {
+      glReadPixels(rect.GetLeft(), rect.GetBottom(), rect.GetWidth(), rect.GetHeight(), glformat,
+        gltype, data);
+      castOk = true;
+    }
+    else if (gltype == GL_UNSIGNED_BYTE)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_BYTE>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_UNSIGNED_INT)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_INT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_INT)
+    {
+      castOk = ConvertGLColor<GL_INT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_FLOAT)
+    {
+      castOk = ConvertGLColor<GL_FLOAT>(currentGlFormat, rect, data, glformat);
+    }
+  }
+  else if (currentGlType == GL_UNSIGNED_BYTE)
+  {
+    if (gltype == GL_FLOAT)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_BYTE, GL_FLOAT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_UNSIGNED_INT)
+    {
+      castOk =
+        ConvertGLColor<GL_UNSIGNED_BYTE, GL_UNSIGNED_INT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_INT)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_BYTE, GL_INT>(currentGlFormat, rect, data, glformat);
+    }
+  }
+  else if (currentGlType == GL_UNSIGNED_INT)
+  {
+    if (gltype == GL_FLOAT)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_INT, GL_FLOAT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_UNSIGNED_BYTE)
+    {
+      castOk =
+        ConvertGLColor<GL_UNSIGNED_INT, GL_UNSIGNED_BYTE>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_INT)
+    {
+      castOk = ConvertGLColor<GL_UNSIGNED_INT, GL_INT>(currentGlFormat, rect, data, glformat);
+    }
+  }
+  else if (currentGlType == GL_FLOAT)
+  {
+    if (gltype == GL_UNSIGNED_INT)
+    {
+      castOk = ConvertGLColor<GL_FLOAT, GL_UNSIGNED_INT>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_UNSIGNED_BYTE)
+    {
+      castOk = ConvertGLColor<GL_FLOAT, GL_UNSIGNED_BYTE>(currentGlFormat, rect, data, glformat);
+    }
+    else if (gltype == GL_INT)
+    {
+      castOk = ConvertGLColor<GL_FLOAT, GL_INT>(currentGlFormat, rect, data, glformat);
+    }
+  }
+  if (auto error = glGetError())
+  {
+    vtkErrorMacro(<< "Failed to read pixels in <glformat, gltype>=" << '<' << glformat << ','
+                  << gltype << ">. Error code : " << error);
+  }
+  else if (!castOk)
+  {
+    vtkErrorMacro(<< "Failed to cast pixel format and/or type from <glformat, gltype> "
+                  << currentGlFormat << ',' << currentGlType << " to " << glformat << ','
+                  << gltype);
+  }
+#else
   glReadPixels(
     rect.GetLeft(), rect.GetBottom(), rect.GetWidth(), rect.GetHeight(), glformat, gltype, data);
+#endif
 
   this->GetState()->PopReadFramebufferBinding();
 
@@ -926,7 +1260,8 @@ void vtkOpenGLRenderWindow::TextureDepthBlit(
 
   if (!this->DepthBlitQuad)
   {
-    this->DepthBlitQuad = new vtkOpenGLQuadHelper(this, nullptr, DepthBlitShader, "");
+    this->DepthBlitQuad =
+      new vtkOpenGLQuadHelper(this, nullptr, DepthBlitShader, "", this->FramebufferFlipY);
     if (!this->DepthBlitQuad->Program || !this->DepthBlitQuad->Program->GetCompiled())
     {
       vtkErrorMacro("Couldn't build the shader program for depth blits");
@@ -984,64 +1319,9 @@ void vtkOpenGLRenderWindow::StereoMidpoint()
     this->GetState()->vtkglViewport(0, 0, fbsize[0], fbsize[1]);
     this->GetState()->vtkglScissor(0, 0, fbsize[0], fbsize[1]);
 
-    bool copiedColor = false;
-
-    // Some linux drivers have issues reading a multisampled texture
-    bool useTexture = false;
-    if (this->MultiSamples > 1 && this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0))
-    {
-      useTexture = true;
-      const std::string& vendorString = this->GetState()->GetVendor();
-      const std::string& versionString = this->GetState()->GetVersion();
-      const std::string& rendererString = this->GetState()->GetRenderer();
-      size_t numExceptions =
-        sizeof(vtkOpenGLRenderWindowMSAATextureBug) / sizeof(vtkOpenGLRenderWindowDriverInfo);
-      for (size_t i = 0; i < numExceptions; i++)
-      {
-        if (vendorString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Vendor) == 0 &&
-          versionString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Version) == 0 &&
-          rendererString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Renderer) == 0)
-        {
-          useTexture = false;
-          break;
-        }
-      }
-    }
-
-    // if we have a MSAA buffer we have to resolve it using a shader as opposed to
-    // a normal blit due to linear/gamma colorspace issues
-    if (useTexture)
-    {
-      if (!this->ResolveQuad)
-      {
-        this->ResolveQuad = new vtkOpenGLQuadHelper(this, nullptr, ResolveShader, "");
-        if (!this->ResolveQuad->Program || !this->ResolveQuad->Program->GetCompiled())
-        {
-          vtkErrorMacro("Couldn't build the shader program for resolving msaa.");
-        }
-      }
-      else
-      {
-        this->GetShaderCache()->ReadyShaderProgram(this->ResolveQuad->Program);
-      }
-
-      this->GetState()->vtkglDisable(GL_DEPTH_TEST);
-
-      if (this->ResolveQuad->Program && this->ResolveQuad->Program->GetCompiled())
-      {
-        this->GetState()->vtkglDisable(GL_DEPTH_TEST);
-        this->GetState()->vtkglDisable(GL_BLEND);
-        auto tex = this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0);
-        tex->Activate();
-        this->ResolveQuad->Program->SetUniformi("samplecount", this->MultiSamples);
-        this->ResolveQuad->Program->SetUniformi("tex", tex->GetTextureUnit());
-        this->ResolveQuad->Render();
-        tex->Deactivate();
-        copiedColor = true;
-        this->GetState()->vtkglEnable(GL_DEPTH_TEST);
-        this->GetState()->vtkglEnable(GL_BLEND);
-      }
-    }
+    // resolve and flip renderframebuffer if needed. If true is returned then the color buffer has
+    // already been copied to the displayframebuffer.
+    bool copiedColor = this->ResolveFlipRenderFramebuffer();
 
     this->RenderFramebuffer->Bind(GL_READ_FRAMEBUFFER);
     this->RenderFramebuffer->ActivateReadBuffer(0);
@@ -1058,7 +1338,6 @@ void vtkOpenGLRenderWindow::Frame()
 {
   if (this->SwapBuffers)
   {
-    bool copiedColor = false;
     this->GetState()->PushFramebufferBindings();
     this->DisplayFramebuffer->Bind();
     this->DisplayFramebuffer->ActivateDrawBuffer(
@@ -1068,60 +1347,9 @@ void vtkOpenGLRenderWindow::Frame()
     this->GetState()->vtkglViewport(0, 0, fbsize[0], fbsize[1]);
     this->GetState()->vtkglScissor(0, 0, fbsize[0], fbsize[1]);
 
-    // Some linux drivers have issues reading a multisampled texture
-    bool useTexture = false;
-    if (this->MultiSamples > 1 && this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0))
-    {
-      useTexture = true;
-      const std::string& vendorString = this->GetState()->GetVendor();
-      const std::string& versionString = this->GetState()->GetVersion();
-      const std::string& rendererString = this->GetState()->GetRenderer();
-      size_t numExceptions =
-        sizeof(vtkOpenGLRenderWindowMSAATextureBug) / sizeof(vtkOpenGLRenderWindowDriverInfo);
-      for (size_t i = 0; i < numExceptions; i++)
-      {
-        if (vendorString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Vendor) == 0 &&
-          versionString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Version) == 0 &&
-          rendererString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Renderer) == 0)
-        {
-          useTexture = false;
-          break;
-        }
-      }
-    }
-
-    // if we have a MSAA buffer we have to resolve it using a shader as opposed to
-    // a normal blit due to linear/gamma colorspace issues
-    if (useTexture)
-    {
-      if (!this->ResolveQuad)
-      {
-        this->ResolveQuad = new vtkOpenGLQuadHelper(this, nullptr, ResolveShader, "");
-        if (!this->ResolveQuad->Program || !this->ResolveQuad->Program->GetCompiled())
-        {
-          vtkErrorMacro("Couldn't build the shader program for resolving msaa.");
-        }
-      }
-      else
-      {
-        this->GetShaderCache()->ReadyShaderProgram(this->ResolveQuad->Program);
-      }
-
-      if (this->ResolveQuad->Program && this->ResolveQuad->Program->GetCompiled())
-      {
-        this->GetState()->vtkglDisable(GL_DEPTH_TEST);
-        this->GetState()->vtkglDisable(GL_BLEND);
-        auto tex = this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0);
-        tex->Activate();
-        this->ResolveQuad->Program->SetUniformi("samplecount", this->MultiSamples);
-        this->ResolveQuad->Program->SetUniformi("tex", tex->GetTextureUnit());
-        this->ResolveQuad->Render();
-        tex->Deactivate();
-        copiedColor = true;
-        this->GetState()->vtkglEnable(GL_DEPTH_TEST);
-        this->GetState()->vtkglEnable(GL_BLEND);
-      }
-    }
+    // resolve and flip renderframebuffer if needed. If true is returned then the color buffer has
+    // already been copied to the displayframebuffer.
+    bool copiedColor = this->ResolveFlipRenderFramebuffer();
 
     this->RenderFramebuffer->Bind(GL_READ_FRAMEBUFFER);
     this->RenderFramebuffer->ActivateReadBuffer(0);
@@ -1147,6 +1375,142 @@ void vtkOpenGLRenderWindow::Frame()
   }
 }
 
+//------------------------------------------------------------------------------
+bool vtkOpenGLRenderWindow::ResolveFlipRenderFramebuffer()
+{
+  bool copiedColor = false;
+
+  // Some linux drivers have issues reading a multisampled texture
+  bool useTexture = false;
+  if (this->MultiSamples > 1 && this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0))
+  {
+    useTexture = true;
+    const std::string& vendorString = this->GetState()->GetVendor();
+    const std::string& versionString = this->GetState()->GetVersion();
+    const std::string& rendererString = this->GetState()->GetRenderer();
+    size_t numExceptions =
+      sizeof(vtkOpenGLRenderWindowMSAATextureBug) / sizeof(vtkOpenGLRenderWindowDriverInfo);
+    for (size_t i = 0; i < numExceptions; i++)
+    {
+      if (vendorString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Vendor) == 0 &&
+        versionString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Version) == 0 &&
+        rendererString.find(vtkOpenGLRenderWindowMSAATextureBug[i].Renderer) == 0)
+      {
+        useTexture = false;
+        break;
+      }
+    }
+  }
+
+  // if we have a MSAA buffer we have to resolve it using a shader as opposed to
+  // a normal blit due to linear/gamma colorspace issues
+  if (useTexture)
+  {
+    if (!this->ResolveQuad)
+    {
+      this->ResolveQuad =
+        new vtkOpenGLQuadHelper(this, nullptr, ResolveShader, "", this->FramebufferFlipY);
+      if (!this->ResolveQuad->Program || !this->ResolveQuad->Program->GetCompiled())
+      {
+        vtkErrorMacro("Couldn't build the shader program for resolving msaa.");
+      }
+    }
+    else
+    {
+      this->GetShaderCache()->ReadyShaderProgram(this->ResolveQuad->Program);
+    }
+
+    if (this->ResolveQuad->Program && this->ResolveQuad->Program->GetCompiled())
+    {
+      this->GetState()->vtkglDisable(GL_DEPTH_TEST);
+      this->GetState()->vtkglDisable(GL_BLEND);
+      auto tex = this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0);
+      tex->Activate();
+      this->ResolveQuad->Program->SetUniformi("samplecount", this->MultiSamples);
+      this->ResolveQuad->Program->SetUniformi("tex", tex->GetTextureUnit());
+      this->ResolveQuad->Render();
+      tex->Deactivate();
+      copiedColor = true;
+      this->GetState()->vtkglEnable(GL_DEPTH_TEST);
+      this->GetState()->vtkglEnable(GL_BLEND);
+    }
+  }
+
+  if (!this->MultiSamples && this->FramebufferFlipY &&
+    this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0))
+  {
+    if (!this->FlipQuad)
+    {
+      this->FlipQuad =
+        new vtkOpenGLQuadHelper(this, nullptr, FlipShader, "", this->FramebufferFlipY);
+      if (!this->FlipQuad->Program || !this->FlipQuad->Program->GetCompiled())
+      {
+        vtkErrorMacro("Couldn't build the shader program for flipping render framebuffer.");
+      }
+    }
+    else
+    {
+      this->GetShaderCache()->ReadyShaderProgram(this->FlipQuad->Program);
+    }
+
+    this->GetState()->vtkglDisable(GL_DEPTH_TEST);
+
+    if (this->FlipQuad->Program && this->FlipQuad->Program->GetCompiled())
+    {
+      this->GetState()->vtkglDisable(GL_DEPTH_TEST);
+      this->GetState()->vtkglDisable(GL_BLEND);
+      auto tex = this->RenderFramebuffer->GetColorAttachmentAsTextureObject(0);
+      tex->Activate();
+      this->FlipQuad->Program->SetUniformi("tex", tex->GetTextureUnit());
+      this->FlipQuad->Render();
+      tex->Deactivate();
+      copiedColor = true;
+      this->GetState()->vtkglEnable(GL_DEPTH_TEST);
+      this->GetState()->vtkglEnable(GL_BLEND);
+    }
+  }
+
+  return copiedColor;
+}
+
+//------------------------------------------------------------------------------
+bool vtkOpenGLRenderWindow::ReadDepthComponent()
+{
+  bool readDepthBuffer = false;
+  if (!this->DepthReadQuad)
+  {
+    this->DepthReadQuad = new vtkOpenGLQuadHelper(this, nullptr, DepthReadShader, "");
+    if (!this->DepthReadQuad->Program || !this->DepthReadQuad->Program->GetCompiled())
+    {
+      vtkErrorMacro("Couldn't build the shader program for reading depth component.");
+    }
+  }
+  else
+  {
+    this->GetShaderCache()->ReadyShaderProgram(this->DepthReadQuad->Program);
+  }
+
+  if (this->DepthReadQuad->Program && this->DepthReadQuad->Program->GetCompiled())
+  {
+    auto ostate = this->GetState();
+    vtkOpenGLState::ScopedglEnableDisable depthTestSaver(ostate, GL_DEPTH_TEST);
+    ostate->vtkglDisable(GL_DEPTH_TEST);
+    vtkOpenGLState::ScopedglEnableDisable blendSaver(ostate, GL_BLEND);
+    ostate->vtkglDisable(GL_BLEND);
+    auto tex = this->GetBufferNeedsResolving()
+      ? this->ResolveFramebuffer->GetDepthAttachmentAsTextureObject()
+      : this->RenderFramebuffer->GetDepthAttachmentAsTextureObject();
+    tex->Activate();
+    this->DepthReadQuad->Program->SetUniformi("tex", tex->GetTextureUnit());
+    this->DepthReadQuad->Render();
+    tex->Deactivate();
+    readDepthBuffer = true;
+  }
+
+  return readDepthBuffer;
+}
+
+//------------------------------------------------------------------------------
 void vtkOpenGLRenderWindow::BlitDisplayFramebuffersToHardware()
 {
   auto ostate = this->GetState();
@@ -1427,7 +1791,6 @@ int vtkOpenGLRenderWindow::SetPixelData(
   // Must clear previous errors first.
   while (glGetError() != GL_NO_ERROR)
   {
-    ;
   }
 
   this->GetState()->PushDrawFramebufferBinding();
@@ -1606,7 +1969,6 @@ int vtkOpenGLRenderWindow::SetRGBAPixelData(
   // Must clear previous errors first.
   while (glGetError() != GL_NO_ERROR)
   {
-    ;
   }
 
   this->GetState()->PushDrawFramebufferBinding();
@@ -1789,7 +2151,6 @@ int vtkOpenGLRenderWindow::SetRGBACharPixelData(
   // Must clear previous errors first.
   while (glGetError() != GL_NO_ERROR)
   {
-    ;
   }
 
   this->GetState()->PushDrawFramebufferBinding();
@@ -1871,7 +2232,6 @@ int vtkOpenGLRenderWindow::GetZbufferData(int x1, int y1, int x2, int y2, float*
   // Must clear previous errors first.
   while (glGetError() != GL_NO_ERROR)
   {
-    ;
   }
 
   this->GetState()->vtkglDisable(GL_SCISSOR_TEST);
@@ -1906,9 +2266,46 @@ int vtkOpenGLRenderWindow::GetZbufferData(int x1, int y1, int x2, int y2, float*
     this->ResolveFramebuffer->ActivateReadBuffer(0);
   }
 
+#ifdef GL_ES_VERSION_3_0
+  {
+    this->GetState()->PushFramebufferBindings();
+    auto readFramebuffer = resolveMSAA ? this->ResolveFramebuffer : this->RenderFramebuffer;
+    int* fbsize = readFramebuffer->GetLastSize();
+    this->DepthFramebuffer->Bind(GL_DRAW_FRAMEBUFFER);
+    this->DepthFramebuffer->ActivateDrawBuffer(0);
+    this->GetState()->vtkglViewport(0, 0, fbsize[0], fbsize[1]);
+    this->GetState()->vtkglScissor(0, 0, fbsize[0], fbsize[1]);
+
+    bool readDepth = this->ReadDepthComponent();
+    if (!readDepth)
+    {
+      vtkErrorMacro(<< "Failed to read depth component!");
+      return VTK_ERROR;
+    }
+    else
+    {
+      this->GetState()->PushReadFramebufferBinding();
+      this->DepthFramebuffer->Bind(GL_READ_FRAMEBUFFER);
+      this->DepthFramebuffer->ActivateReadBuffer(0);
+      std::vector<vtkTypeUInt8> z_data_quarters(width * height * 4, 0);
+      const vtkRecti rect(x_low, y_low, width, height);
+      ConvertGLColor<GL_UNSIGNED_BYTE>(GL_RGBA, rect, z_data_quarters.data(), GL_RGBA);
+      this->GetState()->PopFramebufferBindings();
+      for (int i = 0, j = 0; i < width * height; ++i)
+      {
+        vtkTypeUInt32 z_int = z_data_quarters[j++];
+        z_int += (z_data_quarters[j++] << 8);
+        z_int += (z_data_quarters[j++] << 16);
+        z_int += (z_data_quarters[j++] << 24);
+        z_data[i] = z_int / float(VTK_TYPE_UINT32_MAX);
+      }
+    }
+  }
+#else
   glReadPixels(x_low, y_low, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, z_data);
 
   this->GetState()->PopReadFramebufferBinding();
+#endif
 
   if (glGetError() != GL_NO_ERROR)
   {
@@ -2056,7 +2453,7 @@ int vtkOpenGLRenderWindow::CreateFramebuffers(int width, int height)
 #if defined(__APPLE__)
   // make sure requested multisamples is OK with platform
   // APPLE Intel systems seem to have buggy multisampled
-  // frambuffer blits etc that cause issues
+  // framebuffer blits etc that cause issues
   if (this->MultiSamples > 0)
   {
     if (this->GetState()->GetVendor().find("Intel") != std::string::npos)
@@ -2088,7 +2485,7 @@ int vtkOpenGLRenderWindow::CreateFramebuffers(int width, int height)
         this->MultiSamples = 0;
       }
 #else
-      this->MultSamples = 0;
+      this->MultiSamples = 0;
 #endif
     }
     this->GetState()->PushFramebufferBindings();
@@ -2100,7 +2497,7 @@ int vtkOpenGLRenderWindow::CreateFramebuffers(int width, int height)
 #endif
       1, VTK_UNSIGNED_CHAR, // 1 color buffer uchar
       true, 32,             // depth buffer
-      this->MultiSamples, this->StencilCapable != 0 ? true : false);
+      this->MultiSamples, this->StencilCapable != 0);
     this->LastMultiSamples = this->MultiSamples;
     this->GetState()->PopFramebufferBindings();
   }
@@ -2116,7 +2513,7 @@ int vtkOpenGLRenderWindow::CreateFramebuffers(int width, int height)
       true,                 // textures
       2, VTK_UNSIGNED_CHAR, // 1 color buffer uchar
       true, 32,             // depth buffer
-      0, this->StencilCapable != 0 ? true : false);
+      0, this->StencilCapable != 0);
     this->GetState()->PopFramebufferBindings();
   }
   else
@@ -2131,10 +2528,24 @@ int vtkOpenGLRenderWindow::CreateFramebuffers(int width, int height)
       true,                 // textures
       1, VTK_UNSIGNED_CHAR, // 1 color buffer uchar
       true, 32,             // depth buffer
-      0, this->StencilCapable != 0 ? true : false);
+      0, this->StencilCapable != 0);
     this->GetState()->PopFramebufferBindings();
   }
 
+  if (!this->DepthFramebuffer->GetFBOIndex())
+  {
+    this->GetState()->PushFramebufferBindings();
+    this->DepthFramebuffer->PopulateFramebuffer(width, height,
+      true,                 // textures
+      1, VTK_UNSIGNED_CHAR, // 1 color buffer uchar
+      false, 0,             // depth buffer
+      0, this->StencilCapable != 0);
+    this->GetState()->PopFramebufferBindings();
+  }
+  else
+  {
+    this->DepthFramebuffer->Resize(width, height);
+  }
   return 1;
 }
 
@@ -2201,7 +2612,7 @@ int vtkOpenGLRenderWindow::SupportsOpenGL()
   rw->SetDisplayId(this->GetGenericDisplayId());
   rw->SetOffScreenRendering(1);
   rw->Initialize();
-  if (rw->GlewInitValid == false)
+  if (!rw->GlewInitValid)
   {
     this->OpenGLSupportMessage = "glewInit failed for this window, OpenGL not supported.";
     rw->Delete();
@@ -2247,7 +2658,7 @@ int vtkOpenGLRenderWindow::SupportsOpenGL()
 
   rw->Delete();
 
-  this->OpenGLSupportMessage += "vtkOutputWindow Text Folows:\n\n" + sow->GetOutput();
+  this->OpenGLSupportMessage += "vtkOutputWindow Text Follows:\n\n" + sow->GetOutput();
   vtkOutputWindow::SetInstance(oldOW);
   oldOW->Delete();
 
@@ -2289,9 +2700,12 @@ int vtkOpenGLRenderWindow::GetNoiseTextureUnit()
 
   if (this->NoiseTextureObject->GetHandle() == 0)
   {
-    vtkNew<vtkPerlinNoise> generator;
-    generator->SetFrequency(64, 64, 1.0);
-    generator->SetAmplitude(0.5);
+    vtkNew<vtkJPEGReader> imgReader;
+
+    imgReader->SetMemoryBuffer(BlueNoiseTexture64x64);
+    imgReader->SetMemoryBufferLength(sizeof(BlueNoiseTexture64x64));
+    imgReader->Update();
+    vtkImageData* textureReader = imgReader->GetOutput();
 
     int const bufferSize = 64 * 64;
     float* noiseTextureData = new float[bufferSize];
@@ -2299,7 +2713,7 @@ int vtkOpenGLRenderWindow::GetNoiseTextureUnit()
     {
       int const x = i % 64;
       int const y = i / 64;
-      noiseTextureData[i] = static_cast<float>(generator->EvaluateFunction(x, y, 0.0) + 0.5);
+      noiseTextureData[i] = textureReader->GetScalarComponentAsFloat(x, y, 0, 0) / 255.0f;
     }
 
     // Prepare texture
@@ -2347,3 +2761,4 @@ void vtkOpenGLRenderWindow::Render()
     vtkOpenGLRenderUtilities::MarkDebugEvent("Completed vtkOpenGLRenderWIndow::Render");
   }
 }
+VTK_ABI_NAMESPACE_END

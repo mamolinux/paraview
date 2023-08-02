@@ -71,6 +71,7 @@
 #include <stack>                       // for ivar
 #include <string>                      // for ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLFramebufferObject;
 class vtkOpenGLRenderWindow;
 class vtkOpenGLShaderCache;
@@ -348,7 +349,7 @@ public:
 
   /**
    * Perform a blit but handle some driver bugs safely. Use this instead of directly calling
-   * glBlitFrambuffer.
+   * glBlitFramebuffer.
    */
   void vtkglBlitFramebuffer(int, int, int, int, int, int, int, int, unsigned int, unsigned int);
 
@@ -407,7 +408,7 @@ protected:
   void Scissor(std::array<int, 4> val);
   void Viewport(std::array<int, 4> val);
 
-  int TextureInternalFormats[VTK_UNICODE_STRING][3][5];
+  int TextureInternalFormats[VTK_OBJECT + 1][3][5];
   void InitializeTextureInternalFormats();
 
   vtkTextureUnitManager* TextureUnitManager;
@@ -501,4 +502,5 @@ private:
   void operator=(const vtkOpenGLState&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

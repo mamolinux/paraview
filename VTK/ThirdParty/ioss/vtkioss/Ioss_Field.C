@@ -1,4 +1,4 @@
-// Copyright(C) 1999-2021 National Technology & Engineering Solutions
+// Copyright(C) 1999-2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
@@ -10,7 +10,8 @@
 #include <Ioss_VariableType.h>
 #include <cstddef>
 #include <cstdint>
-#include <fmt/ostream.h>
+#include "vtk_fmt.h"
+#include VTK_FMT(fmt/ostream.h)
 #include <iostream>
 #include <string>
 #include <vector>
@@ -21,29 +22,17 @@ namespace {
   size_t internal_get_size(Ioss::Field::BasicType type, size_t count,
                            const Ioss::VariableType *storage);
 
-  std::string type_string(Ioss::Field::BasicType type)
-  {
-    switch (type) {
-    case Ioss::Field::REAL: return std::string("real");
-    case Ioss::Field::INTEGER: return std::string("integer");
-    case Ioss::Field::INT64: return std::string("64-bit integer");
-    case Ioss::Field::COMPLEX: return std::string("complex");
-    case Ioss::Field::STRING: return std::string("string");
-    case Ioss::Field::CHARACTER: return std::string("char");
-    case Ioss::Field::INVALID: return std::string("invalid");
-    default: return std::string("internal error");
-    }
-  }
-
   void error_message(const Ioss::Field &field, Ioss::Field::BasicType requested_type)
   {
     std::ostringstream errmsg;
     fmt::print(errmsg,
                "ERROR: For field named '{}', code requested value of type '{}', but field type is "
                "'{}'. Types must match\n",
-               field.get_name(), type_string(requested_type), type_string(field.get_type()));
+               field.get_name(), Ioss::Field::type_string(requested_type),
+               Ioss::Field::type_string(field.get_type()));
     IOSS_ERROR(errmsg);
   }
+
 } // namespace
 
 /** \brief Create an empty field.
@@ -114,11 +103,22 @@ Ioss::Field::Field(std::string name, const Ioss::Field::BasicType type,
   size_ = internal_get_size(type_, rawCount_, rawStorage_);
 }
 
-Ioss::Field::Field(const Ioss::Field &from) = default;
+int Ioss::Field::get_component_count(Ioss::Field::InOut in_out) const
+{
+  auto *storage = (in_out == InOut::INPUT) ? raw_storage() : transformed_storage();
+  return storage->component_count();
+}
 
-Ioss::Field &Ioss::Field::operator=(const Field &from) = default;
-
-Ioss::Field::~Field() = default;
+std::string Ioss::Field::get_component_name(int component_index, InOut in_out, char suffix) const
+{
+  char suffix_separator = get_suffix_separator();
+  if (suffix_separator == 1) {
+    suffix_separator = suffix != 1 ? suffix : '_';
+  }
+  auto *storage = (in_out == InOut::INPUT) ? raw_storage() : transformed_storage();
+  return storage->label_name(get_name(), component_index, suffix_separator,
+                             get_suffices_uppercase());
+}
 
 /* \brief Verify that data_size is valid.
  *
@@ -187,7 +187,7 @@ size_t Ioss::Field::get_size() const
 
     new_this->transCount_   = rawCount_;
     new_this->transStorage_ = rawStorage_;
-    for (auto my_transform : transforms_) {
+    for (auto &my_transform : transforms_) {
       new_this->transCount_   = my_transform->output_count(transCount_);
       new_this->transStorage_ = my_transform->output_storage(transStorage_);
       size_t size             = internal_get_size(type_, transCount_, transStorage_);
@@ -230,7 +230,7 @@ bool Ioss::Field::transform(void *data)
   transStorage_ = rawStorage_;
   transCount_   = rawCount_;
 
-  for (auto my_transform : transforms_) {
+  for (auto &my_transform : transforms_) {
     my_transform->execute(*this, data);
 
     transStorage_ = my_transform->output_storage(transStorage_);
@@ -239,33 +239,32 @@ bool Ioss::Field::transform(void *data)
   return true;
 }
 
-bool Ioss::Field::equal_(const Ioss::Field rhs, bool quiet) const
+bool Ioss::Field::equal_(const Ioss::Field &rhs, bool quiet) const
 {
   if (Ioss::Utils::str_equal(this->name_, rhs.name_) == false) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD name mismatch ({} v. {})\n", this->name_.c_str(),
-                 rhs.name_.c_str());
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD name mismatch ({} v. {})", this->name_, rhs.name_);
     }
     return false;
   }
 
   if (this->type_ != rhs.type_) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD type mismatch ({} v. {})\n", this->type_, rhs.type_);
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD type mismatch ({} v. {})", this->type_string(), rhs.type_string());
     }
     return false;
   }
 
   if (this->role_ != rhs.role_) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD role mismatch ({} v. {})\n", this->role_, rhs.role_);
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD role mismatch ({} v. {})", this->role_string(), rhs.role_string());
     }
     return false;
   }
 
   if (this->rawCount_ != rhs.rawCount_) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD rawCount mismatch ({} v. {})\n", this->rawCount_,
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD rawCount mismatch ({} v. {})", this->rawCount_,
                  rhs.rawCount_);
     }
     return false;
@@ -273,7 +272,7 @@ bool Ioss::Field::equal_(const Ioss::Field rhs, bool quiet) const
 
   if (this->transCount_ != rhs.transCount_) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD transCount mismatch ({} v. {})\n", this->transCount_,
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD transCount mismatch ({} v. {})", this->transCount_,
                  rhs.transCount_);
     }
     return false;
@@ -281,7 +280,7 @@ bool Ioss::Field::equal_(const Ioss::Field rhs, bool quiet) const
 
   if (this->get_size() != rhs.get_size()) {
     if (!quiet) {
-      fmt::print(Ioss::OUTPUT(), "FIELD size mismatch ({} v. {})\n", this->get_size(),
+      fmt::print(Ioss::OUTPUT(), "\n\tFIELD size mismatch ({} v. {})", this->get_size(),
                  rhs.get_size());
     }
     return false;
@@ -290,11 +289,46 @@ bool Ioss::Field::equal_(const Ioss::Field rhs, bool quiet) const
   return true;
 }
 
-bool Ioss::Field::operator==(const Ioss::Field rhs) const { return equal_(rhs, true); }
+bool Ioss::Field::operator==(const Ioss::Field &rhs) const { return equal_(rhs, true); }
 
-bool Ioss::Field::operator!=(const Ioss::Field rhs) const { return !(*this == rhs); }
+bool Ioss::Field::operator!=(const Ioss::Field &rhs) const { return !(*this == rhs); }
 
-bool Ioss::Field::equal(const Ioss::Field rhs) const { return equal_(rhs, false); }
+bool Ioss::Field::equal(const Ioss::Field &rhs) const { return equal_(rhs, false); }
+
+std::string Ioss::Field::type_string() const { return type_string(get_type()); }
+
+std::string Ioss::Field::type_string(Ioss::Field::BasicType type)
+{
+  switch (type) {
+  case Ioss::Field::REAL: return std::string("real");
+  case Ioss::Field::INTEGER: return std::string("integer");
+  case Ioss::Field::INT64: return std::string("64-bit integer");
+  case Ioss::Field::COMPLEX: return std::string("complex");
+  case Ioss::Field::STRING: return std::string("string");
+  case Ioss::Field::CHARACTER: return std::string("char");
+  case Ioss::Field::INVALID: return std::string("invalid");
+  default: return std::string("internal error");
+  }
+}
+
+std::string Ioss::Field::role_string() const
+{
+  return role_string(get_role());
+}
+
+std::string Ioss::Field::role_string(Ioss::Field::RoleType role)
+{
+    switch (role) {
+    case Ioss::Field::INTERNAL: return std::string("Internal");
+    case Ioss::Field::MESH: return std::string("Mesh");
+    case Ioss::Field::ATTRIBUTE: return std::string("Attribute");
+    case Ioss::Field::COMMUNICATION: return std::string("Communication");
+    case Ioss::Field::MESH_REDUCTION: return std::string("Mesh Reduction");
+    case Ioss::Field::REDUCTION: return std::string("Reduction");
+    case Ioss::Field::TRANSIENT: return std::string("Transient");
+    default: return std::string("internal error");
+    }
+}
 
 namespace {
   size_t internal_get_size(Ioss::Field::BasicType type, size_t count,

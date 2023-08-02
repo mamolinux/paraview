@@ -42,6 +42,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkDataObjectTree.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class VTKCOMMONDATAMODEL_EXPORT vtkPartitionedDataSet : public vtkDataObjectTree
 {
@@ -57,7 +58,7 @@ public:
   int GetDataObjectType() override { return VTK_PARTITIONED_DATA_SET; }
 
   /**
-   * Set the number of partitionss. This will cause allocation if the new number of
+   * Set the number of partitions. This will cause allocation if the new number of
    * partitions is greater than the current size. All new partitions are initialized to
    * null.
    */
@@ -139,4 +140,5 @@ private:
   void operator=(const vtkPartitionedDataSet&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

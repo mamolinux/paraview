@@ -29,6 +29,7 @@
 #include <set>
 #include <string>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkBlockSelector::vtkInternals
 {
 public:
@@ -183,7 +184,8 @@ vtkSelector::SelectionMode vtkBlockSelector::GetAMRBlockSelection(
 }
 
 //------------------------------------------------------------------------------
-vtkSelector::SelectionMode vtkBlockSelector::GetBlockSelection(unsigned int compositeIndex)
+vtkSelector::SelectionMode vtkBlockSelector::GetBlockSelection(
+  unsigned int compositeIndex, bool isDataObjectTree)
 {
   auto& internals = (*this->Internals);
   if (internals.CompositeIds.find(compositeIndex) != internals.CompositeIds.end())
@@ -192,7 +194,14 @@ vtkSelector::SelectionMode vtkBlockSelector::GetBlockSelection(unsigned int comp
   }
   else
   {
-    return compositeIndex == 0 ? EXCLUDE : INHERIT;
+    if (isDataObjectTree)
+    {
+      return compositeIndex == 0 ? EXCLUDE : INHERIT;
+    }
+    else
+    {
+      return EXCLUDE;
+    }
   }
 }
 
@@ -201,3 +210,4 @@ void vtkBlockSelector::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

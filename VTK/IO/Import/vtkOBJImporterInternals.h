@@ -12,7 +12,6 @@
 
 #ifndef vtkOBJImporterInternals_h
 #define vtkOBJImporterInternals_h
-#ifndef __VTK_WRAP__
 
 #include "vtkIOImportModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
@@ -20,6 +19,7 @@
 #include <string> // for std::string
 #include <vector> // for std::vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 
 struct VTKIOIMPORT_EXPORT vtkOBJImportedMaterial
@@ -62,7 +62,7 @@ public:
     {
       return;
     }
-    if (!strcmp(this->FileName.c_str(), arg))
+    if (this->FileName == arg)
     {
       return;
     }
@@ -74,7 +74,7 @@ public:
     {
       return;
     }
-    if (!strcmp(this->MTLFileName.c_str(), arg))
+    if (this->MTLFileName == arg)
     {
       return;
     }
@@ -156,5 +156,5 @@ VTKIOIMPORT_EXPORT
 void bindTexturedPolydataToRenderWindow(
   vtkRenderWindow* renderWindow, vtkRenderer* renderer, vtkOBJPolyDataProcessor* reader);
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif

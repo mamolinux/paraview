@@ -27,6 +27,7 @@
 #include <string.h>
 #include <string>
 
+VTK_ABI_NAMESPACE_BEGIN
 DICOMFile::DICOMFile()
 {
   /* Are we little or big endian?  From Harbison&Steele.  */
@@ -91,15 +92,8 @@ bool DICOMFile::Open(const dicom_stl::string& filename)
   InputStream.open(filename.c_str(), dicom_stream::ios::in);
 #endif
 
-  // if (InputStream.is_open())
-  if (InputStream.rdbuf()->is_open())
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  // return InputStream.is_open();
+  return InputStream.rdbuf()->is_open();
 }
 
 void DICOMFile::Close()
@@ -280,3 +274,4 @@ char* DICOMFile::ReadAsciiCharArray(int len)
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
+VTK_ABI_NAMESPACE_END

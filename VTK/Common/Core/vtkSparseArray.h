@@ -71,6 +71,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkTypedArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 class vtkSparseArray : public vtkTypedArray<T>
 {
@@ -232,7 +233,7 @@ private:
   /**
    * Stores a label for each array dimension
    */
-  std::vector<vtkStdString> DimensionLabels;
+  std::vector<std::string> DimensionLabels;
 
   /**
    * Stores the coordinates of each non-null element within the array,
@@ -254,6 +255,7 @@ private:
   ///@}
 };
 
+VTK_ABI_NAMESPACE_END
 #include "vtkSparseArray.txx"
 
 #endif

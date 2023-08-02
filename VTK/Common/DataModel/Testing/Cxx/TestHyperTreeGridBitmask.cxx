@@ -39,7 +39,7 @@ bool compareMask(vtkBitArray* bm, const std::vector<bool>& ref_bm)
   {
     const bool ref_val = ref_bm.at(i);
     const vtkIdType vtkIdx = static_cast<vtkIdType>(i);
-    const bool act_val = bm->GetValue(vtkIdx) == 0 ? false : true;
+    const bool act_val = bm->GetValue(vtkIdx) != 0;
     if (ref_val != act_val)
     {
       std::cout << "Mask value different for idx " << i << ": " << ref_val << "[REF] vs " << act_val
@@ -88,7 +88,7 @@ void initUniformHyperTreeOneRootCell(vtkUniformHyperTreeGrid* uhtg)
 
   vtkNew<vtkHyperTreeGridNonOrientedCursor> cursor;
   const unsigned int treeId = 1;
-  const vtkIdType nbElementsInHTG = uhtg->GetNumberOfVertices();
+  const vtkIdType nbElementsInHTG = uhtg->GetNumberOfCells();
   uhtg->InitializeNonOrientedCursor(cursor, treeId, true);
   cursor->SetGlobalIndexStart(nbElementsInHTG);
   cursor->SetMask(false);
@@ -167,7 +167,7 @@ void initUniformHyperTreeSeveralRootCells(
   unsigned int treeIndex = 0;
   for (unsigned int treeId : treeIds)
   {
-    const vtkIdType nbElementsInHTG = uhtg->GetNumberOfVertices();
+    const vtkIdType nbElementsInHTG = uhtg->GetNumberOfCells();
     uhtg->InitializeNonOrientedCursor(cursor, treeId, true);
     cursor->SetGlobalIndexStart(nbElementsInHTG);
     // std::cout << "GlobalIndexStart of HT " << treeId << " : " << nbElementsInHTG << std::endl;

@@ -1,5 +1,28 @@
 # Building VTK
 
+## Table of Contents
+
+1. [Linux Getting Started](#linux-getting-started)
+2. [Obtaining the source](#obtaining-the-source)
+3. [Building](#building)
+    1. [Prerequisites](#prerequisites)
+        1. [Installing CMake](#installing-cmake)
+        2. [Installing Qt](#installing-qt)
+    2. [Optional Additions](#optional-additions)
+        1. [Download And Install ffmpeg movie libraries](#download-and-install-ffmpeg-movie-libraries)
+        2. [MPI](#mpi)
+        3. [Python](#python)
+        4. [OSMesa](#osmesa)
+4. [Creating the Build Environment](#creating-the-build-environment)
+    1. [Linux (Ubuntu/Debian)](#linux-(ubuntu/debian))
+    2. [Windows](#windows)
+5. [Building](#building)
+    1. [Missing dependencies](#missing-dependencies)
+    2. [Build Settings](#build-settings)
+        1. [Mobile devices](#mobile-devices)
+        2. [Python wheels](#python-wheels)
+6. [Building documentation](#building-documentation)
+
 This page describes how to build and install VTK. It covers building for
 development, on both Unix-type systems (Linux, HP-UX, Solaris, macOS), and
 Windows. Note that Unix-like environments such as Cygwin and MinGW are not
@@ -11,6 +34,14 @@ A full-featured build of VTK depends on several open source tools and libraries
 such as Python, Qt, CGNS, HDF5, etc. Some of these are included in the VTK
 source itself (e.g., HDF5), while others are expected to be present on the
 machine on which VTK is being built (e.g., Python, Qt).
+
+## Linux Getting Started
+
+For new users of VTK or those wanting a quick setup on linux, these instructions will be useful:
+
+* [Getting Started Using Linux](<./getting_started_linux.md>). This will will lead you step by step through the process of setting up VTK in your home folder.
+
+Once you get everything working, don't forget to come back and read the rest of this document.
 
 ## Obtaining the source
 
@@ -42,7 +73,7 @@ Required:
   * Supported compiler
     - GCC 4.8 or newer
     - Clang 3.3 or newer
-    - Apple Clang 5.0 (from Xcode 5.0) or newer
+    - Apple Clang 7.0 (from Xcode 7.2.1) or newer
     - Microsoft Visual Studio 2015 or newer
     - Intel 14.0 or newer
 
@@ -71,7 +102,7 @@ compiler version used to build Qt.
 
 ### Optional Additions
 
-#### Download And Install ffmpeg (`.avi`) movie libraries
+#### Download And Install ffmpeg movie libraries
 
 When the ability to write `.avi` files is desired, and writing these files is
 not supported by the OS, VTK can use the ffmpeg library. This is generally
@@ -182,9 +213,51 @@ Less common, but variables which may be of interest to some:
     will be implemented by default. Must be either `Sequential`, `STDThread`,
     `OpenMP` or `TBB`. The backend can be changed at runtime if the desired
     backend has his option `VTK_SMP_ENABLE_<backend_name>` set to `ON`.
+  * `VTK_ENABLE_CATALYST` (default `OFF`): Enable the CatlystConduit module
+  and build the VTK Catalyst implementation. Depends on an external Catalyst.
+
+OpenGL-related options:
+
+Note that if OpenGL is used, there must be a "sensible" setup. Sanity checks
+exist to make sure a broken build is not being made. Note that on Windows, the
+Win32 OpenGL context is always available. Essentially:
+
+- at least one rendering environment (X, Cocoa, SDL2, OSMesa, EGL, etc.) must
+  be available;
+- OSMesa and EGL conflict with each other; and
+- OSMesa only supports off-screen rendering and is therefore incompatible with
+  Cocoa, X, and SDL2.
+
+  * `VTK_USE_COCOA` (default `ON`; requires macOS): Use Cocoa for
+    render windows.
+  * `VTK_USE_X` (default `ON` for Unix-like platforms except macOS,
+    iOS, and Emscripten, `OFF` otherwise): Use X for render windows.
+  * `VTK_USE_SDL2` (default `ON` for Emscripten, `OFF` otherwise): Use
+    SDL2 for render windows.
+  * `VTK_OPENGL_HAS_OSMESA` (default `OFF`): Use to indicate that the
+    OpenGL library being used supports offscreen Mesa rendering
+    (OSMesa).
+  * `VTK_OPENGL_USE_GLES` (default `OFF`; forced `ON` for Android):
+    Whether to use OpenGL ES API for OpenGL or not.
+  * `VTK_OPENGL_HAS_EGL` (default `ON` for Android, `OFF` otherwise):
+    Use to indicate that the OpenGL library being used supports EGL
+    context management.
+  * `VTK_DEFAULT_EGL_DEVICE_INDEX` (default `0`; requires
+    `VTK_OPENGL_HAS_EGL`): The default EGL device to use for EGL render
+    windows.
+  * `VTK_DEFAULT_RENDER_WINDOW_OFFSCREEN` (default `OFF`): Whether to default
+    to offscreen render windows by default or not.
+  * `VTK_USE_OPENGL_DELAYED_LOAD` (default `OFF`; requires Windows and CMake >=
+    3.13): If set, use delayed loading to load the OpenGL DLL at runtime.
+  * `VTK_DEFAULT_RENDER_WINDOW_HEADLESS` (default `OFF`; only available if
+    applicable): Default to a headless render window.
 
 More advanced options:
 
+  * `VTK_ABI_NAMESPACE_NAME` (default `<DEFAULT>` aka `""`): If set, VTK will
+     wrap all VTK public symbols in an
+     `inline namespace <VTK_ABI_NAMESPACE_NAME>` to allow runtime co-habitation
+     with different VTK versions.
   * `VTK_BUILD_DOCUMENTATION` (default `OFF`): If set, VTK will build its API
     documentation using Doxygen.
   * `VTK_BUILD_ALL_MODULES` (default `OFF`): If set, VTK will enable all
@@ -192,6 +265,11 @@ More advanced options:
   * `VTK_ENABLE_REMOTE_MODULES` (default `ON`): If set, VTK will try to build
     remote modules (the `Remote` directory). If unset, no remote modules will
     build.
+  * `VTK_ENABLE_EXTRA_BUILD_WARNINGS` (default `OFF`; requires CMake >= 3.19):
+    If set, VTK will enable additional build warnings.
+  * `VTK_ENABLE_EXTRA_BUILD_WARNINGS_EVERYTHING` (default `OFF`; requires
+    `VTK_ENABLE_EXTRA_BUILD_WARNINGS` and `-Weverything` support): If set, VTK
+    will enable all build warnings (with some explicitly turned off).
   * `VTK_USE_EXTERNAL` (default `OFF`): Whether to prefer external third
     party libraries or the versions VTK's source contains.
   * `VTK_TARGET_SPECIFIC_COMPONENTS` (default `OFF`): Whether to install
@@ -206,6 +284,15 @@ More advanced options:
     components, respectively.
   * `VTK_INSTALL_SDK` (default `ON`): If set, VTK will install its headers,
     CMake API, etc. into its install tree for use.
+  * `VTK_FORBID_DOWNLOADS` (default `OFF`): If set, VTK will error on any
+    network activity required during the build (namely remote modules and
+    testing data).
+  * `VTK_DATA_STORE` (default is complicated): If set or detected, points to
+    where VTK external data will be stored or looked up.
+  * `VTK_DATA_EXCLUDE_FROM_ALL` (default is complicated, but
+    generally `OFF`): If set or detected, data downloads will only
+    happen upon explicit request rather than through the build's
+    default target.
   * `VTK_RELOCATABLE_INSTALL` (default `ON`): If set, the install tree will be
     relocatable to another path. If unset, the install tree may be tied to the
     build machine with absolute paths, but finding dependencies in
@@ -225,10 +312,16 @@ More advanced options:
   * `VTK_USE_LARGE_DATA` (default `OFF`; requires `VTK_BUILD_TESTING`):
     Whether to enable tests which use "large" data or not (usually used to
     reduce the amount of data downloading required for the test suite).
+  * `VTK_USE_HIP` (default `OFF`; requires CMAKE >= 3.21 and NOT `VTK_USE_CUDA`)
+    Whether [HIP][hip] support will be available or not.
   * `VTK_LEGACY_REMOVE` (default `OFF`): If set, VTK will disable legacy,
     deprecated APIs.
   * `VTK_LEGACY_SILENT` (default `OFF`; requires `VTK_LEGACY_REMOVE` to be
     `OFF`): If set, usage of legacy, deprecated APIs will not cause warnings.
+  * `VTK_USE_FUTURE_CONST` (default `OFF`): If set, the `VTK_FUTURE_CONST`
+    macro expands to `const`; otherwise it expands to nothing. This is used to
+    incrementally add more const correctness to the codebase while making it
+    opt-in for backwards compatibility.
   * `VTK_USE_TK` (default `OFF`; requires `VTK_WRAP_PYTHON`): If set, VTK will
     enable Tkinter support for VTK widgets.
   * `VTK_BUILD_COMPILE_TOOLS_ONLY` (default `OFF`): If set, VTK will compile
@@ -238,9 +331,16 @@ More advanced options:
     "${MPIEXEC_EXECUTABLE}" "${MPIEXEC_NUMPROC_FLAG}" "1" ${MPIEXEC_PREFLAGS}
   * `VTK_WINDOWS_PYTHON_DEBUGGABLE` (default `OFF`): Set to `ON` if using a
     debug build of Python.
-  * `VTK_DLL_PATHS` (default `""`): If set, these paths will be added via
-    Python 3.8's `os.add_dll_directory` mechanism in order to find dependent
-    DLLs when loading VTK's Python modules.
+  * `VTK_WINDOWS_PYTHON_DEBUGGABLE_REPLACE_SUFFIX` (default `OFF`): Set to `ON`
+    to use just a `_d` suffix for Python modules.
+  * `VTK_BUILD_PYI_FILES` (default `OFF`): Set to `ON` to build `.pyi` type
+    hint files for VTK's Python interfaces.
+  * `VTK_DLL_PATHS` (default `""` or `VTK_DLL_PATHS` from the environment): If
+    set, these paths will be added via Python 3.8's `os.add_dll_directory`
+    mechanism in order to find dependent DLLs when loading VTK's Python
+    modules. Note that when using the variable, paths are in CMake form (using
+    `/`) and in the environment are a path list in the platform's preferred
+    format.
   * `VTK_ENABLE_VR_COLLABORATION` (default `OFF`): If `ON`, includes support
     for multi client VR collaboration. Requires libzmq and cppzmq external libraries.
   * `VTK_SMP_ENABLE_<backend_name>` (default `OFF` if needs an external library otherwise `ON`):
@@ -268,6 +368,45 @@ More advanced options:
     `vtkStandardNewMacro` will use `vtkObjectFactoryNewMacro` allowing
     overrides to be available even when not explicitly requested through
     `vtkObjectFactoryNewMacro` or `vtkAbstractObjectFactoryNewMacro`.
+  * `VTK_ENABLE_VTKM_OVERRIDES` (default `OFF`): If `ON`, enables factory override
+     of certain VTK filters by their VTK-m counterparts. There is also a runtime
+     switch that can be used to enable/disable the overrides at run-time (on by default).
+     It can be accessed using the static function `vtkmFilterOverrides::SetEnabled(bool)`.
+
+`vtkArrayDispatch` related options:
+
+The `VTK_DISPATCH_<array_type>_ARRAYS` options (default `OFF` for all but AOS) enable the
+specified type of array to be included in a dispatch type list. Explicit arrays (such as
+AOS, SOA and Typed) are included in the `vtkArrayDispatchTypeList.h` while
+`vtkArrayDispatchImplicitTypeList.h` includes both explicit and implicit arrays. The implicit
+array framework is included in the `CommonImplicitArrays` module. The following array types
+currently exist for use with the VTK dispatch mechanism:
+
+  * `VTK_DISPATCH_AOS_ARRAYS` (default `ON`): includes dispatching for the commonly used
+    "array-of-structure" ordered arrays derived from `vtkAOSDataArrayTemplate`
+  * `VTK_DISPATCH_SOA_ARRAYS` (default `OFF`): includes dispatching for "structure-of-array"
+    ordered arrays derived from `vtkSOADataArrayTemplate`
+  * `VTK_DISPATCH_TYPED_ARRAYS` (default `OFF`): includes dispatching for arrays derived
+    from `vtkTypedDataArray`
+  * `VTK_DISPATCH_AFFINE_ARRAYS` (default `OFF`): includes dispatching for linearly varying
+    `vtkAffineArray`s as part of the implicit array framework
+  * `VTK_DISPATCH_CONSTANT_ARRAYS` (default `OFF`): includes dispatching for constant arrays
+    `vtkConstantArray` as part of the implicit array framework
+  * `VTK_DISPATCH_STD_FUNCTION_ARRAYS` (default `OFF`): includes dispatching for arrays with
+    an `std::function` backend `vtkStdFunctionArray` as part of the implicit array framework
+  * `VTK_DISPATCH_COMPOSITE_ARRAYS` (default `OFF`): includes dispatching of arrays with a
+    `vtkCompositeImplicitBackend` backend, `vtkCompositeArray`, as part of the implicit array
+    framework
+  * `VTK_DISPATCH_INDEXED_ARRAYS` (default `OFF`): includes dispatching of arrays with a
+    `vtkIndexedImplicitBackend` backend, `vtkIndexedArray`, as part of the implicit array
+    framework
+
+The outlier in terms of dispatch support is the family of arrays derived from
+`vtkScaledSOADataArrayTemplate` which are automatically included in dispatch when built setting
+the `VTK_BUILD_SCALED_SOA_ARRAYS`.
+
+> **_WARNING:_**
+> Adding increasing numbers of arrays in the dispatch mechanism can greatly slow down compile times.
 
 The VTK module system provides a number of variables to control modules which
 are not otherwise controlled by the other options provided.
@@ -357,6 +496,32 @@ Note that the wheel will not include any external third party libraries in its
 wheel (e.g., X11, OpenGL, etc.) to avoid conflicts with systems or other wheels
 doing the same.
 
+##### Modifying Version and/or Distribution Name
+
+When generating a wheel, you can modify the distribution name and/or add a
+suffix to the wheel version string.
+
+By default, the distribution name is `vtk` though you can add a suffix via the
+`VTK_DIST_NAME_SUFFIX` CMake variable (e.g., set `VTK_DIST_NAME_SUFFIX` to
+`'osmesa'` to have the distribution name be `vtk_osmesa`). An underscore (`_`)
+character is automatically placed between `vtk` and the value
+of `VTK_DIST_NAME_SUFFIX`. Please use `_` characters for further delimination in
+the suffix value. Example setting:
+
+```cmake
+set(VTK_DIST_NAME_SUFFIX "osmesa" CACHE STRING "")
+```
+
+By default (outside of a CI release build), `dev0` is appended to the version of
+the package (e.g., `9.2.2.dev0`). This suffix can be controlled through the
+`VTK_VERSION_SUFFIX` CMake variable and is useful if generating multiple
+wheels and wanting to differentiate the build variants by the version string of
+the package.
+
+```cmake
+set(VTK_VERSION_SUFFIX "dev0" CACHE STRING "")
+```
+
 ## Building documentation
 
 The following targets are used to build documentation for VTK:
@@ -368,6 +533,7 @@ The following targets are used to build documentation for VTK:
 [cmake-find_package-search]: https://cmake.org/cmake/help/latest/command/find_package.html#search-procedure
 [cmake-modules-find]: https://cmake.org/cmake/help/latest/manual/cmake-modules.7.html#find-modules
 [cuda]: https://developer.nvidia.com/cuda-zone
+[hip]: https://en.wikipedia.org/wiki/ROCm
 [ffmpeg]: https://ffmpeg.org
 [git]: https://git-scm.org
 [mesa]: https://www.mesa3d.org

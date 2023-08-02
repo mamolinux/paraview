@@ -28,12 +28,12 @@
 #ifndef vtkQtSQLDatabase_h
 #define vtkQtSQLDatabase_h
 
-#include "vtkDeprecation.h"           // For deprecation macros
 #include "vtkGUISupportQtSQLModule.h" // For export macro
 #include "vtkSQLDatabase.h"
 
 #include <QtSql/QSqlDatabase> // For the database member
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkSQLQuery;
 class vtkStringArray;
 
@@ -145,14 +145,6 @@ public:
   vtkGetStringMacro(ConnectOptions);
   ///@}
 
-  // VTK_DEPRECATED_IN_9_1_0: Remove header test exclusion when this is removed.
-  ///@{
-  VTK_DEPRECATED_IN_9_1_0("Renamed to DbPort to avoid Windows macro collisions")
-  void SetPort(int port) { this->SetDbPort(port); }
-  VTK_DEPRECATED_IN_9_1_0("Renamed to DbPort to avoid Windows macro collisions")
-  int GetPort() { return this->GetDbPort(); }
-  ///@}
-
   ///@{
   /**
    * The port used for connecting to the database.
@@ -212,5 +204,6 @@ private:
   void operator=(const vtkQtSQLDatabase&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkQtSQLDatabase_h
 // VTK-HeaderTest-Exclude: vtkQtSQLDatabase.h

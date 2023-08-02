@@ -29,6 +29,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkImplicitFunction.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDoubleArray;
 class vtkImplicitFunctionCollection;
 
@@ -102,7 +103,7 @@ protected:
   vtkDoubleArray* Weights;
   double TotalWeight;
 
-  void CalculateTotalWeight(void);
+  void CalculateTotalWeight();
   vtkTypeBool NormalizeByWeight;
 
 private:
@@ -110,4 +111,5 @@ private:
   void operator=(const vtkImplicitSum&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

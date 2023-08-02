@@ -35,6 +35,7 @@
 
 //----------------------------------------------------------------------------
 // Default constructor. BuildLinks() does most of the work.
+VTK_ABI_NAMESPACE_BEGIN
 template <typename TIds>
 vtkStaticCellLinksTemplate<TIds>::vtkStaticCellLinksTemplate()
   : LinksSize(0)
@@ -96,6 +97,7 @@ void vtkStaticCellLinksTemplate<TIds>::Initialize()
 template <typename TIds>
 void vtkStaticCellLinksTemplate<TIds>::BuildLinks(vtkDataSet* ds)
 {
+  this->Initialize();
   // Use a fast path if polydata or unstructured grid
   if (ds->GetDataObjectType() == VTK_POLY_DATA)
   {
@@ -167,9 +169,11 @@ void vtkStaticCellLinksTemplate<TIds>::BuildLinks(vtkDataSet* ds)
 
   cellPts->Delete();
 }
+VTK_ABI_NAMESPACE_END
 
 namespace vtkSCLT_detail
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 struct CountPoints
 {
@@ -184,9 +188,10 @@ struct CountPoints
     auto connRange = vtk::DataArrayValueRange<1>(state.GetConnectivity(), connBeginId, connEndId);
 
     // Count number of point uses
+    TIds* linkOffsetsPtr = linkOffsets + idOffset;
     for (const ValueType ptId : connRange)
     {
-      ++linkOffsets[static_cast<size_t>(idOffset + ptId)];
+      ++linkOffsetsPtr[ptId];
     }
   }
 };
@@ -201,16 +206,19 @@ struct BuildLinks
 
     const vtkIdType numCells = state.GetNumberOfCells();
 
+    const auto cellConnectivity = vtk::DataArrayValueRange<1>(state.GetConnectivity());
+    const auto cellOffsets = vtk::DataArrayValueRange<1>(state.GetOffsets());
     // Now build the links. The summation from the prefix sum indicates where
     // the cells are to be inserted. Each time a cell is inserted, the offset
     // is decremented. In the end, the offset array is also constructed as it
     // points to the beginning of each cell run.
+    ValueType ptIdOffset;
+    size_t ptId;
     for (vtkIdType cellId = 0; cellId < numCells; ++cellId)
     {
-      const auto cell = state.GetCellRange(cellId);
-      for (const ValueType cellPtId : cell)
+      for (ptIdOffset = cellOffsets[cellId]; ptIdOffset < cellOffsets[cellId + 1]; ++ptIdOffset)
       {
-        const size_t ptId = static_cast<size_t>(cellPtId);
+        ptId = static_cast<size_t>(cellConnectivity[ptIdOffset]);
         --linkOffsets[ptId];
         links[linkOffsets[ptId]] = static_cast<TIds>(idOffset + cellId);
       }
@@ -227,28 +235,32 @@ struct BuildLinksThreaded
   {
     using ValueType = typename CellStateT::ValueType;
 
+    const auto cellConnectivity = vtk::DataArrayValueRange<1>(state.GetConnectivity());
+    const auto cellOffsets = vtk::DataArrayValueRange<1>(state.GetOffsets());
     // Now build the links. The summation from the prefix sum indicates where
     // the cells are to be inserted. Each time a cell is inserted, the offset
     // is decremented. In the end, the offset array is also constructed as it
     // points to the beginning of each cell run.
+    ValueType ptIdOffset;
+    size_t ptId;
+    TIds offset;
     for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
-      const auto cell = state.GetCellRange(cellId);
-      for (const ValueType cellPtId : cell)
+      for (ptIdOffset = cellOffsets[cellId]; ptIdOffset < cellOffsets[cellId + 1]; ++ptIdOffset)
       {
-        const size_t ptId = static_cast<size_t>(cellPtId);
-        // memory_order_relaxed is safe here, since we're not using the atomics
-        // for synchroniziation.
-        const TIds offset =
-          offsets[ptId] + counts[ptId].fetch_sub(1, std::memory_order_relaxed) - 1;
+        ptId = static_cast<size_t>(cellConnectivity[ptIdOffset]);
+        // memory_order_relaxed is safe here, since we're not using the atomics for synchronization.
+        offset = offsets[ptId] + counts[ptId].fetch_sub(1, std::memory_order_relaxed) - 1;
         links[offset] = idOffset + cellId;
       }
     }
   }
 };
 
+VTK_ABI_NAMESPACE_END
 } // end namespace vtkSCLT_detail
 
+VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 // Build the link list array for unstructured grids. Note this is a serial
 // implementation: while there is another method (threaded) that is usually
@@ -285,6 +297,7 @@ void vtkStaticCellLinksTemplate<TIds>::SerialBuildLinks(
 
   this->Offsets[numPts] = this->LinksSize;
 }
+VTK_ABI_NAMESPACE_END
 
 //----------------------------------------------------------------------------
 // Threaded implementation of BuildLinks() using vtkSMPTools and std::atomic.
@@ -335,6 +348,7 @@ struct InsertLinks
 
 } // anonymous
 
+VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 // Build the link list array for unstructured grids. Note this is a threaded
 // implementation: it uses SMPTools and atomics to prevent race situations.
@@ -493,7 +507,8 @@ void vtkStaticCellLinksTemplate<TIds>::BuildLinks(vtkPolyData* pd)
 //----------------------------------------------------------------------------
 // Indicate whether the point ids provided form part of at least one cell.
 template <typename TIds>
-bool vtkStaticCellLinksTemplate<TIds>::MatchesCell(vtkIdType npts, const vtkIdType* pts)
+template <typename TGivenIds>
+bool vtkStaticCellLinksTemplate<TIds>::MatchesCell(TGivenIds npts, const TGivenIds* pts)
 {
   // Find the shortest cell links list.
   int minList = 0;
@@ -666,4 +681,5 @@ void vtkStaticCellLinksTemplate<TIds>::SelectCells(
     }); // end lambda
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

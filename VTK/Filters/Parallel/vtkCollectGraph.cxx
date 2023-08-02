@@ -41,6 +41,7 @@
 #include <utility>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCollectGraph);
 
 vtkCxxSetObjectMacro(vtkCollectGraph, Controller, vtkMultiProcessController);
@@ -221,7 +222,7 @@ int vtkCollectGraph::RequestData(vtkInformation* vtkNotUsed(request),
 
     // Map from global ids (owner, ownerId pairs) to wholeGraph ids.
     std::map<int, vtkIdType> globalIdMapInt;
-    std::map<vtkStdString, vtkIdType> globalIdMapStr;
+    std::map<std::string, vtkIdType> globalIdMapStr;
 
     // Map from curGraph ids to wholeGraph ids.
     std::vector<vtkIdType> localIdVec;
@@ -271,7 +272,7 @@ int vtkCollectGraph::RequestData(vtkInformation* vtkNotUsed(request),
       vtkIdType numVerts = curGraph->GetNumberOfVertices();
       for (vtkIdType v = 0; v < numVerts; v++)
       {
-        vtkStdString globalIdStr = idArrStr ? idArrStr->GetValue(v) : vtkStdString("");
+        vtkStdString globalIdStr = idArrStr ? idArrStr->GetValue(v) : vtkStdString();
         int globalIdInt = idArrInt ? idArrInt->GetValue(v) : 0;
 
         double pt[3];
@@ -388,3 +389,4 @@ void vtkCollectGraph::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "SocketController: (" << this->SocketController << ")\n";
   os << indent << "OutputType: " << this->OutputType << endl;
 }
+VTK_ABI_NAMESPACE_END

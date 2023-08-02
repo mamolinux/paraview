@@ -63,9 +63,17 @@ endif ()
 cmake_policy(PUSH)
 cmake_policy(VERSION 3.12)
 
+set("${CMAKE_FIND_PACKAGE_NAME}_AVAILABLE_COMPONENTS" "@vtk_all_components@")
+
 set(_vtk_temp_variables)
 set(_vtk_real_components)
 foreach (_vtk_component IN LISTS "${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS")
+  # Handle component requests that are not VTK.
+  if (NOT _vtk_component IN_LIST "${CMAKE_FIND_PACKAGE_NAME}_AVAILABLE_COMPONENTS")
+    set("${CMAKE_FIND_PACKAGE_NAME}_${_vtk_component}_FOUND" 0)
+    list(APPEND "${CMAKE_FIND_PACKAGE_NAME}_${_vtk_component}_NOT_FOUND_MESSAGE"
+      "The ${_vtk_component} component is not recognized.")
+  endif ()
   if (_vtk_component MATCHES "^vtk" AND
       NOT _vtk_component STREQUAL "vtksys" AND
       NOT _vtk_component STREQUAL "vtkjava")
@@ -76,7 +84,7 @@ foreach (_vtk_component IN LISTS "${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS")
           "The new name for the '${_vtk_component}' component is "
           "'${_vtk_actual_component}'")
       endif ()
-    elseif (${CMAKE_FIND_PACKAGE_NAME}_FIND_VERSION VERSION_LESS 8.90)
+    elseif (${CMAKE_FIND_PACKAGE_NAME}_FIND_VERSION VERSION_LESS "8.90")
       # Ignore for compatibility.
     else ()
       message(FATAL_ERROR
@@ -121,8 +129,6 @@ set("${CMAKE_FIND_PACKAGE_NAME}_LEGACY_REMOVE" "@VTK_LEGACY_REMOVE@")
 set("${CMAKE_FIND_PACKAGE_NAME}_AUTOINIT_INCLUDE" "\"vtkAutoInit.h\"")
 set("${CMAKE_FIND_PACKAGE_NAME}_SMP_BACKENDS" "@vtk_smp_backends@")
 
-set("${CMAKE_FIND_PACKAGE_NAME}_AVAILABLE_COMPONENTS" "@vtk_all_components@")
-
 unset("${CMAKE_FIND_PACKAGE_NAME}_FOUND")
 set("${CMAKE_FIND_PACKAGE_NAME}_HAS_VTKm" "@vtk_has_vtkm@")
 if (${CMAKE_FIND_PACKAGE_NAME}_HAS_VTKm)
@@ -143,14 +149,21 @@ include("${CMAKE_CURRENT_LIST_DIR}/vtk-find-package-helpers.cmake" OPTIONAL)
 # Ensure that the right OpenGL preference is in place when finding the OpenGL
 # libraries.
 if (@vtk_opengl_preference_set@) # vtk_opengl_preference_set
-  set("${CMAKE_FIND_PACKAGE_NAME}_OPENGL_GL_PREFERENCE_save" "${OPENGL_GL_PREFERENCE}")
-  set(OPENGL_GL_PREFERENCE "@vtk_opengl_preference@")
+  if (DEFINED OpenGL_GL_PREFERENCE)
+    set("${CMAKE_FIND_PACKAGE_NAME}_OpenGL_GL_PREFERENCE_save" "${OpenGL_GL_PREFERENCE}")
+  endif ()
+  set(OpenGL_GL_PREFERENCE "@vtk_opengl_preference@")
 endif ()
 
 include("${CMAKE_CURRENT_LIST_DIR}/${CMAKE_FIND_PACKAGE_NAME}-vtk-module-find-packages.cmake")
 
 if (@vtk_opengl_preference_set@) # vtk_opengl_preference_set
-  set(OPENGL_GL_PREFERENCE "${${CMAKE_FIND_PACKAGE_NAME}_OPENGL_GL_PREFERENCE_save}")
+  if (DEFINED "${CMAKE_FIND_PACKAGE_NAME}_OpenGL_GL_PREFERENCE_save")
+    set(OpenGL_GL_PREFERENCE "${${CMAKE_FIND_PACKAGE_NAME}_OpenGL_GL_PREFERENCE_save}")
+    unset("${CMAKE_FIND_PACKAGE_NAME}_OpenGL_GL_PREFERENCE_save")
+  else ()
+    unset(OpenGL_GL_PREFERENCE)
+  endif ()
 endif ()
 
 if (TARGET VTK::opengl)
@@ -314,9 +327,9 @@ if (NOT DEFINED "${CMAKE_FIND_PACKAGE_NAME}_FOUND")
       ${${CMAKE_FIND_PACKAGE_NAME}_AVAILABLE_COMPONENTS})
   endif ()
   list(REMOVE_ITEM _vtk_found_components
-    # This component needs to always be requested explicitly (it is not a
-    # module).
-    vtkjava)
+    # These components need to always be requested explicitly since they are
+    # not modules.
+    @_vtk_non_module_components@)
   # Build the `_LIBRARIES` variable.
   foreach (_vtk_component IN LISTS _vtk_found_components)
     if (TARGET "${CMAKE_FIND_PACKAGE_NAME}::${_vtk_component}")
@@ -343,7 +356,7 @@ unset(_vtk_temp_variables)
 # Compatibility with old code.
 if (NOT ${CMAKE_FIND_PACKAGE_NAME}_FIND_VERSION)
   set(VTK_USE_FILE "${CMAKE_CURRENT_LIST_DIR}/vtk-use-file-deprecated.cmake")
-elseif (${CMAKE_FIND_PACKAGE_NAME}_FIND_VERSION VERSION_LESS 8.90)
+elseif (${CMAKE_FIND_PACKAGE_NAME}_FIND_VERSION VERSION_LESS "8.90")
   set(VTK_USE_FILE "${CMAKE_CURRENT_LIST_DIR}/vtk-use-file-compat.cmake")
 else ()
   set(VTK_USE_FILE "${CMAKE_CURRENT_LIST_DIR}/vtk-use-file-error.cmake")

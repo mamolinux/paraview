@@ -37,6 +37,7 @@
 #include <vector>
 
 //============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOSPRayVolumeMapperNode);
 
 //------------------------------------------------------------------------------
@@ -287,7 +288,7 @@ void vtkOSPRayVolumeMapperNode::Render(bool prepass)
     ospSetObject(this->OSPRayVolumeModel, "transferFunction", this->TransferFunction);
     const float densityScale = 1.0f / volProperty->GetScalarOpacityUnitDistance();
     ospSetFloat(this->OSPRayVolumeModel, "densityScale", densityScale);
-    const float anisotropy = orn->GetVolumeAnisotropy(ren);
+    const float anisotropy = volProperty->GetScatteringAnisotropy();
     ospSetFloat(this->OSPRayVolumeModel, "anisotropy", anisotropy);
     // todo: unhardcode gradientshadingScale value when enabled
     ospSetFloat(
@@ -418,3 +419,4 @@ void vtkOSPRayVolumeMapperNode::UpdateTransferFunction(
 
   this->PropertyTime.Modified();
 }
+VTK_ABI_NAMESPACE_END

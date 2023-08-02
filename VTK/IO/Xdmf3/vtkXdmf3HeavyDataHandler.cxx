@@ -48,6 +48,7 @@
 #include <cassert>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 shared_ptr<vtkXdmf3HeavyDataHandler> vtkXdmf3HeavyDataHandler::New(vtkXdmf3ArraySelection* fs,
   vtkXdmf3ArraySelection* cs, vtkXdmf3ArraySelection* ps, vtkXdmf3ArraySelection* gc,
   vtkXdmf3ArraySelection* sc, unsigned int processor, unsigned int nprocessors, bool dt, double t,
@@ -77,7 +78,7 @@ vtkDataObject* vtkXdmf3HeavyDataHandler::Populate(
   shared_ptr<XdmfDomain> group = shared_dynamic_cast<XdmfDomain>(item);
 
   shared_ptr<XdmfGridCollection> asGC = shared_dynamic_cast<XdmfGridCollection>(item);
-  bool isDomain = asGC ? false : true;
+  bool isDomain = !asGC;
   bool isTemporal = false;
   if (asGC)
   {
@@ -421,11 +422,7 @@ bool vtkXdmf3HeavyDataHandler::ShouldRead(unsigned int piece, unsigned int npiec
   }
   if (npieces < this->NumProcs)
   {
-    if (piece == this->Rank)
-    {
-      return true;
-    }
-    return false;
+    return piece == this->Rank;
   }
 
 #if 1
@@ -558,3 +555,4 @@ vtkDataObject* vtkXdmf3HeavyDataHandler::ExtractSet(unsigned int setnum, shared_
   }
   return nullptr;
 }
+VTK_ABI_NAMESPACE_END

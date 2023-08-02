@@ -26,6 +26,7 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkImageData.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkEmptyCell;
 class vtkStructuredVisibilityConstraint;
 class vtkUnsignedCharArray;
@@ -68,6 +69,7 @@ public:
   vtkCell* FindAndGetCell(double x[3], vtkCell* cell, vtkIdType cellId, double tol2, int& subId,
     double pcoords[3], double* weights) override;
   int GetCellType(vtkIdType cellId) override;
+  using vtkDataSet::GetCellPoints;
   void GetCellPoints(vtkIdType cellId, vtkIdList* ptIds) override
   {
     vtkStructuredData::GetCellPoints(
@@ -88,14 +90,14 @@ public:
 
   /**
    * Initialize with no ghost cell arrays, from the definition in
-   * the given box. The box is expetced to be 3D, if you have 2D
+   * the given box. The box is expected to be 3D, if you have 2D
    * data the set the third dimensions 0. eg. (X,X,0)(X,X,0)
    * Returns 0 if the initialization failed.
    */
   int Initialize(const vtkAMRBox* def, double* origin, double* spacing);
   /**
    * Initialize from the definition in the given box, with ghost cell
-   * arrays nGhosts cells thick in all directions. The box is expetced
+   * arrays nGhosts cells thick in all directions. The box is expected
    * to be 3D, if you have 2D data the set the third dimensions 0.
    * eg. (X,X,0)(X,X,0)
    * Returns 0 if the initialization failed.
@@ -207,4 +209,5 @@ private:
   static unsigned char MASKED_CELL_VALUE;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

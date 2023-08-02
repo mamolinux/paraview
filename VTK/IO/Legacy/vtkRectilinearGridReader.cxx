@@ -23,6 +23,7 @@
 #include "vtkRectilinearGrid.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRectilinearGridReader);
 
 vtkRectilinearGridReader::vtkRectilinearGridReader() = default;
@@ -326,7 +327,7 @@ int vtkRectilinearGridReader::ReadMeshSimple(const std::string& fname, vtkDataOb
       vtkWarningMacro(<< "No dimensions read.");
     if (!output->GetXCoordinates() || output->GetXCoordinates()->GetNumberOfTuples() < 1)
     {
-      vtkWarningMacro(<< "No x coordinatess read.");
+      vtkWarningMacro(<< "No x coordinates read.");
     }
     if (!output->GetYCoordinates() || output->GetYCoordinates()->GetNumberOfTuples() < 1)
     {
@@ -384,3 +385,4 @@ void vtkRectilinearGridReader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

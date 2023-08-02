@@ -26,7 +26,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkComputeHistogram2DOutliers.h"
 #include "vtkDoubleArray.h"
 #include "vtkExtractHistogram2D.h"
-#include "vtkExtractSelectedPolyDataIds.h"
 #include "vtkFloatArray.h"
 #include "vtkIdList.h"
 #include "vtkIdTypeArray.h"
@@ -56,6 +55,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkUnsignedIntArray.h"
 #include "vtkViewTheme.h"
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkParallelCoordinatesHistogramRepresentation);
 //------------------------------------------------------------------------------
 vtkParallelCoordinatesHistogramRepresentation::vtkParallelCoordinatesHistogramRepresentation()
@@ -575,3 +575,4 @@ vtkTable* vtkParallelCoordinatesHistogramRepresentation::GetOutlierData()
 {
   return this->OutlierFilter->GetOutputTable();
 }
+VTK_ABI_NAMESPACE_END

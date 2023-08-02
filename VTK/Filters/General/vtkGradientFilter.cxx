@@ -25,7 +25,9 @@
 #include "vtkCellData.h"
 #include "vtkCellDataToPointData.h"
 #include "vtkDataArray.h"
+#include "vtkDataArrayRange.h"
 #include "vtkDataSet.h"
+#include "vtkDataSetAttributes.h"
 #include "vtkGenericCell.h"
 #include "vtkIdList.h"
 #include "vtkImageData.h"
@@ -42,6 +44,7 @@
 #include "vtkStaticCellLinks.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStructuredGrid.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
 #include <limits>
@@ -49,7 +52,9 @@
 
 //------------------------------------------------------------------------------
 
-vtkStandardNewMacro(vtkGradientFilter);
+VTK_ABI_NAMESPACE_BEGIN
+vtkObjectFactoryNewMacro(vtkGradientFilter);
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -93,8 +98,10 @@ int GetCellParametricData(
 
 // Functions for image data and structured grids
 template <class GridT, class DataT>
-void ComputeGradientsSG(GridT* output, DataT* array, DataT* gradients, int numberOfInputComponents,
-  int fieldAssociation, DataT* vorticity, DataT* qCriterion, DataT* divergence);
+void ComputeGradientsSG(GridT* output, int* dims, DataT* array, DataT* gradients,
+  int numberOfInputComponents, int fieldAssociation, DataT* vorticity, DataT* qCriterion,
+  DataT* divergence, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost,
+  vtkGradientFilter* filter);
 
 bool vtkGradientFilterHasArray(vtkFieldData* fieldData, vtkDataArray* array)
 {
@@ -124,7 +131,7 @@ void GetGridEntityCoordinate(
     double pcoords[3];
     int subId = cell->GetParametricCenter(pcoords);
     std::vector<double> weights(cell->GetNumberOfPoints() + 1);
-    cell->EvaluateLocation(subId, pcoords, coords, &weights[0]);
+    cell->EvaluateLocation(subId, pcoords, coords, weights.data());
   }
 }
 
@@ -159,6 +166,7 @@ int GetOutputDataType(DataT vtkNotUsed(data))
 
 } // end anonymous namespace
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkGradientFilter::vtkGradientFilter()
 {
@@ -346,8 +354,36 @@ int vtkGradientFilter::RequestData(vtkInformation* vtkNotUsed(request),
   if (output->IsA("vtkImageData") || output->IsA("vtkStructuredGrid") ||
     output->IsA("vtkRectilinearGrid"))
   {
-    this->ComputeRegularGridGradient(
-      array, fieldAssociation, computeVorticity, computeQCriterion, computeDivergence, output);
+    vtkUnsignedCharArray* ghosts = nullptr;
+    unsigned char hiddenGhost = 0;
+    int dims[3];
+    if (auto im = vtkImageData::SafeDownCast(output))
+    {
+      im->GetDimensions(dims);
+    }
+    else if (auto rect = vtkRectilinearGrid::SafeDownCast(output))
+    {
+      rect->GetDimensions(dims);
+    }
+    else if (auto sg = vtkStructuredGrid::SafeDownCast(output))
+    {
+      sg->GetDimensions(dims);
+    }
+    if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS)
+    {
+      ghosts = input->GetPointData()->GetGhostArray();
+      hiddenGhost = vtkDataSetAttributes::HIDDENPOINT;
+    }
+    if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_CELLS)
+    {
+      ghosts = input->GetCellData()->GetGhostArray();
+      hiddenGhost = vtkDataSetAttributes::HIDDENCELL;
+      dims[0] -= (dims[0] != 1);
+      dims[1] -= (dims[1] != 1);
+      dims[2] -= (dims[2] != 1);
+    }
+    this->ComputeRegularGridGradient(array, dims, fieldAssociation, computeVorticity,
+      computeQCriterion, computeDivergence, output, ghosts, hiddenGhost);
   }
   else
   {
@@ -370,14 +406,17 @@ struct GradientsBase
   TData* Vorticity;
   TData* QCriterion;
   TData* Divergence;
+  vtkGradientFilter* Filter;
 
-  GradientsBase(TData* a, int numComp, TData* g, TData* v, TData* q, TData* d)
+  GradientsBase(
+    TData* a, int numComp, TData* g, TData* v, TData* q, TData* d, vtkGradientFilter* filter)
     : Array(a)
     , NumComp(numComp)
     , Gradients(g)
     , Vorticity(v)
     , QCriterion(q)
     , Divergence(d)
+    , Filter(filter)
   {
   }
 };
@@ -394,8 +433,8 @@ struct PointGradients : public GradientsBase<TData>
   vtkSMPThreadLocal<std::vector<double>> Gradient;
 
   PointGradients(vtkDataSet* input, vtkStaticCellLinks* links, TData* a, int numComp, TData* g,
-    TData* v, TData* q, TData* d, int highestDim, int cellOption)
-    : GradientsBase<TData>(a, numComp, g, v, q, d)
+    TData* v, TData* q, TData* d, int highestDim, int cellOption, vtkGradientFilter* filter)
+    : GradientsBase<TData>(a, numComp, g, v, q, d, filter)
     , Input(input)
     , Links(links)
     , HighestDim(highestDim)
@@ -424,8 +463,19 @@ struct PointGradients : public GradientsBase<TData>
     // the maximum expected dimension so we can exit out of the check loop quicker
     const int maxCellDimension = input->IsA("vtkPolyData") ? 2 : 3;
 
+    bool isFirst = vtkSMPTools::GetSingleThread();
+
     for (; ptId < endPtId; ptId++)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       double pointcoords[3];
       input->GetPoint(ptId, pointcoords);
       // Get all cells touching this point.
@@ -439,8 +489,9 @@ struct PointGradients : public GradientsBase<TData>
         this->HighestDim = 0;
         for (vtkIdType neighbor = 0; neighbor < numCellNeighbors; neighbor++)
         {
-          input->GetCell(cellsOnPoint[neighbor], cell);
-          int cellDimension = cell->GetCellDimension();
+          const auto cellType =
+            static_cast<unsigned char>(input->GetCellType(cellsOnPoint[neighbor]));
+          int cellDimension = vtkCellTypes::GetDimension(cellType);
           if (cellDimension > this->HighestDim)
           {
             this->HighestDim = cellDimension;
@@ -532,13 +583,13 @@ struct PointGradientsWorker
   template <typename DataT>
   void operator()(DataT* array, vtkDataSet* input, vtkStaticCellLinks* links,
     vtkDataArray* gradients, vtkDataArray* vorticity, vtkDataArray* qCriterion,
-    vtkDataArray* divergence, int highestDim, int cellOption)
+    vtkDataArray* divergence, int highestDim, int cellOption, vtkGradientFilter* filter)
   {
     vtkIdType numPts = input->GetNumberOfPoints();
     int numComp = array->GetNumberOfComponents();
 
     PointGradients<DataT> pg(input, links, array, numComp, (DataT*)gradients, (DataT*)vorticity,
-      (DataT*)qCriterion, (DataT*)divergence, highestDim, cellOption);
+      (DataT*)qCriterion, (DataT*)divergence, highestDim, cellOption, filter);
 
     vtkSMPTools::For(0, numPts, pg);
   }
@@ -552,8 +603,9 @@ struct CellGradients : public GradientsBase<TData>
   vtkSMPThreadLocal<std::vector<double>> Values;
   vtkSMPThreadLocal<std::vector<double>> Gradient;
 
-  CellGradients(vtkDataSet* input, TData* a, int numComp, TData* g, TData* v, TData* q, TData* d)
-    : GradientsBase<TData>(a, numComp, g, v, q, d)
+  CellGradients(vtkDataSet* input, TData* a, int numComp, TData* g, TData* v, TData* q, TData* d,
+    vtkGradientFilter* filter)
+    : GradientsBase<TData>(a, numComp, g, v, q, d, filter)
     , Input(input)
   {
   }
@@ -574,9 +626,18 @@ struct CellGradients : public GradientsBase<TData>
     vtkDataSet* input = this->Input;
     int subId = 0;
     double cellCenter[3], derivative[3];
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; cellId < endCellId; ++cellId)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       input->GetCell(cellId, cell);
       subId = cell->GetParametricCenter(cellCenter);
       vtkIdType nPts = cell->GetNumberOfPoints();
@@ -584,7 +645,7 @@ struct CellGradients : public GradientsBase<TData>
 
       for (int comp = 0; comp < this->NumComp; comp++)
       {
-        for (int i = 0; i < nPts; i++)
+        for (vtkIdType i = 0; i < nPts; i++)
         {
           auto a = array[cell->GetPointId(i)];
           values[i] = a[comp];
@@ -631,13 +692,13 @@ struct CellGradientsWorker
 {
   template <typename DataT>
   void operator()(DataT* array, vtkDataSet* input, vtkDataArray* gradients, vtkDataArray* vorticity,
-    vtkDataArray* qCriterion, vtkDataArray* divergence)
+    vtkDataArray* qCriterion, vtkDataArray* divergence, vtkGradientFilter* filter)
   {
     vtkIdType numCells = input->GetNumberOfCells();
     int numComp = array->GetNumberOfComponents();
 
     CellGradients<DataT> cg(input, array, numComp, (DataT*)gradients, (DataT*)vorticity,
-      (DataT*)qCriterion, (DataT*)divergence);
+      (DataT*)qCriterion, (DataT*)divergence, filter);
 
     vtkSMPTools::For(0, numCells, cg);
   }
@@ -648,26 +709,27 @@ struct CellGradientsWorker
 struct StructuredGradientsWorker
 {
   template <class DataT>
-  void operator()(DataT* array, vtkDataSet* output, vtkDataArray* gradients,
+  void operator()(DataT* array, vtkDataSet* output, int* dims, vtkDataArray* gradients,
     vtkDataArray* vorticity, vtkDataArray* qCriterion, vtkDataArray* divergence,
-    int fieldAssociation)
+    int fieldAssociation, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost,
+    vtkGradientFilter* filter)
   {
     int numComp = array->GetNumberOfComponents();
 
     if (vtkStructuredGrid* sGrid = vtkStructuredGrid::SafeDownCast(output))
     {
-      ComputeGradientsSG(sGrid, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence);
+      ComputeGradientsSG(sGrid, dims, array, (DataT*)gradients, numComp, fieldAssociation,
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
     }
     else if (vtkImageData* image = vtkImageData::SafeDownCast(output))
     {
-      ComputeGradientsSG(image, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence);
+      ComputeGradientsSG(image, dims, array, (DataT*)gradients, numComp, fieldAssociation,
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
     }
     else if (vtkRectilinearGrid* rgrid = vtkRectilinearGrid::SafeDownCast(output))
     {
-      ComputeGradientsSG(rgrid, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence);
+      ComputeGradientsSG(rgrid, dims, array, (DataT*)gradients, numComp, fieldAssociation,
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
     }
   }
 };
@@ -773,7 +835,8 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     int maxDimension = input->IsA("vtkPolyData") == 1 ? 2 : 3;
     for (vtkIdType i = 0; i < input->GetNumberOfCells(); i++)
     {
-      int dim = input->GetCell(i)->GetCellDimension();
+      const auto cellType = static_cast<unsigned char>(input->GetCellType(i));
+      int dim = vtkCellTypes::GetDimension(cellType);
       if (dim > highestCellDimension)
       {
         highestCellDimension = dim;
@@ -792,15 +855,16 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       // Make sure that the topological links have been built, since that is not
       // thread safe.
       vtkNew<vtkStaticCellLinks> cellLinks;
-      cellLinks->BuildLinks(input);
+      cellLinks->SetDataSet(input);
+      cellLinks->BuildLinks();
 
       using PointGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
       PointGradientsWorker pgWorker;
       if (!PointGradientsDispatch::Execute(array, pgWorker, input, cellLinks, gradients, vorticity,
-            qCriterion, divergence, highestCellDimension, this->ContributingCellOption))
+            qCriterion, divergence, highestCellDimension, this->ContributingCellOption, this))
       {
         pgWorker(array, input, cellLinks, gradients, vorticity, qCriterion, divergence,
-          highestCellDimension, this->ContributingCellOption);
+          highestCellDimension, this->ContributingCellOption, this);
       }
 
       if (gradients)
@@ -859,10 +923,10 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       // Compute the gradients and any derived information
       using CellGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
       CellGradientsWorker cgWorker;
-      if (!CellGradientsDispatch::Execute(
-            array, cgWorker, output, cellGradients, cellVorticity, cellQCriterion, cellDivergence))
+      if (!CellGradientsDispatch::Execute(array, cgWorker, output, cellGradients, cellVorticity,
+            cellQCriterion, cellDivergence, this))
       {
-        cgWorker(array, input, cellGradients, cellVorticity, cellQCriterion, cellDivergence);
+        cgWorker(array, input, cellGradients, cellVorticity, cellQCriterion, cellDivergence, this);
       }
 
       // We need to convert cell array to points array.
@@ -890,6 +954,7 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       cd2pd->SetInputData(dummy);
       cd2pd->PassCellDataOff();
       cd2pd->SetContributingCellOption(this->ContributingCellOption);
+      cd2pd->SetContainerAlgorithm(this);
       cd2pd->Update();
 
       // Set the gradients array in the output and cleanup.
@@ -927,6 +992,7 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     cd2pd->SetInputData(dummy);
     cd2pd->PassCellDataOff();
     cd2pd->SetContributingCellOption(this->ContributingCellOption);
+    cd2pd->SetContainerAlgorithm(this);
     cd2pd->Update();
     vtkDataArray* pointScalars = cd2pd->GetOutput()->GetPointData()->GetScalars();
     pointScalars->Register(this);
@@ -935,9 +1001,9 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     using CellGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
     CellGradientsWorker cgWorker;
     if (!CellGradientsDispatch::Execute(
-          pointScalars, cgWorker, input, gradients, vorticity, qCriterion, divergence))
+          pointScalars, cgWorker, input, gradients, vorticity, qCriterion, divergence, this))
     {
-      cgWorker(pointScalars, input, gradients, vorticity, qCriterion, divergence);
+      cgWorker(pointScalars, input, gradients, vorticity, qCriterion, divergence, this);
     }
 
     if (gradients)
@@ -963,8 +1029,9 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
 }
 
 //------------------------------------------------------------------------------
-int vtkGradientFilter::ComputeRegularGridGradient(vtkDataArray* array, int fieldAssociation,
-  bool computeVorticity, bool computeQCriterion, bool computeDivergence, vtkDataSet* output)
+int vtkGradientFilter::ComputeRegularGridGradient(vtkDataArray* array, int* dims,
+  int fieldAssociation, bool computeVorticity, bool computeQCriterion, bool computeDivergence,
+  vtkDataSet* output, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost)
 {
   int arrayType = this->GetOutputArrayType(array);
   int numberOfInputComponents = array->GetNumberOfComponents();
@@ -1031,10 +1098,11 @@ int vtkGradientFilter::ComputeRegularGridGradient(vtkDataArray* array, int field
   using StructuredGradientsDispatch =
     vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
   StructuredGradientsWorker sgWorker;
-  if (!StructuredGradientsDispatch::Execute(
-        array, sgWorker, output, gradients, vorticity, qCriterion, divergence, fieldAssociation))
+  if (!StructuredGradientsDispatch::Execute(array, sgWorker, output, dims, gradients, vorticity,
+        qCriterion, divergence, fieldAssociation, ghosts, hiddenGhost, this))
   {
-    sgWorker(array, output, gradients, vorticity, qCriterion, divergence, fieldAssociation);
+    sgWorker(array, output, dims, gradients, vorticity, qCriterion, divergence, fieldAssociation,
+      ghosts, hiddenGhost, this);
   }
 
   if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS)
@@ -1094,6 +1162,8 @@ int vtkGradientFilter::GetOutputArrayType(vtkDataArray* array)
   return retType;
 }
 
+VTK_ABI_NAMESPACE_END
+
 namespace // anonymous
 {
 
@@ -1123,9 +1193,25 @@ int GetCellParametricData(
   std::vector<double> values(numpoints);
   // Get parametric position of point.
   cell->EvaluatePosition(
-    pointCoord, nullptr, subId, parametricCoord, dummy, &values[0] /*Really another dummy.*/);
+    pointCoord, nullptr, subId, parametricCoord, dummy, values.data() /*Really another dummy.*/);
 
   return 1;
+}
+
+//------------------------------------------------------------------------------
+void HandleDegenerateDimension(double* xp, double* xm, int numComp, std::vector<double>& plusvalues,
+  std::vector<double>& minusvalues, double& factor, int dim)
+{
+  factor = 1.0;
+  for (int ii = 0; ii < 3; ii++)
+  {
+    xp[ii] = xm[ii] = 0.0;
+  }
+  xp[dim] = 1.0;
+  for (int inputComponent = 0; inputComponent < numComp; inputComponent++)
+  {
+    plusvalues[inputComponent] = minusvalues[inputComponent] = 0;
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -1136,14 +1222,19 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
   GridT* Grid;
   int* Dims;
   int FieldAssociation;
+  vtkUnsignedCharArray* Ghosts;
+  unsigned char HiddenGhost;
   vtkSMPThreadLocal<vtkSmartPointer<vtkGenericCell>> Cell; // prevent repeated instantiation
 
   ComputeStructuredSlice(GridT* output, int* dims, DataT* array, DataT* g, int numComp,
-    int fieldAssociation, DataT* v, DataT* q, DataT* d)
-    : GradientsBase<DataT>(array, numComp, g, v, q, d)
+    int fieldAssociation, DataT* v, DataT* q, DataT* d, vtkUnsignedCharArray* ghosts,
+    unsigned char hiddenGhost, vtkGradientFilter* filter)
+    : GradientsBase<DataT>(array, numComp, g, v, q, d, filter)
     , Grid(output)
     , Dims(dims)
     , FieldAssociation(fieldAssociation)
+    , Ghosts(ghosts)
+    , HiddenGhost(hiddenGhost)
   {
   }
 
@@ -1177,70 +1268,81 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
     std::vector<double> dValuesdZeta(numComp);
     std::vector<double> localGradients(numComp * 3);
 
+    bool isFirst = vtkSMPTools::GetSingleThread();
+
     // thread over slices
-    for (; k < kEnd; k++)
+    for (; k < kEnd && !this->Filter->GetAbortOutput(); k++)
     {
-      for (int j = 0; j < dims[1]; j++)
+      for (int j = 0; j < dims[1] && !this->Filter->GetAbortOutput(); j++)
       {
         for (int i = 0; i < dims[0]; i++)
         {
+          if (isFirst)
+          {
+            this->Filter->CheckAbort();
+          }
+          if (this->Filter->GetAbortOutput())
+          {
+            break;
+          }
+          if (this->Ghosts &&
+            (this->Ghosts->GetValue(i + j * dims[0] + k * ijsize) & this->HiddenGhost))
+          {
+            continue;
+          }
           //  Xi derivatives.
           if (dims[0] == 1) // 2D in this direction
           {
-            factor = 1.0;
-            for (int ii = 0; ii < 3; ii++)
-            {
-              xp[ii] = xm[ii] = 0.0;
-            }
-            xp[0] = 1.0;
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = minusvalues[inputComponent] = 0;
-            }
-          }
-          else if (i == 0)
-          {
-            factor = 1.0;
-            idx = (i + 1) + j * dims[0] + k * ijsize;
-            idx2 = i + j * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
-          }
-          else if (i == (dims[0] - 1))
-          {
-            factor = 1.0;
-            idx = i + j * dims[0] + k * ijsize;
-            idx2 = i - 1 + j * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
+            HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 0);
           }
           else
           {
-            factor = 0.5;
-            idx = (i + 1) + j * dims[0] + k * ijsize;
-            idx2 = (i - 1) + j * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+            if (i == 0)
             {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
+              factor = 1.0;
+              idx = (i + 1) + j * dims[0] + k * ijsize;
+              idx2 = i + j * dims[0] + k * ijsize;
+            }
+            else if (i == (dims[0] - 1))
+            {
+              factor = 1.0;
+              idx = i + j * dims[0] + k * ijsize;
+              idx2 = i - 1 + j * dims[0] + k * ijsize;
+            }
+            else
+            {
+              factor = 0.5;
+              idx = (i + 1) + j * dims[0] + k * ijsize;
+              idx2 = (i - 1) + j * dims[0] + k * ijsize;
+            }
+            if (this->Ghosts)
+            {
+              if (this->Ghosts->GetValue(idx2) & this->HiddenGhost)
+              {
+                ++idx2;
+                factor += 0.5;
+              }
+              if (this->Ghosts->GetValue(idx) & this->HiddenGhost)
+              {
+                --idx;
+                factor += 0.5;
+              }
+            }
+            if (idx == idx2)
+            {
+              HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 0);
+            }
+            else
+            {
+              GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
+              GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
+              auto a1 = array[idx];
+              auto a2 = array[idx2];
+              for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+              {
+                plusvalues[inputComponent] = a1[inputComponent];
+                minusvalues[inputComponent] = a2[inputComponent];
+              }
             }
           }
 
@@ -1256,60 +1358,56 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
           //  Eta derivatives.
           if (dims[1] == 1) // 2D in this direction
           {
-            factor = 1.0;
-            for (int ii = 0; ii < 3; ii++)
-            {
-              xp[ii] = xm[ii] = 0.0;
-            }
-            xp[1] = 1.0;
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = minusvalues[inputComponent] = 0;
-            }
-          }
-          else if (j == 0)
-          {
-            factor = 1.0;
-            idx = i + (j + 1) * dims[0] + k * ijsize;
-            idx2 = i + j * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
-          }
-          else if (j == (dims[1] - 1))
-          {
-            factor = 1.0;
-            idx = i + j * dims[0] + k * ijsize;
-            idx2 = i + (j - 1) * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
+            HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 1);
           }
           else
           {
-            factor = 0.5;
-            idx = i + (j + 1) * dims[0] + k * ijsize;
-            idx2 = i + (j - 1) * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+            if (j == 0)
             {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
+              factor = 1.0;
+              idx = i + (j + 1) * dims[0] + k * ijsize;
+              idx2 = i + j * dims[0] + k * ijsize;
+            }
+            else if (j == (dims[1] - 1))
+            {
+              factor = 1.0;
+              idx = i + j * dims[0] + k * ijsize;
+              idx2 = i + (j - 1) * dims[0] + k * ijsize;
+            }
+            else
+            {
+              factor = 0.5;
+              idx = i + (j + 1) * dims[0] + k * ijsize;
+              idx2 = i + (j - 1) * dims[0] + k * ijsize;
+            }
+            if (this->Ghosts)
+            {
+              if (this->Ghosts->GetValue(idx2) & this->HiddenGhost)
+              {
+                idx2 += dims[0];
+                factor += 0.5;
+              }
+              if (this->Ghosts->GetValue(idx) & this->HiddenGhost)
+              {
+                idx -= dims[0];
+                factor += 0.5;
+              }
+            }
+            if (idx == idx2)
+            {
+              HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 1);
+            }
+            else
+            {
+              GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
+              GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
+              auto a1 = array[idx];
+              auto a2 = array[idx2];
+              for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+              {
+                plusvalues[inputComponent] = a1[inputComponent];
+                minusvalues[inputComponent] = a2[inputComponent];
+              }
             }
           }
 
@@ -1325,60 +1423,56 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
           //  Zeta derivatives.
           if (dims[2] == 1) // 2D in this direction
           {
-            factor = 1.0;
-            for (int ii = 0; ii < 3; ii++)
-            {
-              xp[ii] = xm[ii] = 0.0;
-            }
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = minusvalues[inputComponent] = 0;
-            }
-            xp[2] = 1.0;
-          }
-          else if (k == 0)
-          {
-            factor = 1.0;
-            idx = i + j * dims[0] + (k + 1) * ijsize;
-            idx2 = i + j * dims[0] + k * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
-          }
-          else if (k == (dims[2] - 1))
-          {
-            factor = 1.0;
-            idx = i + j * dims[0] + k * ijsize;
-            idx2 = i + j * dims[0] + (k - 1) * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
-            {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
-            }
+            HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 2);
           }
           else
           {
-            factor = 0.5;
-            idx = i + j * dims[0] + (k + 1) * ijsize;
-            idx2 = i + j * dims[0] + (k - 1) * ijsize;
-            GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
-            GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
-            auto a1 = array[idx];
-            auto a2 = array[idx2];
-            for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+            if (k == 0)
             {
-              plusvalues[inputComponent] = a1[inputComponent];
-              minusvalues[inputComponent] = a2[inputComponent];
+              factor = 1.0;
+              idx = i + j * dims[0] + (k + 1) * ijsize;
+              idx2 = i + j * dims[0] + k * ijsize;
+            }
+            else if (k == (dims[2] - 1))
+            {
+              factor = 1.0;
+              idx = i + j * dims[0] + k * ijsize;
+              idx2 = i + j * dims[0] + (k - 1) * ijsize;
+            }
+            else
+            {
+              factor = 0.5;
+              idx = i + j * dims[0] + (k + 1) * ijsize;
+              idx2 = i + j * dims[0] + (k - 1) * ijsize;
+            }
+            if (this->Ghosts)
+            {
+              if (this->Ghosts->GetValue(idx2) & this->HiddenGhost)
+              {
+                idx2 += ijsize;
+                factor += 0.5;
+              }
+              if (this->Ghosts->GetValue(idx) & this->HiddenGhost)
+              {
+                idx -= ijsize;
+                factor += 0.5;
+              }
+            }
+            if (idx == idx2)
+            {
+              HandleDegenerateDimension(xp, xm, numComp, plusvalues, minusvalues, factor, 2);
+            }
+            else
+            {
+              GetGridEntityCoordinate(output, fieldAssociation, idx, xp, cell);
+              GetGridEntityCoordinate(output, fieldAssociation, idx2, xm, cell);
+              auto a1 = array[idx];
+              auto a2 = array[idx2];
+              for (inputComponent = 0; inputComponent < numComp; inputComponent++)
+              {
+                plusvalues[inputComponent] = a1[inputComponent];
+                minusvalues[inputComponent] = a2[inputComponent];
+              }
             }
           }
 
@@ -1444,17 +1538,17 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
           if (this->Vorticity)
           {
             auto vort = vtk::DataArrayTupleRange(this->Vorticity);
-            ComputeVorticityFromGradient(&localGradients[0], vort[idx]);
+            ComputeVorticityFromGradient(localGradients.data(), vort[idx]);
           }
           if (this->QCriterion)
           {
             auto qCrit = vtk::DataArrayTupleRange(this->QCriterion);
-            ComputeQCriterionFromGradient(&localGradients[0], qCrit[idx]);
+            ComputeQCriterionFromGradient(localGradients.data(), qCrit[idx]);
           }
           if (this->Divergence)
           {
             auto div = vtk::DataArrayTupleRange(this->Divergence);
-            ComputeDivergenceFromGradient(&localGradients[0], div[idx]);
+            ComputeDivergenceFromGradient(localGradients.data(), div[idx]);
           }
         } // i
       }   // j
@@ -1467,22 +1561,12 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
 //------------------------------------------------------------------------------
 // Process structured dataset types. Thread slice-by-slice.
 template <class GridT, class DataT>
-void ComputeGradientsSG(GridT* output, DataT* array, DataT* gradients, int numComp,
-  int fieldAssociation, DataT* vorticity, DataT* qCriterion, DataT* divergence)
+void ComputeGradientsSG(GridT* output, int* dims, DataT* array, DataT* gradients, int numComp,
+  int fieldAssociation, DataT* vorticity, DataT* qCriterion, DataT* divergence,
+  vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost, vtkGradientFilter* filter)
 {
-  int dims[3];
-  output->GetDimensions(dims);
-  if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_CELLS)
-  {
-    // reduce the dimensions by 1 for cells
-    for (int i = 0; i < 3; i++)
-    {
-      dims[i]--;
-    }
-  }
-
-  ComputeStructuredSlice<GridT, DataT> structuredSliceWorker(
-    output, dims, array, gradients, numComp, fieldAssociation, vorticity, qCriterion, divergence);
+  ComputeStructuredSlice<GridT, DataT> structuredSliceWorker(output, dims, array, gradients,
+    numComp, fieldAssociation, vorticity, qCriterion, divergence, ghosts, hiddenGhost, filter);
 
   vtkSMPTools::For(0, dims[2], structuredSliceWorker);
 }

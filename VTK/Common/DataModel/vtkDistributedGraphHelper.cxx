@@ -25,12 +25,12 @@
 #include "vtkGraph.h"
 #include "vtkInformation.h"
 #include "vtkInformationIntegerKey.h"
-#include "vtkStdString.h"
 #include "vtkVariant.h"
 
 #include <cassert> // assert()
 #include <climits> // CHAR_BIT
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkInformationKeyMacro(vtkDistributedGraphHelper, DISTRIBUTEDVERTEXIDS, Integer);
 vtkInformationKeyMacro(vtkDistributedGraphHelper, DISTRIBUTEDEDGEIDS, Integer);
 
@@ -202,7 +202,7 @@ vtkIdType vtkDistributedGraphHelper::GetVertexOwnerByPedigreeId(const vtkVariant
 
   // Hash the variant in a very lame way.
   double numericValue;
-  vtkStdString stringValue;
+  std::string stringValue;
   const unsigned char *charsStart, *charsEnd;
   if (pedigreeId.IsNumeric())
   {
@@ -233,3 +233,4 @@ vtkIdType vtkDistributedGraphHelper::GetVertexOwnerByPedigreeId(const vtkVariant
 
   return hash % numProcs;
 }
+VTK_ABI_NAMESPACE_END

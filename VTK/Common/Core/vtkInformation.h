@@ -33,6 +33,7 @@
 
 #include <string> // for std::string compat
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataObject;
 class vtkExecutive;
 class vtkInformationDataObjectKey;
@@ -423,8 +424,7 @@ public:
   /**
    * Initiate garbage collection when a reference is removed.
    */
-  void Register(vtkObjectBase* o) override;
-  void UnRegister(vtkObjectBase* o) override;
+  bool UsesGarbageCollector() const override { return true; }
   ///@}
 
   ///@{
@@ -464,4 +464,5 @@ private:
   vtkInformationRequestKey* Request;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

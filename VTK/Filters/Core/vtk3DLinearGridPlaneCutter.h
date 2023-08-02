@@ -65,7 +65,7 @@
  * VTK_SMP_IMPLEMENTATION_TYPE) may improve performance significantly.
  *
  * @sa
- * vtkCutter vtkFlyingEdgesPlaneCutter vtkPlaneCutter vtkPlane vtkSphereTree
+ * vtkCutter vtkFlyingEdgesPlaneCutter vtkPlaneCutter vtkPlane
  * vtkContour3DLinearGrid
  */
 
@@ -75,9 +75,9 @@
 #include "vtkDataObjectAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPlane;
 class vtkUnstructuredGrid;
-class vtkSphereTree;
 class vtkPolyData;
 
 class VTKFILTERSCORE_EXPORT vtk3DLinearGridPlaneCutter : public vtkDataObjectAlgorithm
@@ -217,4 +217,5 @@ private:
   void operator=(const vtk3DLinearGridPlaneCutter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -11,6 +11,7 @@
 #ifndef vtk_m_filter_PolicyBase_h
 #define vtk_m_filter_PolicyBase_h
 
+#include <vtkm/Deprecated.h>
 #include <vtkm/List.h>
 
 #include <vtkm/cont/CellSetList.h>
@@ -18,9 +19,10 @@
 #include <vtkm/cont/DataSet.h>
 #include <vtkm/cont/DefaultTypes.h>
 #include <vtkm/cont/DeviceAdapterList.h>
-#include <vtkm/cont/DynamicCellSet.h>
 #include <vtkm/cont/Field.h>
 #include <vtkm/cont/StorageList.h>
+#include <vtkm/cont/UncertainCellSet.h>
+#include <vtkm/cont/UnknownCellSet.h>
 
 #include <vtkm/filter/FilterTraits.h>
 
@@ -30,7 +32,7 @@ namespace filter
 {
 
 template <typename Derived>
-struct PolicyBase
+struct VTKM_DEPRECATED(1.9) PolicyBase
 {
   using FieldTypeList = vtkm::ListUniversal;
   using StorageList = VTKM_DEFAULT_STORAGE_LIST;
@@ -214,13 +216,15 @@ using ArrayHandleMultiplexerForStorageList = vtkm::cont::ArrayHandleMultiplexerF
 /// passed to the `DoMapField` method of filters.
 ///
 template <typename DerivedPolicy>
+VTKM_DEPRECATED(1.9)
 VTKM_CONT vtkm::cont::UncertainArrayHandle<
   typename std::conditional<
     std::is_same<typename DerivedPolicy::FieldTypeList, vtkm::ListUniversal>::value,
     VTKM_DEFAULT_TYPE_LIST,
     typename DerivedPolicy::FieldTypeList>::type,
-  typename DerivedPolicy::StorageList>
-ApplyPolicyFieldNotActive(const vtkm::cont::Field& field, vtkm::filter::PolicyBase<DerivedPolicy>)
+  typename DerivedPolicy::StorageList> ApplyPolicyFieldNotActive(const vtkm::cont::Field& field,
+                                                                 vtkm::filter::PolicyBase<
+                                                                   DerivedPolicy>)
 {
   // Policies are on their way out, but until they are we want to respect them. In the mean
   // time, respect the policy if it is defined.
@@ -238,13 +242,14 @@ ApplyPolicyFieldNotActive(const vtkm::cont::Field& field, vtkm::filter::PolicyBa
 /// (more likely) there is a type you are going to cast it to anyway.
 ///
 template <typename T, typename DerivedPolicy, typename FilterType>
+VTKM_DEPRECATED(1.9)
 VTKM_CONT internal::ArrayHandleMultiplexerForStorageList<
   T,
   vtkm::ListAppend<typename vtkm::filter::FilterTraits<FilterType>::AdditionalFieldStorage,
-                   typename DerivedPolicy::StorageList>>
-ApplyPolicyFieldOfType(const vtkm::cont::Field& field,
-                       vtkm::filter::PolicyBase<DerivedPolicy>,
-                       const FilterType&)
+                   typename DerivedPolicy::
+                     StorageList>> ApplyPolicyFieldOfType(const vtkm::cont::Field& field,
+                                                          vtkm::filter::PolicyBase<DerivedPolicy>,
+                                                          const FilterType&)
 {
   using ArrayHandleMultiplexerType = internal::ArrayHandleMultiplexerForStorageList<
     T,
@@ -260,16 +265,17 @@ ApplyPolicyFieldOfType(const vtkm::cont::Field& field,
 /// the active field of this filter.
 ///
 template <typename DerivedPolicy, typename FilterType>
+VTKM_DEPRECATED(1.9)
 VTKM_CONT vtkm::cont::UncertainArrayHandle<
   typename vtkm::filter::DeduceFilterFieldTypes<
     DerivedPolicy,
     typename vtkm::filter::FilterTraits<FilterType>::InputFieldTypeList>::TypeList,
   typename vtkm::filter::DeduceFilterFieldStorage<
     DerivedPolicy,
-    typename vtkm::filter::FilterTraits<FilterType>::AdditionalFieldStorage>::StorageList>
-ApplyPolicyFieldActive(const vtkm::cont::Field& field,
-                       vtkm::filter::PolicyBase<DerivedPolicy>,
-                       vtkm::filter::FilterTraits<FilterType>)
+    typename vtkm::filter::FilterTraits<FilterType>::AdditionalFieldStorage>::
+    StorageList> ApplyPolicyFieldActive(const vtkm::cont::Field& field,
+                                        vtkm::filter::PolicyBase<DerivedPolicy>,
+                                        vtkm::filter::FilterTraits<FilterType>)
 {
   using FilterTypes = typename vtkm::filter::FilterTraits<FilterType>::InputFieldTypeList;
   using TypeList =
@@ -281,16 +287,18 @@ ApplyPolicyFieldActive(const vtkm::cont::Field& field,
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Ge a cell set from a `DynamicCellSet` object.
+/// \brief Ge a cell set from a `UnknownCellSet` object.
 ///
 /// Adjusts the types of `CellSet`s to support those types specified in a policy.
 ///
 template <typename DerivedPolicy, typename DerivedFilter>
-VTKM_CONT vtkm::cont::DynamicCellSetBase<vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
-                                                          typename DerivedPolicy::AllCellSetList>>
-ApplyPolicyCellSet(const vtkm::cont::DynamicCellSet& cellset,
-                   vtkm::filter::PolicyBase<DerivedPolicy>,
-                   const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::UncertainCellSet<
+  vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
+                   typename DerivedPolicy::
+                     AllCellSetList>> ApplyPolicyCellSet(const vtkm::cont::UnknownCellSet& cellset,
+                                                         vtkm::filter::PolicyBase<DerivedPolicy>,
+                                                         const vtkm::filter::Filter<DerivedFilter>&)
 {
   using CellSetList = vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
                                        typename DerivedPolicy::AllCellSetList>;
@@ -299,8 +307,8 @@ ApplyPolicyCellSet(const vtkm::cont::DynamicCellSet& cellset,
 
 template <typename DerivedPolicy>
 VTKM_DEPRECATED(1.6, "ApplyPolicyCellSet now takes the filter as an argument.")
-VTKM_CONT vtkm::cont::DynamicCellSetBase<typename DerivedPolicy::AllCellSetList> ApplyPolicyCellSet(
-  const vtkm::cont::DynamicCellSet& cellset,
+VTKM_CONT vtkm::cont::UncertainCellSet<typename DerivedPolicy::AllCellSetList> ApplyPolicyCellSet(
+  const vtkm::cont::UnknownCellSet& cellset,
   vtkm::filter::PolicyBase<DerivedPolicy>)
 {
   using CellSetList = typename DerivedPolicy::AllCellSetList;
@@ -308,18 +316,19 @@ VTKM_CONT vtkm::cont::DynamicCellSetBase<typename DerivedPolicy::AllCellSetList>
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Get a structured cell set from a `DynamicCellSet` object.
+/// \brief Get a structured cell set from a `UnknownCellSet` object.
 ///
 /// Adjusts the types of `CellSet`s to support those structured cell set types
 /// specified in a policy.
 ///
 template <typename DerivedPolicy, typename DerivedFilter>
-VTKM_CONT vtkm::cont::DynamicCellSetBase<
-  vtkm::ListAppend<typename DerivedFilter::SupportedStructuredCellSets,
-                   typename DerivedPolicy::StructuredCellSetList>>
-ApplyPolicyCellSetStructured(const vtkm::cont::DynamicCellSet& cellset,
-                             vtkm::filter::PolicyBase<DerivedPolicy>,
-                             const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::UncertainCellSet<vtkm::ListAppend<
+  typename DerivedFilter::SupportedStructuredCellSets,
+  typename DerivedPolicy::
+    StructuredCellSetList>> ApplyPolicyCellSetStructured(const vtkm::cont::UnknownCellSet& cellset,
+                                                         vtkm::filter::PolicyBase<DerivedPolicy>,
+                                                         const vtkm::filter::Filter<DerivedFilter>&)
 {
   using CellSetList = vtkm::ListAppend<typename DerivedFilter::SupportedStructuredCellSets,
                                        typename DerivedPolicy::StructuredCellSetList>;
@@ -329,8 +338,8 @@ ApplyPolicyCellSetStructured(const vtkm::cont::DynamicCellSet& cellset,
 template <typename DerivedPolicy>
 VTKM_DEPRECATED(1.6, "ApplyPolicyCellSetStructured now takes the filter as an argument.")
 VTKM_CONT vtkm::cont::
-  DynamicCellSetBase<typename DerivedPolicy::StructuredCellSetList> ApplyPolicyCellSetStructured(
-    const vtkm::cont::DynamicCellSet& cellset,
+  UncertainCellSet<typename DerivedPolicy::StructuredCellSetList> ApplyPolicyCellSetStructured(
+    const vtkm::cont::UnknownCellSet& cellset,
     vtkm::filter::PolicyBase<DerivedPolicy>)
 {
   using CellSetList = typename DerivedPolicy::StructuredCellSetList;
@@ -338,18 +347,22 @@ VTKM_CONT vtkm::cont::
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Get an unstructured cell set from a `DynamicCellSet` object.
+/// \brief Get an unstructured cell set from a `UnknownCellSet` object.
 ///
 /// Adjusts the types of `CellSet`s to support those unstructured cell set types
 /// specified in a policy.
 ///
 template <typename DerivedPolicy, typename DerivedFilter>
-VTKM_CONT vtkm::cont::DynamicCellSetBase<
-  vtkm::ListAppend<typename DerivedFilter::SupportedUnstructuredCellSets,
-                   typename DerivedPolicy::UnstructuredCellSetList>>
-ApplyPolicyCellSetUnstructured(const vtkm::cont::DynamicCellSet& cellset,
-                               vtkm::filter::PolicyBase<DerivedPolicy>,
-                               const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::UncertainCellSet<vtkm::ListAppend<
+  typename DerivedFilter::SupportedUnstructuredCellSets,
+  typename DerivedPolicy::
+    UnstructuredCellSetList>> ApplyPolicyCellSetUnstructured(const vtkm::cont::UnknownCellSet&
+                                                               cellset,
+                                                             vtkm::filter::PolicyBase<
+                                                               DerivedPolicy>,
+                                                             const vtkm::filter::Filter<
+                                                               DerivedFilter>&)
 {
   using CellSetList = vtkm::ListAppend<typename DerivedFilter::SupportedUnstructuredCellSets,
                                        typename DerivedPolicy::UnstructuredCellSetList>;
@@ -358,11 +371,10 @@ ApplyPolicyCellSetUnstructured(const vtkm::cont::DynamicCellSet& cellset,
 
 template <typename DerivedPolicy>
 VTKM_DEPRECATED(1.6, "ApplyPolicyCellSetUnstructured now takes the filter as an argument.")
-VTKM_CONT vtkm::cont::DynamicCellSetBase<
-  typename DerivedPolicy::
-    UnstructuredCellSetList> ApplyPolicyCellSetUnstructured(const vtkm::cont::DynamicCellSet&
-                                                              cellset,
-                                                            vtkm::filter::PolicyBase<DerivedPolicy>)
+VTKM_CONT vtkm::cont::
+  UncertainCellSet<typename DerivedPolicy::UnstructuredCellSetList> ApplyPolicyCellSetUnstructured(
+    const vtkm::cont::UnknownCellSet& cellset,
+    vtkm::filter::PolicyBase<DerivedPolicy>)
 {
   using CellSetList = typename DerivedPolicy::UnstructuredCellSetList;
   return cellset.ResetCellSetList(CellSetList());
@@ -400,21 +412,27 @@ VTKM_CONT vtkm::cont::SerializableDataSet<
   return {};
 }
 
+// TODO: Make DataSet serializable (issue #725).
 template <typename DerivedPolicy, typename DerivedFilter>
-VTKM_CONT
-  vtkm::cont::SerializableDataSet<typename DerivedPolicy::FieldTypeList,
-                                  vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
-                                                   typename DerivedPolicy::AllCellSetList>>
-  MakeSerializableDataSet(vtkm::filter::PolicyBase<DerivedPolicy>,
-                          const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::SerializableDataSet<
+  typename DerivedPolicy::FieldTypeList,
+  vtkm::ListAppend<
+    typename DerivedFilter::SupportedCellSets,
+    typename DerivedPolicy::AllCellSetList>> MakeSerializableDataSet(vtkm::filter::
+                                                                       PolicyBase<DerivedPolicy>,
+                                                                     const vtkm::filter::Filter<
+                                                                       DerivedFilter>&)
 {
   return {};
 }
 
 template <typename DerivedFilter>
-VTKM_CONT
-  vtkm::cont::SerializableDataSet<VTKM_DEFAULT_TYPE_LIST, typename DerivedFilter::SupportedCellSets>
-  MakeSerializableDataSet(const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::SerializableDataSet<
+  VTKM_DEFAULT_TYPE_LIST,
+  typename DerivedFilter::SupportedCellSets> MakeSerializableDataSet(const vtkm::filter::
+                                                                       Filter<DerivedFilter>&)
 {
   return {};
 }
@@ -433,13 +451,15 @@ VTKM_CONT vtkm::cont::SerializableDataSet<
 }
 
 template <typename DerivedPolicy, typename DerivedFilter>
-VTKM_CONT
-  vtkm::cont::SerializableDataSet<typename DerivedPolicy::FieldTypeList,
-                                  vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
-                                                   typename DerivedPolicy::AllCellSetList>>
-  MakeSerializableDataSet(const vtkm::cont::DataSet& dataset,
-                          vtkm::filter::PolicyBase<DerivedPolicy>,
-                          const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::SerializableDataSet<
+  typename DerivedPolicy::FieldTypeList,
+  vtkm::ListAppend<
+    typename DerivedFilter::SupportedCellSets,
+    typename DerivedPolicy::
+      AllCellSetList>> MakeSerializableDataSet(const vtkm::cont::DataSet& dataset,
+                                               vtkm::filter::PolicyBase<DerivedPolicy>,
+                                               const vtkm::filter::Filter<DerivedFilter>&)
 {
   return vtkm::cont::SerializableDataSet<typename DerivedPolicy::FieldTypeList,
                                          vtkm::ListAppend<typename DerivedFilter::SupportedCellSets,
@@ -449,10 +469,13 @@ VTKM_CONT
 }
 
 template <typename DerivedFilter>
-VTKM_CONT
-  vtkm::cont::SerializableDataSet<VTKM_DEFAULT_TYPE_LIST, typename DerivedFilter::SupportedCellSets>
-  MakeSerializableDataSet(const vtkm::cont::DataSet& dataset,
-                          const vtkm::filter::Filter<DerivedFilter>&)
+VTKM_DEPRECATED(1.9)
+VTKM_CONT vtkm::cont::SerializableDataSet<
+  VTKM_DEFAULT_TYPE_LIST,
+  typename DerivedFilter::SupportedCellSets> MakeSerializableDataSet(const vtkm::cont::DataSet&
+                                                                       dataset,
+                                                                     const vtkm::filter::Filter<
+                                                                       DerivedFilter>&)
 {
   return vtkm::cont::SerializableDataSet<VTKM_DEFAULT_TYPE_LIST,
                                          typename DerivedFilter::SupportedCellSets>{ dataset };

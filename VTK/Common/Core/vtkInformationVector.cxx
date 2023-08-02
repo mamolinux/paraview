@@ -20,6 +20,7 @@
 
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkInformationVector);
 
 class vtkInformationVectorInternals
@@ -219,18 +220,6 @@ void vtkInformationVector::Copy(vtkInformationVector* from, int deep)
 }
 
 //------------------------------------------------------------------------------
-void vtkInformationVector::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
-void vtkInformationVector::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
 void vtkInformationVector::ReportReferences(vtkGarbageCollector* collector)
 {
   this->Superclass::ReportReferences(collector);
@@ -239,3 +228,4 @@ void vtkInformationVector::ReportReferences(vtkGarbageCollector* collector)
     vtkGarbageCollectorReport(collector, this->Internal->Vector[i], "Entry");
   }
 }
+VTK_ABI_NAMESPACE_END

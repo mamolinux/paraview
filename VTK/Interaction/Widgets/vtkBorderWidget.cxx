@@ -25,6 +25,7 @@
 #include "vtkWidgetEvent.h"
 #include "vtkWidgetEventTranslator.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBorderWidget);
 
 //------------------------------------------------------------------------------
@@ -226,7 +227,8 @@ void vtkBorderWidget::MoveAction(vtkAbstractWidget* w)
 
     if ((borderRepresentation->GetShowVerticalBorder() == vtkBorderRepresentation::BORDER_ACTIVE ||
           borderRepresentation->GetShowHorizontalBorder() ==
-            vtkBorderRepresentation::BORDER_ACTIVE) &&
+            vtkBorderRepresentation::BORDER_ACTIVE ||
+          borderRepresentation->GetShowPolygon() == vtkBorderRepresentation::BORDER_ACTIVE) &&
       stateBefore != stateAfter &&
       (stateBefore == vtkBorderRepresentation::Outside ||
         stateAfter == vtkBorderRepresentation::Outside))
@@ -282,9 +284,18 @@ void vtkBorderWidget::HoverLeaveAction(vtkAbstractWidget* w)
   auto self = vtkBorderWidget::SafeDownCast(w);
 
   auto representation = self->GetBorderRepresentation();
-  if (representation && representation->GetShowBorder() != vtkBorderRepresentation::BORDER_ON)
+  if (representation)
   {
-    representation->SetBWActorDisplayOverlay(false);
+    if (representation->GetShowHorizontalBorder() != vtkBorderRepresentation::BORDER_ON &&
+      representation->GetShowVerticalBorder() != vtkBorderRepresentation::BORDER_ON)
+    {
+      representation->SetBWActorDisplayOverlayEdges(false);
+    }
+    if (representation->GetShowPolygon() != vtkBorderRepresentation::BORDER_ON)
+    {
+      representation->SetBWActorDisplayOverlayPolygon(false);
+    }
+
     representation->SetInteractionState(vtkBorderRepresentation::Outside);
   }
 
@@ -308,6 +319,27 @@ void vtkBorderWidget::SelectRegion(double* vtkNotUsed(eventPos[2]))
 }
 
 //------------------------------------------------------------------------------
+vtkTypeBool vtkBorderWidget::GetProcessEvents()
+{
+  auto representation = this->GetRepresentation();
+  if (representation)
+  {
+    auto borderRepresentation = vtkBorderRepresentation::SafeDownCast(representation);
+    if (borderRepresentation)
+    {
+      bool isRelativeLocation =
+        borderRepresentation->GetWindowLocation() != vtkBorderRepresentation::AnyLocation;
+
+      if (isRelativeLocation)
+      {
+        return false;
+      }
+    }
+  }
+  return this->Superclass::GetProcessEvents();
+}
+
+//------------------------------------------------------------------------------
 void vtkBorderWidget::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -315,3 +347,4 @@ void vtkBorderWidget::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Selectable: " << (this->Selectable ? "On\n" : "Off\n");
   os << indent << "Resizable: " << (this->Resizable ? "On\n" : "Off\n");
 }
+VTK_ABI_NAMESPACE_END

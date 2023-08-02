@@ -14,16 +14,17 @@
 #include <vtkm/cont/ErrorBadType.h>
 #include <vtkm/cont/Storage.h>
 
+#include <vtkm/List.h>
 #include <vtkm/StaticAssert.h>
 #include <vtkm/Tuple.h>
 #include <vtkm/VecTraits.h>
 
 #include <vtkm/internal/ArrayPortalHelpers.h>
-#include <vtkm/internal/brigand.hpp>
 
 #include <vtkmstd/integer_sequence.h>
 
 
+#include <numeric>
 #include <type_traits>
 #include <utility>
 
@@ -109,8 +110,7 @@ namespace decor
 // Ensures that all types in variadic container ArrayHandleList are subclasses
 // of ArrayHandleBase.
 template <typename ArrayHandleList>
-using AllAreArrayHandles =
-  brigand::all<ArrayHandleList, std::is_base_of<ArrayHandleBase, brigand::_1>>;
+using AllAreArrayHandles = vtkm::ListAll<ArrayHandleList, vtkm::cont::internal::ArrayHandleCheck>;
 
 namespace detail
 {
@@ -219,11 +219,11 @@ typename std::decay<ArrayT>::type::ReadPortalType GetWritePortalImpl(
 // array handles, since these may throw. On non-writable handles, use the
 // const array handles so we can at least read from them in the inverse
 // functors.
-template <typename ArrayT,
-          typename Portal = typename std::decay<ArrayT>::type::WritePortalType,
-          typename PortalConst = typename std::decay<ArrayT>::type::ReadPortalType>
-using GetWritePortalType =
-  typename brigand::if_<vtkm::internal::PortalSupportsSets<Portal>, Portal, PortalConst>::type;
+template <typename ArrayT>
+using GetWritePortalType = std::conditional_t<
+  vtkm::internal::PortalSupportsSets<typename std::decay<ArrayT>::type::WritePortalType>::value,
+  typename std::decay<ArrayT>::type::WritePortalType,
+  typename std::decay<ArrayT>::type::ReadPortalType>;
 
 template <typename ArrayT>
 using GetReadPortalType = typename std::decay<ArrayT>::type::ReadPortalType;
@@ -249,9 +249,7 @@ GetReadPortalType<typename std::decay<ArrayT>::type> ReadPortal(const ArrayT& ar
 // Equivalent to std::true_type if *any* portal in PortalList can be written to.
 // If all are read-only, std::false_type is used instead.
 template <typename PortalList>
-using AnyPortalIsWritable =
-  typename brigand::any<PortalList,
-                        brigand::bind<vtkm::internal::PortalSupportsSets, brigand::_1>>::type;
+using AnyPortalIsWritable = vtkm::ListAny<PortalList, vtkm::internal::PortalSupportsSets>;
 
 // Set to std::true_type if DecoratorImplT::CreateInverseFunctor can be called
 // with the supplied portals, or std::false_type otherwise.
@@ -268,8 +266,8 @@ using IsDecoratorAllocatable =
 // std::true_type/std::false_type depending on whether the decorator impl has a
 // CreateInversePortal method AND any of the arrays are writable.
 template <typename DecoratorImplT, typename PortalList>
-using CanWriteToFunctor = typename brigand::and_<IsFunctorInvertible<DecoratorImplT, PortalList>,
-                                                 AnyPortalIsWritable<PortalList>>::type;
+using CanWriteToFunctor = vtkm::internal::meta::And<IsFunctorInvertible<DecoratorImplT, PortalList>,
+                                                    AnyPortalIsWritable<PortalList>>;
 
 // The FunctorType for the provided implementation and portal types.
 template <typename DecoratorImplT, typename PortalList>
@@ -286,52 +284,45 @@ using GetInverseFunctorType =
 // Convert a sequence of array handle types to a list of portals:
 
 // Some notes on this implementation:
-// - MSVC 2015 ICEs when using brigand::transform to convert a brigand::list
-//   of arrayhandles to portals. So instead we pass the ArrayTs.
-// - Just using brigand::list<GetWritePortalType<ArrayTs>...> fails, as
-//   apparently that is an improper parameter pack expansion
+// - A more straightforward way to implement these to types would be to take
+//   a simple template that takes a vtkm::List of array types and convert
+//   that with vtkm::ListTransform<ArrayList, GetWritePortalType>. However,
+//   this causes a strange compiler error in VS 2017 when evaluating the
+//   `ValueType` in `DecoratorStorageTraits`. (It does not recognize the
+//   decorator impl functor as a function taking one argument, even when it
+//   effectively is.) A previous similar implementation caused an ICE in
+//   VS 2015 (although that compiler is no longer supported anyway).
+// - The same problem happens with VS 2017 if you just try to create a list
+//   with vtkm::List<GetWritePortalType<ArrayTs>...>.
 // - So we jump through some decltype/declval hoops here to get this to work:
 template <typename... ArrayTs>
 using GetReadPortalList =
-  brigand::list<decltype((ReadPortal(std::declval<ArrayTs&>(),
-                                     std::declval<vtkm::cont::DeviceAdapterId>(),
-                                     std::declval<vtkm::cont::Token&>())))...>;
+  vtkm::List<decltype((ReadPortal(std::declval<ArrayTs&>(),
+                                  std::declval<vtkm::cont::DeviceAdapterId>(),
+                                  std::declval<vtkm::cont::Token&>())))...>;
 
 template <typename... ArrayTs>
 using GetWritePortalList =
-  brigand::list<decltype((WritePortal(std::declval<ArrayTs&>(),
-                                      std::declval<vtkm::cont::DeviceAdapterId>(),
-                                      std::declval<vtkm::cont::Token&>())))...>;
+  vtkm::List<decltype((WritePortal(std::declval<ArrayTs&>(),
+                                   std::declval<vtkm::cont::DeviceAdapterId>(),
+                                   std::declval<vtkm::cont::Token&>())))...>;
 
-template <vtkm::IdComponent I, typename ArrayTupleType>
-struct BufferIndexImpl
-{
-  static constexpr vtkm::IdComponent Value()
-  {
-    return BufferIndexImpl<I - 1, ArrayTupleType>::Value() +
-      vtkm::TupleElement<I - 1, ArrayTupleType>::GetNumberOfBuffers();
-  }
-};
-template <typename ArrayTupleType>
-struct BufferIndexImpl<0, ArrayTupleType>
-{
-  static constexpr vtkm::IdComponent Value()
-  {
-    // One buffer reserved for metadata.
-    return 1;
-  }
-};
-
-template <typename DecoratorImplT>
+template <typename DecoratorImplT, std::size_t NumArrays>
 struct DecoratorMetaData
 {
   DecoratorImplT Implementation;
   vtkm::Id NumberOfValues = 0;
+  std::array<std::size_t, NumArrays + 1> BufferOffsets;
 
-  DecoratorMetaData(const DecoratorImplT& implementation, vtkm::Id numValues)
+  template <typename... ArrayTs>
+  DecoratorMetaData(const DecoratorImplT& implementation,
+                    vtkm::Id numValues,
+                    const ArrayTs... arrays)
     : Implementation(implementation)
     , NumberOfValues(numValues)
   {
+    auto numBuffers = { std::size_t{ 1 }, arrays.GetBuffers().size()... };
+    std::partial_sum(numBuffers.begin(), numBuffers.end(), this->BufferOffsets.begin());
   }
 
   DecoratorMetaData() = default;
@@ -340,7 +331,7 @@ struct DecoratorMetaData
 template <typename DecoratorImplT, typename... ArrayTs>
 struct DecoratorStorageTraits
 {
-  using ArrayList = brigand::list<ArrayTs...>;
+  using ArrayList = vtkm::List<ArrayTs...>;
 
   VTKM_STATIC_ASSERT_MSG(sizeof...(ArrayTs) > 0,
                          "Must specify at least one source array handle for "
@@ -360,26 +351,22 @@ struct DecoratorStorageTraits
   // size_t integral constants that index ArrayTs:
   using IndexList = vtkmstd::make_index_sequence<sizeof...(ArrayTs)>;
 
-  // Returns the index into the buffers array for the array at the given index.
-  template <vtkm::IdComponent I>
-  static constexpr vtkm::IdComponent BufferIndex()
+  using MetaData = DecoratorMetaData<DecoratorImplT, sizeof...(ArrayTs)>;
+
+  static MetaData& GetMetaData(const std::vector<vtkm::cont::internal::Buffer>& buffers)
   {
-    return BufferIndexImpl<I, ArrayTupleType>::Value();
+    return buffers[0].GetMetaData<MetaData>();
   }
 
   // Converts a buffers array to the ArrayHandle at the given index.
   template <vtkm::IdComponent I>
   static vtkm::TupleElement<I, ArrayTupleType> BuffersToArray(
-    const vtkm::cont::internal::Buffer* buffers)
+    const std::vector<vtkm::cont::internal::Buffer>& buffers)
   {
-    return vtkm::TupleElement<I, ArrayTupleType>(buffers + BufferIndex<I>());
-  }
-
-  using MetaData = DecoratorMetaData<DecoratorImplT>;
-
-  static MetaData& GetMetaData(const vtkm::cont::internal::Buffer* buffers)
-  {
-    return buffers[0].GetMetaData<MetaData>();
+    const MetaData& metaData = GetMetaData(buffers);
+    std::vector<vtkm::cont::internal::Buffer> subBuffers(
+      buffers.begin() + metaData.BufferOffsets[I], buffers.begin() + metaData.BufferOffsets[I + 1]);
+    return vtkm::TupleElement<I, ArrayTupleType>(std::move(subBuffers));
   }
 
   // true_type/false_type depending on whether the decorator supports Allocate:
@@ -387,7 +374,7 @@ struct DecoratorStorageTraits
 
   // Portal lists:
   // NOTE we have to pass the parameter pack here instead of using ArrayList
-  // with brigand::transform, since that's causing MSVC 2015 to ice:
+  // with vtkm::ListTransform, since that's causing problems with VS 2017:
   using WritePortalList = GetWritePortalList<ArrayTs...>;
   using ReadPortalList = GetReadPortalList<ArrayTs...>;
 
@@ -437,7 +424,7 @@ struct DecoratorStorageTraits
   // Static dispatch for calling AllocateSourceArrays on supported implementations:
   VTKM_CONT [[noreturn]] static void CallAllocate(std::false_type,
                                                   vtkm::Id,
-                                                  vtkm::cont::internal::Buffer*,
+                                                  const std::vector<vtkm::cont::internal::Buffer>&,
                                                   vtkm::CopyFlag,
                                                   vtkm::cont::Token&,
                                                   ArrayTs...)
@@ -447,7 +434,7 @@ struct DecoratorStorageTraits
 
   VTKM_CONT static void CallAllocate(std::true_type,
                                      vtkm::Id newSize,
-                                     vtkm::cont::internal::Buffer* buffers,
+                                     const std::vector<vtkm::cont::internal::Buffer>& buffers,
                                      vtkm::CopyFlag preserve,
                                      vtkm::cont::Token& token,
                                      ArrayTs... arrays)
@@ -460,11 +447,12 @@ struct DecoratorStorageTraits
 
   // Portal construction methods. These actually create portals.
   template <std::size_t... Indices>
-  VTKM_CONT static WritePortalType CreateWritePortal(const vtkm::cont::internal::Buffer* buffers,
-                                                     vtkm::Id numValues,
-                                                     vtkmstd::index_sequence<Indices...>,
-                                                     vtkm::cont::DeviceAdapterId device,
-                                                     vtkm::cont::Token& token)
+  VTKM_CONT static WritePortalType CreateWritePortal(
+    const std::vector<vtkm::cont::internal::Buffer>& buffers,
+    vtkm::Id numValues,
+    vtkmstd::index_sequence<Indices...>,
+    vtkm::cont::DeviceAdapterId device,
+    vtkm::cont::Token& token)
   {
     return CreatePortalDecorator<WritePortalType>(
       numValues,
@@ -473,11 +461,12 @@ struct DecoratorStorageTraits
   }
 
   template <std::size_t... Indices>
-  VTKM_CONT static ReadPortalType CreateReadPortal(const vtkm::cont::internal::Buffer* buffers,
-                                                   vtkm::Id numValues,
-                                                   vtkmstd::index_sequence<Indices...>,
-                                                   vtkm::cont::DeviceAdapterId device,
-                                                   vtkm::cont::Token& token)
+  VTKM_CONT static ReadPortalType CreateReadPortal(
+    const std::vector<vtkm::cont::internal::Buffer>& buffers,
+    vtkm::Id numValues,
+    vtkmstd::index_sequence<Indices...>,
+    vtkm::cont::DeviceAdapterId device,
+    vtkm::cont::Token& token)
   {
     return CreatePortalDecorator<ReadPortalType>(
       numValues,
@@ -486,11 +475,12 @@ struct DecoratorStorageTraits
   }
 
   template <std::size_t... Indices>
-  VTKM_CONT static void AllocateSourceArrays(vtkm::Id numValues,
-                                             vtkm::cont::internal::Buffer* buffers,
-                                             vtkm::CopyFlag preserve,
-                                             vtkm::cont::Token& token,
-                                             vtkmstd::index_sequence<Indices...>)
+  VTKM_CONT static void AllocateSourceArrays(
+    vtkm::Id numValues,
+    const std::vector<vtkm::cont::internal::Buffer>& buffers,
+    vtkm::CopyFlag preserve,
+    vtkm::cont::Token& token,
+    vtkmstd::index_sequence<Indices...>)
   {
     CallAllocate(
       IsAllocatable{}, numValues, buffers, preserve, token, BuffersToArray<Indices>(buffers)...);
@@ -516,18 +506,14 @@ public:
   using ReadPortalType = typename Traits::ReadPortalType;
   using WritePortalType = typename Traits::WritePortalType;
 
-  VTKM_CONT constexpr static vtkm::IdComponent GetNumberOfBuffers()
-  {
-    return Traits::template BufferIndex<static_cast<vtkm::IdComponent>(sizeof...(ArrayTs))>();
-  }
-
-  VTKM_CONT static vtkm::Id GetNumberOfValues(const vtkm::cont::internal::Buffer* buffers)
+  VTKM_CONT static vtkm::Id GetNumberOfValues(
+    const std::vector<vtkm::cont::internal::Buffer>& buffers)
   {
     return Traits::GetMetaData(buffers).NumberOfValues;
   }
 
   VTKM_CONT static void ResizeBuffers(vtkm::Id numValues,
-                                      vtkm::cont::internal::Buffer* buffers,
+                                      const std::vector<vtkm::cont::internal::Buffer>& buffers,
                                       vtkm::CopyFlag preserve,
                                       vtkm::cont::Token& token)
   {
@@ -542,17 +528,19 @@ public:
     }
   }
 
-  VTKM_CONT static ReadPortalType CreateReadPortal(const vtkm::cont::internal::Buffer* buffers,
-                                                   vtkm::cont::DeviceAdapterId device,
-                                                   vtkm::cont::Token& token)
+  VTKM_CONT static ReadPortalType CreateReadPortal(
+    const std::vector<vtkm::cont::internal::Buffer>& buffers,
+    vtkm::cont::DeviceAdapterId device,
+    vtkm::cont::Token& token)
   {
     return Traits::CreateReadPortal(
       buffers, GetNumberOfValues(buffers), IndexList{}, device, token);
   }
 
-  VTKM_CONT static WritePortalType CreateWritePortal(vtkm::cont::internal::Buffer* buffers,
-                                                     vtkm::cont::DeviceAdapterId device,
-                                                     vtkm::cont::Token& token)
+  VTKM_CONT static WritePortalType CreateWritePortal(
+    const std::vector<vtkm::cont::internal::Buffer>& buffers,
+    vtkm::cont::DeviceAdapterId device,
+    vtkm::cont::Token& token)
   {
     return Traits::CreateWritePortal(
       buffers, GetNumberOfValues(buffers), IndexList{}, device, token);
@@ -561,7 +549,13 @@ public:
   VTKM_CONT static std::vector<vtkm::cont::internal::Buffer>
   CreateBuffers(const DecoratorImplT& implementation, vtkm::Id numValues, const ArrayTs&... arrays)
   {
-    return vtkm::cont::internal::CreateBuffers(MetaData(implementation, numValues), arrays...);
+    return vtkm::cont::internal::CreateBuffers(MetaData(implementation, numValues, arrays...),
+                                               arrays...);
+  }
+
+  VTKM_CONT static std::vector<vtkm::cont::internal::Buffer> CreateBuffers()
+  {
+    return CreateBuffers(DecoratorImplT{}, 0, ArrayTs{}...);
   }
 };
 
@@ -682,7 +676,7 @@ VTKM_CONT ArrayHandleDecorator<typename std::decay<DecoratorImplT>::type,
                                typename std::decay<ArrayTs>::type...>
 make_ArrayHandleDecorator(vtkm::Id numValues, DecoratorImplT&& f, ArrayTs&&... arrays)
 {
-  using AHList = brigand::list<typename std::decay<ArrayTs>::type...>;
+  using AHList = vtkm::List<typename std::decay<ArrayTs>::type...>;
   VTKM_STATIC_ASSERT_MSG(sizeof...(ArrayTs) > 0,
                          "Must specify at least one source array handle for "
                          "ArrayHandleDecorator. Consider using "

@@ -1,11 +1,12 @@
-// Copyright(C) 1999-2021 National Technology & Engineering Solutions
+// Copyright(C) 1999-2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
 // See packages/seacas/LICENSE for details
 
-#ifndef IOSS_Iotr_Offset3D_h
-#define IOSS_Iotr_Offset3D_h
+#pragma once
+
+#include "iotr_export.h"
 
 #include "vtk_ioss_mangle.h"
 
@@ -19,7 +20,7 @@ namespace Ioss {
 
 namespace Iotr {
 
-  class Offset3D_Factory : public Factory
+  class IOTR_EXPORT Offset3D_Factory : public Factory
   {
   public:
     static const Offset3D_Factory *factory();
@@ -29,7 +30,7 @@ namespace Iotr {
     Ioss::Transform *make(const std::string & /*unused*/) const override;
   };
 
-  class Offset3D : public Ioss::Transform
+  class IOTR_EXPORT Offset3D : public Ioss::Transform
   {
     friend class Offset3D_Factory;
 
@@ -50,5 +51,3 @@ namespace Iotr {
     double realOffset[3]{};
   };
 } // namespace Iotr
-
-#endif // IOSS_Iotr_Offset3D_h

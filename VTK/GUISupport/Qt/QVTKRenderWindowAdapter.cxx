@@ -52,6 +52,7 @@
       QOpenGLDebugMessage::createApplicationMessage(QString(str.str().c_str())));                  \
   }
 
+VTK_ABI_NAMESPACE_BEGIN
 class QVTKRenderWindowAdapter::QVTKInternals
 {
   void renderWindowEventHandler(vtkObject*, unsigned long eventid, void* callData);
@@ -102,7 +103,7 @@ public:
     if (fmt.testOption(QSurfaceFormat::DebugContext))
     {
       this->Logger.reset(new QOpenGLDebugLogger());
-      if (this->Logger->initialize() == false)
+      if (!this->Logger->initialize())
       {
         // initialize failure means OpenGL doesn't have appropriate extension so
         // just don't log.
@@ -236,7 +237,8 @@ public:
     }
 
     const QSize screen_size = this->screenSize();
-    this->RenderWindow->SetScreenSize(screen_size.width(), screen_size.height());
+    const QSize screen_deviceSize = screen_size * dpr;
+    this->RenderWindow->SetScreenSize(screen_deviceSize.width(), screen_deviceSize.height());
 
     // since we've resize, we request a vtkRenderWindow::Render in `paintGL`
     // so we render an updated rendering.
@@ -618,3 +620,4 @@ QSurfaceFormat QVTKRenderWindowAdapter::defaultFormat(bool stereo_capable)
                      // multisamples independently
   return fmt;
 }
+VTK_ABI_NAMESPACE_END

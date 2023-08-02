@@ -28,6 +28,7 @@
 #include "vtkQuadraticTriangle.h"
 #include "vtkWedge.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadraticLinearWedge);
 
 //------------------------------------------------------------------------------
@@ -630,7 +631,7 @@ void vtkQuadraticLinearWedge::InterpolationDerivs(const double pcoords[3], doubl
   derivs[34] = (x + 1.0) * (y + 1.0) * 0.5;
   derivs[35] = -(y + 1.0) * (x + y) * 0.5;
 
-  // we compute derivatives in in [-1; 1] but we need them in [ 0; 1]
+  // we compute derivatives in [-1; 1] but we need them in [ 0; 1]
   for (int i = 0; i < 36; i++)
     derivs[i] *= 2;
 }
@@ -672,3 +673,4 @@ void vtkQuadraticLinearWedge::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalars:\n";
   this->Scalars->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

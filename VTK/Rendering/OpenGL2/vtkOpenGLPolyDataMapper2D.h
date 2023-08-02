@@ -35,6 +35,7 @@
 #include <string>                      // For API.
 #include <vector>                      //for ivars
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor2D;
 class vtkGenericOpenGLResourceFreeCallback;
 class vtkMatrix4x4;
@@ -89,18 +90,18 @@ protected:
   virtual void UpdateShaders(vtkOpenGLHelper& cellBO, vtkViewport* viewport, vtkActor2D* act);
 
   /**
-   * Set the shader parameteres related to the mapper/input data, called by UpdateShader
+   * Set the shader parameters related to the mapper/input data, called by UpdateShader
    */
   virtual void SetMapperShaderParameters(
     vtkOpenGLHelper& cellBO, vtkViewport* viewport, vtkActor2D* act);
 
   /**
-   * Set the shader parameteres related to the Camera
+   * Set the shader parameters related to the Camera
    */
   void SetCameraShaderParameters(vtkOpenGLHelper& cellBO, vtkViewport* viewport, vtkActor2D* act);
 
   /**
-   * Set the shader parameteres related to the property
+   * Set the shader parameters related to the property
    */
   void SetPropertyShaderParameters(vtkOpenGLHelper& cellBO, vtkViewport* viewport, vtkActor2D* act);
 
@@ -149,4 +150,5 @@ private:
   void operator=(const vtkOpenGLPolyDataMapper2D&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

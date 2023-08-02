@@ -28,6 +28,7 @@
 #include "vtkIOGeometryModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKIOGEOMETRY_EXPORT vtkBYUReader : public vtkPolyDataAlgorithm
 {
 public:
@@ -48,7 +49,10 @@ public:
    * Specify name of geometry FileName (alias).
    */
   virtual void SetFileName(VTK_FILEPATH const char* f) { this->SetGeometryFileName(f); }
-  virtual VTK_FILEPATH char* GetFileName() { return this->GetGeometryFileName(); }
+  virtual VTK_FILEPATH VTK_FUTURE_CONST char* GetFileName() VTK_FUTURE_CONST
+  {
+    return this->GetGeometryFileName();
+  }
 
   ///@{
   /**
@@ -145,4 +149,5 @@ private:
   void operator=(const vtkBYUReader&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

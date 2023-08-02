@@ -18,9 +18,6 @@
   the U.S. Government retains certain rights in this software.
 -------------------------------------------------------------------------*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkLabelHierarchyIterator.h"
 
 #include "vtkCamera.h"
@@ -38,6 +35,7 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkLabelHierarchyIterator, Hierarchy, vtkLabelHierarchy);
 vtkCxxSetObjectMacro(vtkLabelHierarchyIterator, TraversedBounds, vtkPolyData);
 
@@ -124,7 +122,7 @@ vtkStdString vtkLabelHierarchyIterator::GetLabel()
 {
   if (!this->GetHierarchy())
   {
-    return vtkStdString();
+    return {};
   }
   vtkAbstractArray* labelArr = this->GetHierarchy()->GetLabels();
   if (!labelArr)
@@ -132,20 +130,6 @@ vtkStdString vtkLabelHierarchyIterator::GetLabel()
     return "";
   }
   return labelArr->GetVariantValue(this->GetLabelId()).ToString();
-}
-
-vtkUnicodeString vtkLabelHierarchyIterator::GetUnicodeLabel()
-{
-  if (!this->GetHierarchy())
-  {
-    return vtkUnicodeString();
-  }
-  vtkAbstractArray* labelArr = this->GetHierarchy()->GetLabels();
-  if (!labelArr)
-  {
-    return vtkUnicodeString();
-  }
-  return labelArr->GetVariantValue(this->GetLabelId()).ToUnicodeString();
 }
 
 double vtkLabelHierarchyIterator::GetOrientation()
@@ -305,3 +289,4 @@ void vtkLabelHierarchyIterator::BoxNodeInternal2(const double* ctr, double sz)
     this->TraversedBounds->InsertNextCell(VTK_LINE, 2, econn);
   }
 }
+VTK_ABI_NAMESPACE_END

@@ -35,13 +35,16 @@
 
 namespace vtkBlockSortHelper
 {
+VTK_ABI_NAMESPACE_BEGIN
 template <>
 inline void GetBounds(vtkProjectedTetrahedraMapper* first, double bds[6])
 {
   first->GetInput()->GetBounds(bds);
 }
+VTK_ABI_NAMESPACE_END
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkMultiBlockUnstructuredGridVolumeMapper);
 
@@ -86,7 +89,8 @@ void vtkMultiBlockUnstructuredGridVolumeMapper::Render(vtkRenderer* ren, vtkVolu
     this->BlockLoadingTime = dataObj->GetMTime();
   }
 
-  this->SortMappers(ren, vol->GetMatrix());
+  vol->GetModelToWorldMatrix(this->TempMatrix4x4);
+  this->SortMappers(ren, this->TempMatrix4x4);
 
   for (auto& mapper : this->Mappers)
   {
@@ -344,3 +348,4 @@ void vtkMultiBlockUnstructuredGridVolumeMapper::SetBlendMode(int mode)
   }
   this->Superclass::SetBlendMode(mode);
 }
+VTK_ABI_NAMESPACE_END

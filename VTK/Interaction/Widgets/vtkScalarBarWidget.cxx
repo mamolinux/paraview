@@ -25,6 +25,7 @@
 #include "vtkWidgetCallbackMapper.h"
 #include "vtkWidgetEvent.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkScalarBarWidget);
 
 //------------------------------------------------------------------------------
@@ -120,9 +121,16 @@ void vtkScalarBarWidget::MoveAction(vtkAbstractWidget* w)
 }
 
 //------------------------------------------------------------------------------
+vtkTypeBool vtkScalarBarWidget::GetProcessEvents()
+{
+  return this->vtkAbstractWidget::GetProcessEvents(); // NOLINT(bugprone-parent-virtual-call)
+}
+
+//------------------------------------------------------------------------------
 void vtkScalarBarWidget::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 
   os << indent << "Repositionable: " << this->Repositionable << endl;
 }
+VTK_ABI_NAMESPACE_END

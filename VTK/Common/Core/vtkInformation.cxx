@@ -45,6 +45,7 @@
 
 #include "vtkInformationInternals.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkInformation);
 
 //------------------------------------------------------------------------------
@@ -919,18 +920,6 @@ vtkInformationKey* vtkInformation::GetKey(vtkInformationVariantVectorKey* key)
 }
 
 //------------------------------------------------------------------------------
-void vtkInformation::Register(vtkObjectBase* o)
-{
-  this->RegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
-void vtkInformation::UnRegister(vtkObjectBase* o)
-{
-  this->UnRegisterInternal(o, 1);
-}
-
-//------------------------------------------------------------------------------
 void vtkInformation::ReportReferences(vtkGarbageCollector* collector)
 {
   this->Superclass::ReportReferences(collector);
@@ -967,3 +956,4 @@ vtkInformationRequestKey* vtkInformation::GetRequest()
 {
   return this->Request;
 }
+VTK_ABI_NAMESPACE_END

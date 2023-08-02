@@ -21,6 +21,7 @@
 
 //------------------------------------------------------------------------------
 // Can't use vtkStandardNewMacro on a templated class.
+VTK_ABI_NAMESPACE_BEGIN
 template <class Scalar>
 vtkAngularPeriodicDataArray<Scalar>* vtkAngularPeriodicDataArray<Scalar>::New()
 {
@@ -53,7 +54,7 @@ void vtkAngularPeriodicDataArray<Scalar>::InitializeArray(vtkAOSDataArrayTemplat
     data->GetNumberOfComponents() != 9)
   {
     vtkWarningMacro(<< "Original data has " << data->GetNumberOfComponents()
-                    << " components, Expecting 3 or 9.");
+                    << " components, Expecting 3, 6 or 9.");
     return;
   }
 
@@ -185,3 +186,4 @@ vtkAngularPeriodicDataArray<Scalar>::~vtkAngularPeriodicDataArray()
 {
   this->RotationMatrix->Delete();
 }
+VTK_ABI_NAMESPACE_END

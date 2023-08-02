@@ -47,6 +47,7 @@ namespace
 {
 auto DefaultDeleteFunction = [](void* ptr) { delete[] reinterpret_cast<vtkVariant*>(ptr); };
 }
+VTK_ABI_NAMESPACE_BEGIN
 
 //------------------------------------------------------------------------------
 class vtkVariantArrayLookup
@@ -263,6 +264,64 @@ void vtkVariantArray::InsertTuple(vtkIdType i, vtkIdType j, vtkAbstractArray* so
     for (vtkIdType cur = 0; cur < this->NumberOfComponents; cur++)
     {
       this->InsertValue(loci + cur, vtkVariant(a->GetValue(locj + cur)));
+    }
+  }
+  else
+  {
+    vtkWarningMacro("Unrecognized type is incompatible with vtkVariantArray.");
+  }
+  this->DataChanged();
+}
+
+//------------------------------------------------------------------------------
+void vtkVariantArray::InsertTuplesStartingAt(
+  vtkIdType dstStart, vtkIdList* srcIds, vtkAbstractArray* source)
+{
+  if (this->NumberOfComponents != source->GetNumberOfComponents())
+  {
+    vtkWarningMacro("Input and output component sizes do not match.");
+    return;
+  }
+
+  vtkIdType numIds = srcIds->GetNumberOfIds();
+
+  if (vtkVariantArray* va = vtkArrayDownCast<vtkVariantArray>(source))
+  {
+    for (vtkIdType idIndex = 0; idIndex < numIds; ++idIndex)
+    {
+      vtkIdType numComp = this->NumberOfComponents;
+      vtkIdType srcLoc = srcIds->GetId(idIndex) * this->NumberOfComponents;
+      vtkIdType dstLoc = (dstStart + idIndex) * this->NumberOfComponents;
+      while (numComp-- > 0)
+      {
+        this->InsertValue(dstLoc++, va->GetValue(srcLoc++));
+      }
+    }
+  }
+  else if (vtkDataArray* da = vtkDataArray::FastDownCast(source))
+  {
+    for (vtkIdType idIndex = 0; idIndex < numIds; ++idIndex)
+    {
+      vtkIdType numComp = this->NumberOfComponents;
+      vtkIdType srcLoc = srcIds->GetId(idIndex) * this->NumberOfComponents;
+      vtkIdType dstLoc = (dstStart + idIndex) * this->NumberOfComponents;
+      while (numComp-- > 0)
+      {
+        this->InsertValue(dstLoc++, da->GetVariantValue(srcLoc++));
+      }
+    }
+  }
+  else if (vtkStringArray* sa = vtkArrayDownCast<vtkStringArray>(source))
+  {
+    for (vtkIdType idIndex = 0; idIndex < numIds; ++idIndex)
+    {
+      vtkIdType numComp = this->NumberOfComponents;
+      vtkIdType srcLoc = srcIds->GetId(idIndex) * this->NumberOfComponents;
+      vtkIdType dstLoc = (dstStart + idIndex) * this->NumberOfComponents;
+      while (numComp-- > 0)
+      {
+        this->InsertValue(dstLoc++, sa->GetVariantValue(srcLoc++));
+      }
     }
   }
   else
@@ -982,3 +1041,4 @@ void vtkVariantArray::ClearLookup()
   delete this->Lookup;
   this->Lookup = nullptr;
 }
+VTK_ABI_NAMESPACE_END

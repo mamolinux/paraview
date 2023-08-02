@@ -16,8 +16,6 @@
 #ifndef vtkCollectionRange_h
 #define vtkCollectionRange_h
 
-#ifndef __VTK_WRAP__
-
 #include "vtkCollection.h"
 #include "vtkMeta.h"
 #include "vtkRange.h"
@@ -29,6 +27,7 @@ namespace vtk
 {
 namespace detail
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 template <typename CollectionType>
 struct CollectionRange;
@@ -100,23 +99,18 @@ public:
 // vtkObjects consts makes them unusable.
 template <typename CollectionType>
 struct CollectionIterator
-  : public std::iterator<std::forward_iterator_tag,
-      typename GetCollectionItemType<CollectionType>::Type*, int,
-      typename GetCollectionItemType<CollectionType>::Type*,
-      typename GetCollectionItemType<CollectionType>::Type*>
 {
   static_assert(IsCollection<CollectionType>::value, "Invalid vtkCollection subclass.");
 
 private:
   using ItemType = typename GetCollectionItemType<CollectionType>::Type;
-  using Superclass = std::iterator<std::forward_iterator_tag, ItemType*, int, ItemType*, ItemType*>;
 
 public:
-  using iterator_category = typename Superclass::iterator_category;
-  using value_type = typename Superclass::value_type;
-  using difference_type = typename Superclass::difference_type;
-  using pointer = typename Superclass::pointer;
-  using reference = typename Superclass::reference;
+  using iterator_category = std::forward_iterator_tag;
+  using value_type = typename GetCollectionItemType<CollectionType>::Type*;
+  using difference_type = int;
+  using pointer = typename GetCollectionItemType<CollectionType>::Type*;
+  using reference = typename GetCollectionItemType<CollectionType>::Type*;
 
   CollectionIterator() noexcept
     : Element(nullptr)
@@ -234,10 +228,9 @@ private:
   vtkSmartPointer<CollectionType> Collection;
 };
 
+VTK_ABI_NAMESPACE_END
 }
 } // end namespace vtk::detail
-
-#endif // __VTK_WRAP__
 
 #endif // vtkCollectionRange_h
 

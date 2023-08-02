@@ -65,6 +65,7 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkUnstructuredGridQuadricDecimation
   : public vtkUnstructuredGridAlgorithm
 {
@@ -157,7 +158,7 @@ public:
 
   enum
   {
-    NO_ERROR = 0,
+    NON_ERROR = 0,
     NON_TETRAHEDRA = 1,
     NO_SCALARS = 2,
     NO_CELLS = 3
@@ -185,4 +186,5 @@ private:
   void operator=(const vtkUnstructuredGridQuadricDecimation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -49,6 +49,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkIdTypeArray;
 class vtkDataSet;
 class vtkMatrix4x4;
@@ -134,8 +135,7 @@ public:
   /**
    * Overwritten to enable garbage collection.
    */
-  void Register(vtkObjectBase* o) override;
-  void UnRegister(vtkObjectBase* o) override;
+  bool UsesGarbageCollector() const override { return true; }
   ///@}
 
 protected:
@@ -160,4 +160,5 @@ private:
   void operator=(const vtkVisibilitySort&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkVisibilitySort_h

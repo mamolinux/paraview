@@ -58,6 +58,7 @@
 // TODO: make domains entirely optional and selectable
 
 //=============================================================================
+VTK_ABI_NAMESPACE_BEGIN
 class vtkXdmf3Reader::Internals
 {
   // Private implementation details for vtkXdmf3Reader
@@ -539,7 +540,7 @@ int vtkXdmf3Reader::RequestInformation(
   // Publish the times that we have data for
   if (!this->Internal->TimeSteps.empty())
   {
-    outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->Internal->TimeSteps[0],
+    outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->Internal->TimeSteps.data(),
       static_cast<int>(this->Internal->TimeSteps.size()));
     double timeRange[2];
     timeRange[0] = this->Internal->TimeSteps.front();
@@ -958,3 +959,4 @@ int vtkXdmf3Reader::GetSILUpdateStamp()
 {
   return this->Internal->GetSIL()->GetMTime();
 }
+VTK_ABI_NAMESPACE_END

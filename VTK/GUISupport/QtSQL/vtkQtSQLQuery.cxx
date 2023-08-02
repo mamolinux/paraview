@@ -35,6 +35,7 @@
 #include <string>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkQtSQLQueryInternals
 {
 public:
@@ -214,7 +215,7 @@ vtkVariant vtkQtSQLQuery::DataValue(vtkIdType c)
       // Carefully storing BLOBs as vtkStrings. This
       // avoids the normal termination problems with
       // zero's in the BLOBs...
-      return vtkVariant(vtkStdString(v.toByteArray().data(), v.toByteArray().length()));
+      return vtkVariant(std::string(v.toByteArray().data(), v.toByteArray().length()));
     }
     case QVariant::Invalid:
       return vtkVariant();
@@ -224,3 +225,4 @@ vtkVariant vtkQtSQLQuery::DataValue(vtkIdType c)
       return vtkVariant(v.toString().toUtf8().data());
   }
 }
+VTK_ABI_NAMESPACE_END

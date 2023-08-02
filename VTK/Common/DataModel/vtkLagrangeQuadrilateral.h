@@ -25,6 +25,7 @@
 #include "vtkNew.h"          // For member variable.
 #include "vtkSmartPointer.h" // For member variable.
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCellData;
 class vtkDoubleArray;
 class vtkIdList;
@@ -50,7 +51,7 @@ public:
   vtkHigherOrderCurve* GetEdgeCell() override;
 
 protected:
-  // The verion of GetApproximateQuad between Lagrange and Bezier is different because Bezier is
+  // The version of GetApproximateQuad between Lagrange and Bezier is different because Bezier is
   // non-interpolatory
   vtkQuad* GetApproximateQuad(
     int subId, vtkDataArray* scalarsIn = nullptr, vtkDataArray* scalarsOut = nullptr) override;
@@ -65,4 +66,5 @@ private:
   void operator=(const vtkLagrangeQuadrilateral&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkLagrangeQuadrilateral_h

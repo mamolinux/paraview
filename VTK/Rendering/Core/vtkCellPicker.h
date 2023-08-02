@@ -44,6 +44,7 @@
 #include "vtkPicker.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMapper;
 class vtkTexture;
 class vtkAbstractHyperTreeGridMapper;
@@ -89,9 +90,7 @@ public:
    * Add a locator for one of the data sets that will be included in the
    * scene.  You must set up the locator with exactly the same data set
    * that was input to the mapper of one or more of the actors in the
-   * scene.  As well, you must either build the locator before doing the
-   * pick, or you must turn on LazyEvaluation in the locator to make it
-   * build itself on the first pick.  Note that if you try to add the
+   * scene. Note that if you try to add the
    * same locator to the picker twice, the second addition will be ignored.
    */
   void AddLocator(vtkAbstractCellLocator* locator);
@@ -350,4 +349,5 @@ private:
   void operator=(const vtkCellPicker&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

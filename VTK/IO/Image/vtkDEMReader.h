@@ -32,6 +32,7 @@
 #include "vtkIOImageModule.h" // For export macro
 #include "vtkImageAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKIOIMAGE_EXPORT vtkDEMReader : public vtkImageAlgorithm
 {
 public:
@@ -66,7 +67,7 @@ public:
   {
     this->SetElevationReference(REFERENCE_ELEVATION_BOUNDS);
   }
-  const char* GetElevationReferenceAsString(void);
+  const char* GetElevationReferenceAsString();
   ///@}
 
   ///@{
@@ -219,4 +220,5 @@ private:
   void operator=(const vtkDEMReader&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

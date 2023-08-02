@@ -42,6 +42,7 @@
 #include <utility>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkXMLUnstructuredDataWriter::vtkXMLUnstructuredDataWriter()
 {
   this->NumberOfPieces = 1;
@@ -159,9 +160,18 @@ vtkTypeBool vtkXMLUnstructuredDataWriter::ProcessRequest(
         }
         else
         {
-          vtkNew<vtkCellTypes> cellTypes;
-          dataSet->GetCellTypes(cellTypes);
-          if (vtkNeedsNewFileVersionV8toV9(cellTypes))
+          vtkNew<vtkUnsignedCharArray> cellTypesArray;
+          if (auto ug = vtkUnstructuredGrid::SafeDownCast(dataSet))
+          {
+            cellTypesArray->ShallowCopy(ug->GetDistinctCellTypesArray());
+          }
+          else
+          {
+            vtkNew<vtkCellTypes> cellTypes;
+            dataSet->GetCellTypes(cellTypes);
+            cellTypesArray->ShallowCopy(cellTypes->GetCellTypesArray());
+          }
+          if (vtkNeedsNewFileVersionV8toV9(cellTypesArray))
           {
             this->UsePreviousVersion = false;
           }
@@ -1005,7 +1015,10 @@ struct ConvertCellsVisitor
 void vtkXMLUnstructuredDataWriter::ConvertCells(vtkCellArray* cells)
 {
   ConvertCellsVisitor visitor;
-  cells->Visit(visitor);
+  if (cells)
+  {
+    cells->Visit(visitor);
+  }
   this->CellPoints = visitor.Connectivity;
   this->CellOffsets = visitor.Offsets;
 }
@@ -1128,3 +1141,4 @@ void vtkXMLUnstructuredDataWriter::SetInputUpdateExtent(int piece, int numPieces
   inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_PIECE_NUMBER(), piece);
   inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_NUMBER_OF_GHOST_LEVELS(), ghostLevel);
 }
+VTK_ABI_NAMESPACE_END

@@ -36,6 +36,7 @@
 #include "vtkLabelHierarchyAlgorithm.h"
 #include "vtkRenderingLabelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTextProperty;
 
 class VTKRENDERINGLABEL_EXPORT vtkPointSetToLabelHierarchy : public vtkLabelHierarchyAlgorithm
@@ -59,15 +60,6 @@ public:
    */
   vtkSetMacro(MaximumDepth, int);
   vtkGetMacro(MaximumDepth, int);
-  ///@}
-
-  ///@{
-  /**
-   * Whether to use unicode strings.
-   */
-  vtkSetMacro(UseUnicodeStrings, bool);
-  vtkGetMacro(UseUnicodeStrings, bool);
-  vtkBooleanMacro(UseUnicodeStrings, bool);
   ///@}
 
   ///@{
@@ -137,7 +129,6 @@ protected:
 
   int TargetLabelCount;
   int MaximumDepth;
-  bool UseUnicodeStrings;
   vtkTextProperty* TextProperty;
 
 private:
@@ -145,4 +136,5 @@ private:
   void operator=(const vtkPointSetToLabelHierarchy&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkPointSetToLabelHierarchy_h

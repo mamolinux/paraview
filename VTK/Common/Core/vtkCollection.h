@@ -34,6 +34,7 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCollectionElement //;prevents pick-up by man page generator
 {
 public:
@@ -151,8 +152,7 @@ public:
   /**
    * Participate in garbage collection.
    */
-  void Register(vtkObjectBase* o) override;
-  void UnRegister(vtkObjectBase* o) override;
+  bool UsesGarbageCollector() const override { return true; }
   ///@}
 
 protected:
@@ -206,4 +206,5 @@ inline vtkObject* vtkCollection::GetNextItemAsObject(void*& cookie)
   }
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

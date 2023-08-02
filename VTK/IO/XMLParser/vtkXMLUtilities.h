@@ -27,6 +27,7 @@
 #include "vtkIOXMLParserModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkXMLDataElement;
 
 class VTKIOXMLPARSER_EXPORT vtkXMLUtilities : public vtkObject
@@ -87,9 +88,12 @@ public:
    * Note that you have to call Delete() on the element returned by that
    * function to ensure it is freed properly.
    */
+  VTK_NEWINSTANCE
   static vtkXMLDataElement* ReadElementFromStream(istream&, int encoding = VTK_ENCODING_NONE);
+  VTK_NEWINSTANCE
   static vtkXMLDataElement* ReadElementFromString(
     const char* str, int encoding = VTK_ENCODING_NONE);
+  VTK_NEWINSTANCE
   static vtkXMLDataElement* ReadElementFromFile(
     VTK_FILEPATH const char* filename, int encoding = VTK_ENCODING_NONE);
   ///@}
@@ -139,4 +143,5 @@ private:
   void operator=(const vtkXMLUtilities&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -13,27 +13,40 @@
 
 =========================================================================*/
 
+#include "vtkDataArray.h"
+
+#include "vtkmClip.h"
 #include "vtkmClipInternals.h"
 #include "vtkmlib/DataSetConverters.h"
 
-#include <vtkm/filter/ClipWithField.h>
+#include <vtkm/filter/clean_grid/CleanGrid.h>
+#include <vtkm/filter/contour/ClipWithField.h>
 
 //------------------------------------------------------------------------------
-vtkm::cont::DataSet vtkmClip::internals::ExecuteClipWithField(
-  vtkm::cont::DataSet& in, vtkDataArray* scalars, int assoc)
+VTK_ABI_NAMESPACE_BEGIN
+vtkm::cont::DataSet vtkmClip::internals::ExecuteClipWithField(vtkm::cont::DataSet& in,
+  vtkDataArray* scalars, int assoc, double value, bool insideOut, bool computeScalars)
 {
-  vtkm::filter::ClipWithField fieldFilter;
-  if (!this->ComputeScalars)
+  vtkm::filter::contour::ClipWithField fieldFilter;
+  if (!computeScalars)
   {
     // explicitly convert just the field we need
     auto inField = tovtkm::Convert(scalars, assoc);
     in.AddField(inField);
     // don't pass this field
     fieldFilter.SetFieldsToPass(
-      vtkm::filter::FieldSelection(vtkm::filter::FieldSelection::MODE_NONE));
+      vtkm::filter::FieldSelection(vtkm::filter::FieldSelection::Mode::None));
   }
 
-  fieldFilter.SetActiveField(scalars->GetName(), vtkm::cont::Field::Association::POINTS);
-  fieldFilter.SetClipValue(this->ClipValue);
-  return fieldFilter.Execute(in);
+  fieldFilter.SetActiveField(scalars->GetName(), vtkm::cont::Field::Association::Points);
+  fieldFilter.SetClipValue(value);
+  fieldFilter.SetInvertClip(insideOut);
+  auto result = fieldFilter.Execute(in);
+
+  // clean the output to remove unused points
+  vtkm::filter::clean_grid::CleanGrid clean;
+  result = clean.Execute(result);
+
+  return result;
 }
+VTK_ABI_NAMESPACE_END

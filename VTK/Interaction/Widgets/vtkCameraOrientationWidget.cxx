@@ -30,6 +30,7 @@
 #include "vtkWidgetEvent.h"
 
 //----------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCameraOrientationWidget);
 
 //----------------------------------------------------------------------------
@@ -223,8 +224,9 @@ void vtkCameraOrientationWidget::EndSelectAction(vtkAbstractWidget* w)
   self->WidgetState = WidgetStateType::Inactive;
 
   // synchronize orientations
-  if (rep->GetInteractionStateAsEnum() ==
-    vtkCameraOrientationRepresentation::InteractionStateType::Hovering)
+  if (rep->IsAnyHandleSelected() &&
+    (rep->GetInteractionStateAsEnum() ==
+      vtkCameraOrientationRepresentation::InteractionStateType::Hovering))
   {
     double back[3], up[3];
     rep->GetBack(back);
@@ -492,3 +494,4 @@ void vtkCameraOrientationWidget::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Animate: " << (this->Animate ? "True" : "False");
   os << indent << "AnimatorTotalFrames: " << this->AnimatorTotalFrames;
 }
+VTK_ABI_NAMESPACE_END

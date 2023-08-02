@@ -25,7 +25,7 @@
  * are segregated into two subsets: those that may intersect the imprint
  * surface (the candidate cells determined by bounding box checks), and those
  * that do not. 2) The non-candidates are sent to the output, the candidate
- * intersection cells are further proceesed - eventually they will be
+ * intersection cells are further processed - eventually they will be
  * triangulated as a result of contact with the imprint, with the result of
  * the triangulation appended to the output. 3) The imprint points are projected
  * onto the candidate cells, determining a classification (on a target point,
@@ -96,6 +96,7 @@
 #include "vtkFiltersModelingModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkStaticCellLocator;
 
 class VTKFILTERSMODELING_EXPORT vtkImprintFilter : public vtkPolyDataAlgorithm
@@ -155,13 +156,13 @@ public:
   ///@}
 
   // Used to control how the merge tolerance is interpreted.
-  // ABSOLUTE is a tolerance expressed in world coordinates;
+  // ABSOLUTE_TOLERANCE is a tolerance expressed in world coordinates;
   // RELATIVE_TO_TOLERANCE is a tolerance relative to the projection
   // tolerance; and RELATIVE_TO_MIN_EDGE_LENGTH is a tolerance relative
   // to the minimum edge length of the tool/imprint mesh.
   enum MergeTolType
   {
-    ABSOLUTE = 0,
+    ABSOLUTE_TOLERANCE = 0,
     RELATIVE_TO_PROJECTION_TOLERANCE = 1,
     RELATIVE_TO_MIN_EDGE_LENGTH = 2
   };
@@ -172,9 +173,9 @@ public:
    * considered coincident to one another. This is important when performing
    * intersections and projections to reduce numerical issues.
    */
-  vtkSetClampMacro(MergeToleranceType, int, ABSOLUTE, RELATIVE_TO_MIN_EDGE_LENGTH);
+  vtkSetClampMacro(MergeToleranceType, int, ABSOLUTE_TOLERANCE, RELATIVE_TO_MIN_EDGE_LENGTH);
   vtkGetMacro(MergeToleranceType, int);
-  void SetMergeToleranceTypeToAbsolute() { this->SetMergeToleranceType(ABSOLUTE); }
+  void SetMergeToleranceTypeToAbsolute() { this->SetMergeToleranceType(ABSOLUTE_TOLERANCE); }
   void SetMergeToleranceTypeToRelativeToProjection()
   {
     this->SetMergeToleranceType(RELATIVE_TO_PROJECTION_TOLERANCE);
@@ -292,9 +293,9 @@ public:
   vtkSetMacro(TriangulateOutput, bool);
   vtkGetMacro(TriangulateOutput, bool);
   vtkBooleanMacro(TriangulateOutput, bool);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * The following methods support debugging. By default, NO_DEBUG_OUTPUT is
    * produced and the second output of this filter is empty. If TRIANGULATION_INPUT
@@ -348,4 +349,5 @@ private:
   void operator=(const vtkImprintFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

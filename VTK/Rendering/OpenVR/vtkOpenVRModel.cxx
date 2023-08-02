@@ -14,10 +14,8 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 #include "vtkOpenVRModel.h"
 
-#include "vtkMatrix4x4.h"
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLIndexBufferObject.h"
-#include "vtkOpenGLRenderWindow.h"
 #include "vtkOpenGLVertexArrayObject.h"
 #include "vtkOpenGLVertexBufferObject.h"
 #include "vtkTextureObject.h"
@@ -25,6 +23,7 @@ PURPOSE.  See the above copyright notice for more information.
 /*=========================================================================
 vtkOpenVRModel
 =========================================================================*/
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenVRModel);
 
 //------------------------------------------------------------------------------
@@ -70,7 +69,7 @@ void vtkOpenVRModel::CreateTextureObject(vtkOpenGLRenderWindow* win)
   this->TextureObject->SetContext(win);
   this->TextureObject->Create2DFromRaw(this->RawTexture->unWidth, this->RawTexture->unHeight, 4,
     VTK_UNSIGNED_CHAR,
-    const_cast<void*>(static_cast<const void* const>(this->RawTexture->rubTextureMapData)));
+    const_cast<void*>(static_cast<const void*>(this->RawTexture->rubTextureMapData)));
   this->TextureObject->SetWrapS(vtkTextureObject::ClampToEdge);
   this->TextureObject->SetWrapT(vtkTextureObject::ClampToEdge);
 
@@ -122,3 +121,4 @@ void vtkOpenVRModel::LoadModelAndTexture(vtkOpenGLRenderWindow* win)
     }
   }
 }
+VTK_ABI_NAMESPACE_END

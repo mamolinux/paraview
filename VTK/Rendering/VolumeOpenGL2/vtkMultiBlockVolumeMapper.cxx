@@ -39,13 +39,16 @@
 
 namespace vtkBlockSortHelper
 {
+VTK_ABI_NAMESPACE_BEGIN
 template <>
 inline void GetBounds(vtkSmartVolumeMapper* first, double bds[6])
 {
   first->GetInput()->GetBounds(bds);
 }
+VTK_ABI_NAMESPACE_END
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkMultiBlockVolumeMapper);
 
@@ -94,7 +97,8 @@ void vtkMultiBlockVolumeMapper::Render(vtkRenderer* ren, vtkVolume* vol)
     this->BlockLoadingTime = dataObj->GetMTime();
   }
 
-  this->SortMappers(ren, vol->GetMatrix());
+  vol->GetModelToWorldMatrix(this->TempMatrix4x4);
+  this->SortMappers(ren, this->TempMatrix4x4);
 
   MapperVec::iterator end = this->Mappers.end();
   for (MapperVec::iterator it = this->Mappers.begin(); it != end; ++it)
@@ -334,13 +338,19 @@ vtkSmartVolumeMapper* vtkMultiBlockVolumeMapper::CreateMapper()
   mapper->SetCroppingRegionFlags(this->GetCroppingRegionFlags());
   mapper->SetCroppingRegionPlanes(this->GetCroppingRegionPlanes());
   mapper->SetTransfer2DYAxisArray(this->Transfer2DYAxisArray);
+  mapper->SetGlobalIlluminationReach(this->GlobalIlluminationReach);
+  mapper->SetVolumetricScatteringBlending(this->VolumetricScatteringBlending);
+  mapper->SetComputeNormalFromOpacity(this->ComputeNormalFromOpacity);
+  mapper->UseJitteringOn();
 
   vtkOpenGLGPUVolumeRayCastMapper* glMapper =
     vtkOpenGLGPUVolumeRayCastMapper::SafeDownCast(mapper->GetGPUMapper());
 
   if (glMapper != nullptr)
   {
-    glMapper->UseJitteringOn();
+    glMapper->SetComputeNormalFromOpacity(this->ComputeNormalFromOpacity);
+    glMapper->SetGlobalIlluminationReach(this->GlobalIlluminationReach);
+    glMapper->SetVolumetricScatteringBlending(this->VolumetricScatteringBlending);
   }
   return mapper;
 }
@@ -543,6 +553,49 @@ void vtkMultiBlockVolumeMapper::SetRequestedRenderMode(int mode)
 }
 
 //------------------------------------------------------------------------------
+void vtkMultiBlockVolumeMapper::SetComputeNormalFromOpacity(bool val)
+{
+  if (this->ComputeNormalFromOpacity != val)
+  {
+    for (auto& mapper : this->Mappers)
+    {
+      mapper->SetComputeNormalFromOpacity(val);
+    }
+    this->ComputeNormalFromOpacity = val;
+    this->Modified();
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkMultiBlockVolumeMapper::SetGlobalIlluminationReach(float val)
+{
+  if (this->GlobalIlluminationReach != val)
+  {
+    for (auto& mapper : this->Mappers)
+    {
+      mapper->SetGlobalIlluminationReach(val);
+    }
+    this->GlobalIlluminationReach = val;
+    this->Modified();
+  }
+}
+
+//------------------------------------------------------------------------------
+void vtkMultiBlockVolumeMapper::SetVolumetricScatteringBlending(float val)
+{
+  float clampedVal = vtkMath::ClampValue(val, 0.0f, 2.0f);
+  if (this->VolumetricScatteringBlending != clampedVal)
+  {
+    for (auto& mapper : this->Mappers)
+    {
+      mapper->SetVolumetricScatteringBlending(clampedVal);
+    }
+    this->VolumetricScatteringBlending = clampedVal;
+    this->Modified();
+  }
+}
+
+//------------------------------------------------------------------------------
 void vtkMultiBlockVolumeMapper::SetTransfer2DYAxisArray(const char* a)
 {
   if (this->Transfer2DYAxisArray == nullptr && a == nullptr)
@@ -576,3 +629,4 @@ void vtkMultiBlockVolumeMapper::SetTransfer2DYAxisArray(const char* a)
   }
   this->Modified();
 }
+VTK_ABI_NAMESPACE_END

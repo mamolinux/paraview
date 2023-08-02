@@ -119,10 +119,13 @@
 #define VTKIS_MENU 17                 // invoke an application menu
 #define VTKIS_GESTURE 18              // touch interaction in progress
 #define VTKIS_ENV_ROTATE 19           // rotate the renderer environment texture
+#define VTKIS_GROUNDMOVEMENT 20       // horizontal movement according to the 4 directions
+#define VTKIS_ELEVATION 21            // vertical movement (up and down)
 
 #define VTKIS_ANIM_OFF 0
 #define VTKIS_ANIM_ON 1
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor2D;
 class vtkActor;
 class vtkCallbackCommand;
@@ -254,6 +257,7 @@ public:
   virtual void OnNextPose3D(vtkEventData*) {}
   virtual void OnPositionProp3D(vtkEventData*) {}
   virtual void OnViewerMovement3D(vtkEventData*) {}
+  virtual void OnElevation3D(vtkEventData*) {}
 
   /**
    * OnChar is triggered when an ASCII key is pressed. Some basic key presses
@@ -468,4 +472,5 @@ private:
   void operator=(const vtkInteractorStyle&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

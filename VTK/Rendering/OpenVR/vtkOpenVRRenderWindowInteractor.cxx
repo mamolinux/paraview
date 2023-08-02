@@ -14,26 +14,17 @@
 =========================================================================*/
 #include "vtkOpenVRRenderWindowInteractor.h"
 
-#include "vtkActor.h"
-#include "vtkCommand.h"
-#include "vtkEventData.h"
-#include "vtkNew.h"
+#include "vtkMatrix4x4.h"
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLState.h"
 #include "vtkOpenVRInteractorStyle.h"
 #include "vtkOpenVROverlay.h"
 #include "vtkOpenVRRenderWindow.h"
-#include "vtkRendererCollection.h"
 #include "vtkTextureObject.h"
-#include "vtkTransform.h"
-#include "vtkVRRenderWindow.h"
 
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <vtksys/SystemTools.hxx>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenVRRenderWindowInteractor);
 
 //------------------------------------------------------------------------------
@@ -193,7 +184,7 @@ void vtkOpenVRRenderWindowInteractor::DoOneEvent(vtkVRRenderWindow* renWin, vtkR
         double wdir[3] = { 0.0 };
 
         vtkNew<vtkMatrix4x4> lastPose;
-        oRenWin->CreateMatrixFromVrPose(lastPose, this->Trackers[tracker].LastPose);
+        oRenWin->SetMatrixFromOpenVRPose(lastPose, this->Trackers[tracker].LastPose);
         this->ConvertPoseToWorldCoordinates(lastPose, pos, wxyz, ppos, wdir);
         vtkNew<vtkEventDataDevice3D> ed;
         ed->SetWorldPosition(pos);
@@ -308,7 +299,7 @@ void vtkOpenVRRenderWindowInteractor::DoOneEvent(vtkVRRenderWindow* renWin, vtkR
             edp->SetDevice(vtkEventDataDevice::LeftController);
 
             vtkNew<vtkMatrix4x4> lastPose;
-            oRenWin->CreateMatrixFromVrPose(lastPose, this->Trackers[0].LastPose);
+            oRenWin->SetMatrixFromOpenVRPose(lastPose, this->Trackers[0].LastPose);
             this->ConvertPoseToWorldCoordinates(lastPose, pos, wxyz, ppos, wdir);
           }
           if (originInfo.devicePath ==
@@ -317,7 +308,7 @@ void vtkOpenVRRenderWindowInteractor::DoOneEvent(vtkVRRenderWindow* renWin, vtkR
             edp->SetDevice(vtkEventDataDevice::RightController);
 
             vtkNew<vtkMatrix4x4> lastPose;
-            oRenWin->CreateMatrixFromVrPose(lastPose, this->Trackers[1].LastPose);
+            oRenWin->SetMatrixFromOpenVRPose(lastPose, this->Trackers[1].LastPose);
             this->ConvertPoseToWorldCoordinates(lastPose, pos, wxyz, ppos, wdir);
           }
         }
@@ -407,3 +398,4 @@ bool GetDigitalActionState(
   }
   return actionData.bActive && actionData.bState;
 }
+VTK_ABI_NAMESPACE_END

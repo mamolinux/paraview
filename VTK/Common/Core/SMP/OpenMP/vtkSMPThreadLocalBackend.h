@@ -46,6 +46,7 @@ namespace smp
 {
 namespace OpenMP
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 typedef void* ThreadIdType;
 typedef vtkTypeUInt32 HashType;
@@ -82,11 +83,11 @@ private:
   void operator=(const HashTableArray&);
 };
 
-class VTKCOMMONCORE_EXPORT ThreadSpecific
+class VTKCOMMONCORE_EXPORT ThreadSpecific final
 {
 public:
   explicit ThreadSpecific(unsigned numThreads);
-  virtual ~ThreadSpecific() final;
+  ~ThreadSpecific();
 
   StoragePointerType& GetStorage();
   size_t Size() const;
@@ -177,9 +178,11 @@ private:
   size_t CurrentSlot;
 };
 
+VTK_ABI_NAMESPACE_END
 } // OpenMP;
 } // namespace smp
 } // namespace detail
 } // namespace vtk
 
 #endif
+/* VTK-HeaderTest-Exclude: vtkSMPThreadLocalBackend.h */

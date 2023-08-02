@@ -35,15 +35,7 @@
 // clang-format on
 
 //------------------------------------------------------------------------------
-template <class DataSetT>
-std::vector<DataSetT*> vtkDIYUtilities::GetDataSets(vtkDataObject* dobj)
-{
-  VTK_LEGACY_REPLACED_BODY(
-    vtkDIYUtilities::GetDataSets, "VTK 9.1", vtkCompositeDataSet::GetDataSets);
-  return vtkCompositeDataSet::GetDataSets<DataSetT>(dobj);
-}
-
-//------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 template <class DummyT>
 void vtkDIYUtilities::Link(diy::Master& master, const diy::Assigner& assigner,
   const std::vector<std::map<int, DummyT>>& linksMap)
@@ -61,4 +53,5 @@ void vtkDIYUtilities::Link(diy::Master& master, const diy::Assigner& assigner,
   }
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

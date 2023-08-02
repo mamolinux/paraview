@@ -31,6 +31,7 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 #include "vtkType.h"
+#include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkUnstructuredGridAlgorithm.h"
 
@@ -43,6 +44,7 @@ using std::string;
 // Here are some default shape functions weights which
 // we will use to create dictionaries in a gvien data set.
 // Unused weights are commented out to avoid compiler warnings.
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 // double W_T_11_A[]={
@@ -194,10 +196,9 @@ int vtkQuadratureSchemeDictionaryGenerator::Generate(vtkUnstructuredGrid* usgOut
     vtkQuadratureSchemeDefinition::DICTIONARY();
 
   // Get the cell types used by the data set.
-  vtkCellTypes* cellTypes = vtkCellTypes::New();
-  usgOut->GetCellTypes(cellTypes);
+  vtkUnsignedCharArray* cellTypes = usgOut->GetCellTypesArray();
   // add a definition to the dictionary for each cell type.
-  int nCellTypes = cellTypes->GetNumberOfTypes();
+  int nCellTypes = cellTypes ? cellTypes->GetNumberOfValues() : 0;
 
   // create the offset array and store the dictionary within
   vtkIdTypeArray* offsets = vtkIdTypeArray::New();
@@ -208,6 +209,10 @@ int vtkQuadratureSchemeDictionaryGenerator::Generate(vtkUnstructuredGrid* usgOut
   int i = 0;
   while (data != nullptr)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     interpolatedName << basename << i;
     data = usgOut->GetCellData()->GetArray(interpolatedName.str().c_str());
     finalname = interpolatedName.str();
@@ -220,7 +225,11 @@ int vtkQuadratureSchemeDictionaryGenerator::Generate(vtkUnstructuredGrid* usgOut
 
   for (int typeId = 0; typeId < nCellTypes; ++typeId)
   {
-    int cellType = cellTypes->GetCellType(typeId);
+    if (this->CheckAbort())
+    {
+      break;
+    }
+    int cellType = cellTypes->GetValue(typeId);
     // Initiaze a definition for this particular cell type.
     vtkSmartPointer<vtkQuadratureSchemeDefinition> def =
       vtkSmartPointer<vtkQuadratureSchemeDefinition>::New();
@@ -264,6 +273,10 @@ int vtkQuadratureSchemeDictionaryGenerator::Generate(vtkUnstructuredGrid* usgOut
   vtkIdType offset = 0;
   for (vtkIdType cellid = 0; cellid < usgOut->GetNumberOfCells(); cellid++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     offsets->SetValue(cellid, offset);
     vtkCell* cell = usgOut->GetCell(cellid);
     int cellType = cell->GetCellType();
@@ -271,7 +284,6 @@ int vtkQuadratureSchemeDictionaryGenerator::Generate(vtkUnstructuredGrid* usgOut
     offset += celldef->GetNumberOfQuadraturePoints();
   }
   offsets->Delete();
-  cellTypes->Delete();
   delete[] dict;
   return 1;
 }
@@ -283,3 +295,4 @@ void vtkQuadratureSchemeDictionaryGenerator::PrintSelf(ostream& os, vtkIndent in
 
   os << indent << "No state." << endl;
 }
+VTK_ABI_NAMESPACE_END

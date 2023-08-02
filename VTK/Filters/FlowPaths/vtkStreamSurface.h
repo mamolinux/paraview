@@ -29,6 +29,7 @@
 #include "vtkFiltersFlowPathsModule.h" // For export macro
 #include "vtkStreamTracer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAppendPolyData;
 class vtkRuledSurfaceFilter;
 
@@ -41,10 +42,11 @@ public:
 
   ///@{
   /**
-   * Specify/see if the simple (fast) or iterative (correct) version is called
+   * Specify/determine if the simple (fast) or iterative (correct) version is called.
    */
   vtkSetMacro(UseIterativeSeeding, bool);
   vtkGetMacro(UseIterativeSeeding, bool);
+  vtkBooleanMacro(UseIterativeSeeding, bool);
   ///@}
 
 protected:
@@ -64,13 +66,13 @@ private:
    * output is the final streamsurface
    * @return 1 if successful, 0 if empty
    */
-  int AdvectSimple(vtkDataSet* field, vtkPolyData* seeds, vtkPolyData* output);
+  int AdvectSimple(vtkDataObject* field, vtkPolyData* seeds, vtkPolyData* output);
 
   /**
    * loop: 1.advect one step at a time
    * 2. then form surface strip and add it to existing surface
    * 3. then check if points have diverged and insert new ones if necessary
-   * field is the vecotr values dataset in which the streamsurface is advected
+   * field is the vector values dataset in which the streamsurface is advected
    * seeds is the polydata with the start curve
    * output is the final streamsurface
    * @param field: vector field in which the surfave is advected
@@ -80,10 +82,10 @@ private:
    * @return 1 if successful, 0 if not
    */
   int AdvectIterative(
-    vtkDataSet* field, vtkPolyData* seeds, int integrationDirection, vtkPolyData* output);
+    vtkDataObject* field, vtkPolyData* seeds, int integrationDirection, vtkPolyData* output);
 
   /**
-   * depending on this boolen the simple (fast) or iterative (correct) version is called
+   * depending on this boolean the simple (fast) or iterative (correct) version is called
    */
   bool UseIterativeSeeding = false;
 
@@ -91,4 +93,5 @@ private:
   vtkNew<vtkStreamTracer> StreamTracer;
   vtkNew<vtkAppendPolyData> AppendSurfaces;
 };
+VTK_ABI_NAMESPACE_END
 #endif

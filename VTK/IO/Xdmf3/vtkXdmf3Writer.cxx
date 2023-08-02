@@ -41,6 +41,7 @@
 #include <stack>
 #include <string>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkXdmf3Writer);
 
 //=============================================================================
@@ -337,7 +338,7 @@ void vtkXdmf3Writer::WriteDataInternal(vtkInformation* request)
   size_t tempLength = testString.length();
   testString = testString.substr(0, (tempLength - 4));
   std::string choppedFileName = testString;
-  if (this->InitWriters == true)
+  if (this->InitWriters)
   {
     if (this->NumberOfProcesses == 1)
     {
@@ -507,3 +508,4 @@ int vtkXdmf3Writer::CheckParameters()
 {
   return this->CheckParametersInternal(1, 0);
 }
+VTK_ABI_NAMESPACE_END

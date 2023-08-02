@@ -31,19 +31,14 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkWeakPointer.h"       // needed for vtkWeakPointer iVar.
 #include <string>                 // for std::string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
-class vtkProperty;
-class vtkPolyData;
-class vtkPolyDataMapper;
-class vtkCellArray;
-class vtkPoints;
-class vtkTextActor3D;
-class vtkTransform;
-
+class vtkCallbackCommand;
 class vtkLineSource;
 class vtkPolyDataMapper;
 class vtkRenderer;
-class vtkCallbackCommand;
+class vtkTextActor3D;
+class vtkTransform;
 
 class VTKRENDERINGVR_EXPORT vtkVRControlsHelper : public vtkProp
 {
@@ -148,7 +143,7 @@ protected:
   static void MoveEvent(vtkObject* object, unsigned long event, void* clientdata, void* calldata);
 
   /**
-   * Must be overriden in subclasses to init the member variable
+   * Must be overridden in subclasses to init the member variable
    * ControlPositionLC to position the tooltip on the component.
    */
   virtual void InitControlPosition() = 0;
@@ -165,4 +160,5 @@ private:
   void operator=(const vtkVRControlsHelper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -49,6 +49,7 @@
 
 //------------------------------------------------------------------------------
 typedef std::vector<vtkSmartPointer<vtkAbstractCellLocator>> LocatorsTypeBase;
+VTK_ABI_NAMESPACE_BEGIN
 class vtkLocatorsType : public LocatorsTypeBase
 {
 };
@@ -604,14 +605,7 @@ bool vtkLagrangianBasicIntegrationModel::IntersectWithLine(vtkLagrangianParticle
   double pcoords[3];
   int subId;
   int ret = cell->IntersectWithLine(p1, p2, tol, t, x, pcoords, subId);
-  if (ret != 0)
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  return ret != 0;
 }
 
 //------------------------------------------------------------------------------
@@ -723,7 +717,7 @@ bool vtkLagrangianBasicIntegrationModel::FindInLocators(double* x, vtkLagrangian
   cellId = data->LastCellId;
   double* lastPosition = data->LastCellPosition;
 
-  weights = &data->LastWeights[0];
+  weights = data->LastWeights.data();
 
   if (data->LastDataSetIndex != -1)
   {
@@ -1360,3 +1354,4 @@ void vtkLagrangianBasicIntegrationModel::InsertParticleData(
       break;
   }
 }
+VTK_ABI_NAMESPACE_END

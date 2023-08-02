@@ -21,6 +21,7 @@
 #include "vtkPythonUtil.h"
 #include "vtkSmartPyObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPythonItem);
 
 //------------------------------------------------------------------------------
@@ -129,12 +130,7 @@ bool vtkPythonItem::CheckResult(const char* method, const vtkSmartPyObject& res)
     return false;
   }
 
-  if (res == Py_False)
-  {
-    return false;
-  }
-
-  return true;
+  return res != Py_False;
 }
 
 //------------------------------------------------------------------------------
@@ -184,3 +180,4 @@ bool vtkPythonItem::Paint(vtkContext2D* painter)
 
   return CheckResult(mname, result);
 }
+VTK_ABI_NAMESPACE_END

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <limits>
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 vtkSparseArray<T>* vtkSparseArray<T>::New()
 {
@@ -596,7 +597,7 @@ template <typename T>
 void vtkSparseArray<T>::InternalResize(const vtkArrayExtents& extents)
 {
   this->Extents = extents;
-  this->DimensionLabels.resize(extents.GetDimensions(), vtkStdString());
+  this->DimensionLabels.resize(extents.GetDimensions(), {});
   this->Coordinates.resize(extents.GetDimensions());
   this->Values.resize(0);
 }
@@ -613,4 +614,5 @@ vtkStdString vtkSparseArray<T>::InternalGetDimensionLabel(DimensionT i)
   return this->DimensionLabels[i];
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

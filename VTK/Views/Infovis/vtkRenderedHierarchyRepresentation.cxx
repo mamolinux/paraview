@@ -43,6 +43,7 @@
 
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderedHierarchyRepresentation::Internals
 {
 public:
@@ -209,22 +210,14 @@ bool vtkRenderedHierarchyRepresentation::AddToView(vtkView* view)
 {
   this->Superclass::AddToView(view);
   vtkRenderView* rv = vtkRenderView::SafeDownCast(view);
-  if (rv)
-  {
-    return true;
-  }
-  return false;
+  return rv != nullptr;
 }
 
 bool vtkRenderedHierarchyRepresentation::RemoveFromView(vtkView* view)
 {
   this->Superclass::RemoveFromView(view);
   vtkRenderView* rv = vtkRenderView::SafeDownCast(view);
-  if (rv)
-  {
-    return true;
-  }
-  return false;
+  return rv != nullptr;
 }
 
 vtkSelection* vtkRenderedHierarchyRepresentation::ConvertSelection(vtkView* view, vtkSelection* sel)
@@ -321,3 +314,4 @@ void vtkRenderedHierarchyRepresentation::PrintSelf(ostream& os, vtkIndent indent
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

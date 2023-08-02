@@ -11,27 +11,18 @@ This software is distributed WITHOUT ANY WARRANTY; without even
 the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the above copyright notice for more information.
 
-Parts Copyright Valve Coproration from hellovr_opengl_main.cpp
+Parts Copyright Valve Corporation from hellovr_opengl_main.cpp
 under their BSD license found here:
 https://github.com/ValveSoftware/openvr/blob/master/LICENSE
 
 =========================================================================*/
 #include "vtkOpenXRRenderer.h"
+
+#include "vtkCommand.h"
+#include "vtkObjectFactory.h"
 #include "vtkOpenXRCamera.h"
 
-#include "vtkObjectFactory.h"
-
-#include "vtkActor.h"
-#include "vtkImageCanvasSource2D.h"
-#include "vtkInformation.h"
-#include "vtkNew.h"
-#include "vtkPlaneSource.h"
-#include "vtkPolyDataMapper.h"
-#include "vtkTexture.h"
-#include "vtkTransform.h"
-
-#include "vtkOpenXRRenderWindow.h"
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenXRRenderer);
 
 //------------------------------------------------------------------------------
@@ -54,3 +45,4 @@ void vtkOpenXRRenderer::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

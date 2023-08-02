@@ -55,12 +55,12 @@ vtkm::Id UnknownAHNumberOfValues(void* mem)
   return arrayHandle->GetNumberOfValues();
 }
 
-template <typename T, typename StaticSize = typename vtkm::VecTraits<T>::IsSizeStatic>
+template <typename T, typename StaticSize = typename vtkm::internal::SafeVecTraits<T>::IsSizeStatic>
 struct UnknownAHNumberOfComponentsImpl;
 template <typename T>
 struct UnknownAHNumberOfComponentsImpl<T, vtkm::VecTraitsTagSizeStatic>
 {
-  static constexpr vtkm::IdComponent Value = vtkm::VecTraits<T>::NUM_COMPONENTS;
+  static constexpr vtkm::IdComponent Value = vtkm::internal::SafeVecTraits<T>::NUM_COMPONENTS;
 };
 template <typename T>
 struct UnknownAHNumberOfComponentsImpl<T, vtkm::VecTraitsTagSizeVariable>
@@ -74,17 +74,24 @@ vtkm::IdComponent UnknownAHNumberOfComponents()
   return UnknownAHNumberOfComponentsImpl<T>::Value;
 }
 
-template <typename T, typename StaticSize = typename vtkm::VecTraits<T>::IsSizeStatic>
+template <typename T,
+          typename = typename vtkm::internal::SafeVecTraits<T>::IsSizeStatic,
+          typename = vtkm::HasVecTraits<T>>
 struct UnknownAHNumberOfComponentsFlatImpl;
 template <typename T>
-struct UnknownAHNumberOfComponentsFlatImpl<T, vtkm::VecTraitsTagSizeStatic>
+struct UnknownAHNumberOfComponentsFlatImpl<T, vtkm::VecTraitsTagSizeStatic, std::true_type>
 {
   static constexpr vtkm::IdComponent Value = vtkm::VecFlat<T>::NUM_COMPONENTS;
 };
 template <typename T>
-struct UnknownAHNumberOfComponentsFlatImpl<T, vtkm::VecTraitsTagSizeVariable>
+struct UnknownAHNumberOfComponentsFlatImpl<T, vtkm::VecTraitsTagSizeVariable, std::true_type>
 {
   static constexpr vtkm::IdComponent Value = 0;
+};
+template <typename T>
+struct UnknownAHNumberOfComponentsFlatImpl<T, vtkm::VecTraitsTagSizeStatic, std::false_type>
+{
+  static constexpr vtkm::IdComponent Value = 1;
 };
 
 template <typename T>
@@ -114,14 +121,22 @@ void UnknownAHShallowCopy(const void* sourceMem, void* destinationMem)
 }
 
 template <typename T, typename S>
+void UnknownAHDeepCopy(const void* sourceMem, void* destinationMem)
+{
+  using AH = vtkm::cont::ArrayHandle<T, S>;
+  const AH* source = reinterpret_cast<const AH*>(sourceMem);
+  AH* destination = reinterpret_cast<AH*>(destinationMem);
+  destination->DeepCopyFrom(*source);
+}
+
+template <typename T, typename S>
 std::vector<vtkm::cont::internal::Buffer>
 UnknownAHExtractComponent(void* mem, vtkm::IdComponent componentIndex, vtkm::CopyFlag allowCopy)
 {
   using AH = vtkm::cont::ArrayHandle<T, S>;
   AH* arrayHandle = reinterpret_cast<AH*>(mem);
   auto componentArray = vtkm::cont::ArrayExtractComponent(*arrayHandle, componentIndex, allowCopy);
-  vtkm::cont::internal::Buffer* buffers = componentArray.GetBuffers();
-  return std::vector<vtkm::cont::internal::Buffer>(buffers, buffers + 2);
+  return componentArray.GetBuffers();
 }
 
 template <typename T, typename S>
@@ -224,6 +239,9 @@ struct VTKM_CONT_EXPORT UnknownAHContainer
   using ShallowCopyType = void(const void*, void*);
   ShallowCopyType* ShallowCopy;
 
+  using DeepCopyType = void(const void*, void*);
+  DeepCopyType* DeepCopy;
+
   using ExtractComponentType = std::vector<vtkm::cont::internal::Buffer>(void*,
                                                                          vtkm::IdComponent,
                                                                          vtkm::CopyFlag);
@@ -294,13 +312,14 @@ std::shared_ptr<UnknownAHContainer> UnknownAHNewInstanceBasic(vtkm::VecTraitsTag
 template <typename T>
 std::shared_ptr<UnknownAHContainer> UnknownAHNewInstanceBasic()
 {
-  return UnknownAHNewInstanceBasic<T>(typename vtkm::VecTraits<T>::IsSizeStatic{});
+  return UnknownAHNewInstanceBasic<T>(typename vtkm::internal::SafeVecTraits<T>::IsSizeStatic{});
 }
 
 template <typename T>
 std::shared_ptr<UnknownAHContainer> UnknownAHNewInstanceFloatBasic(vtkm::VecTraitsTagSizeStatic)
 {
-  using FloatT = typename vtkm::VecTraits<T>::template ReplaceBaseComponentType<vtkm::FloatDefault>;
+  using FloatT = typename vtkm::internal::SafeVecTraits<T>::template ReplaceBaseComponentType<
+    vtkm::FloatDefault>;
   return UnknownAHContainer::Make(vtkm::cont::ArrayHandleBasic<FloatT>{});
 }
 template <typename T>
@@ -312,7 +331,8 @@ std::shared_ptr<UnknownAHContainer> UnknownAHNewInstanceFloatBasic(vtkm::VecTrai
 template <typename T>
 std::shared_ptr<UnknownAHContainer> UnknownAHNewInstanceFloatBasic()
 {
-  return UnknownAHNewInstanceFloatBasic<T>(typename vtkm::VecTraits<T>::IsSizeStatic{});
+  return UnknownAHNewInstanceFloatBasic<T>(
+    typename vtkm::internal::SafeVecTraits<T>::IsSizeStatic{});
 }
 
 template <typename T, typename S>
@@ -321,7 +341,7 @@ inline UnknownAHContainer::UnknownAHContainer(const vtkm::cont::ArrayHandle<T, S
   , ValueType(typeid(T))
   , StorageType(typeid(S))
   , BaseComponentType(
-      UnknownAHComponentInfo::Make<typename vtkm::VecTraits<T>::BaseComponentType>())
+      UnknownAHComponentInfo::Make<typename vtkm::internal::SafeVecTraits<T>::BaseComponentType>())
   , DeleteFunction(detail::UnknownAHDelete<T, S>)
   , NewInstance(detail::UnknownAHNewInstance<T, S>)
   , NewInstanceBasic(detail::UnknownAHNewInstanceBasic<T>)
@@ -331,6 +351,7 @@ inline UnknownAHContainer::UnknownAHContainer(const vtkm::cont::ArrayHandle<T, S
   , NumberOfComponentsFlat(detail::UnknownAHNumberOfComponentsFlat<T>)
   , Allocate(detail::UnknownAHAllocate<T, S>)
   , ShallowCopy(detail::UnknownAHShallowCopy<T, S>)
+  , DeepCopy(detail::UnknownAHDeepCopy<T, S>)
   , ExtractComponent(detail::UnknownAHExtractComponent<T, S>)
   , ReleaseResources(detail::UnknownAHReleaseResources<T, S>)
   , ReleaseResourcesExecution(detail::UnknownAHReleaseResourcesExecution<T, S>)
@@ -391,15 +412,12 @@ class VTKM_CONT_EXPORT UnknownArrayHandle
 
 public:
   VTKM_CONT UnknownArrayHandle() = default;
-  UnknownArrayHandle(const UnknownArrayHandle&) = default;
 
   template <typename T, typename S>
   VTKM_CONT UnknownArrayHandle(const vtkm::cont::ArrayHandle<T, S>& array)
     : Container(detail::UnknownAHContainer::Make(array))
   {
   }
-
-  UnknownArrayHandle& operator=(const vtkm::cont::UnknownArrayHandle&) = default;
 
   /// \brief Returns whether an array is stored in this `UnknownArrayHandle`.
   ///
@@ -499,7 +517,17 @@ public:
     return this->IsBaseComponentTypeImpl(detail::UnknownAHComponentInfo::Make<BaseComponentType>());
   }
 
-  /// Returns true if this array matches the ArrayHandleType template argument.
+  /// \brief Returns true if this array matches the ArrayHandleType template argument.
+  ///
+  /// Note that `UnknownArrayHandle` has some special handling for `ArrayHandleCast` and
+  /// `ArrayHandleMultiplexer`. If you stored an array of one of these types into an
+  /// `UnknownArrayHandle`, the type of the underlying array will change and `IsType`
+  /// will fail. However, you can still get the array back out as that type using
+  /// `AsArrayHandle`.
+  ///
+  /// Use the `CanConvert` method instead to determine if the `UnknownArrayHandle`
+  /// contains an array that "matches" the array of a given type. Under most
+  /// circumstances, you should prefer `CanConvert` over `IsType`.
   ///
   template <typename ArrayHandleType>
   VTKM_CONT bool IsType() const
@@ -590,7 +618,7 @@ public:
   ///@{
   /// Returns this array cast appropriately and stored in the given `ArrayHandle` type.
   /// Throws an `ErrorBadType` if the stored array cannot be stored in the given array type.
-  /// Use the `IsType` method to determine if the array can be returned with the given type.
+  /// Use the `CanConvert` method to determine if the array can be returned with the given type.
   ///
   template <typename T, typename S>
   VTKM_CONT void AsArrayHandle(vtkm::cont::ArrayHandle<T, S>& array) const
@@ -815,6 +843,22 @@ public:
   ///
   template <typename TypeList, typename StorageList, typename Functor, typename... Args>
   VTKM_CONT void CastAndCallForTypes(Functor&& functor, Args&&... args) const;
+
+  /// \brief Call a functor using the underlying array type with a float cast fallback.
+  ///
+  /// `CastAndCallForTypesWithFloatFallback` attempts to cast the held array to a specific
+  /// value type, and then calls the given functor with the cast array. You must specify
+  /// the `TypeList` and `StorageList` as template arguments.
+  ///
+  /// After the functor argument you may add any number of arguments that will be
+  /// passed to the functor after the converted `ArrayHandle`.
+  ///
+  /// If the underlying array does not match any of the requested array types, the
+  /// array is copied to a new `ArrayHandleBasic` with `FloatDefault` components
+  /// in its value and attempts to cast to those types.
+  ///
+  template <typename TypeList, typename StorageList, typename Functor, typename... Args>
+  VTKM_CONT void CastAndCallForTypesWithFloatFallback(Functor&& functor, Args&&... args) const;
 
   /// \brief Call a functor on an array extracted from the components.
   ///
@@ -1061,6 +1105,38 @@ inline void UnknownArrayHandle::CastAndCallForTypes(Functor&& f, Args&&... args)
   }
 }
 
+template <typename TypeList, typename StorageTagList, typename Functor, typename... Args>
+VTKM_CONT void UnknownArrayHandle::CastAndCallForTypesWithFloatFallback(Functor&& functor,
+                                                                        Args&&... args) const
+{
+  using crossProduct = internal::ListAllArrayTypes<TypeList, StorageTagList>;
+
+  bool called = false;
+  vtkm::ListForEach(detail::UnknownArrayHandleTry{},
+                    crossProduct{},
+                    std::forward<Functor>(functor),
+                    called,
+                    *this,
+                    std::forward<Args>(args)...);
+  if (!called)
+  {
+    // Copy to a float array and try again
+    vtkm::cont::UnknownArrayHandle floatArray = this->NewInstanceFloatBasic();
+    floatArray.DeepCopyFrom(*this);
+    vtkm::ListForEach(detail::UnknownArrayHandleTry{},
+                      crossProduct{},
+                      std::forward<Functor>(functor),
+                      called,
+                      floatArray,
+                      std::forward<Args>(args)...);
+  }
+  if (!called)
+  {
+    // throw an exception
+    VTKM_LOG_CAST_FAIL(*this, TypeList);
+    internal::ThrowCastAndCallException(*this, typeid(TypeList));
+  }
+}
 
 //=============================================================================
 // Free function casting helpers

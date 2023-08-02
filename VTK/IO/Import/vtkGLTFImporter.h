@@ -65,6 +65,7 @@
 #include <map>    // For map
 #include <vector> // For vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkActor;
 class vtkCamera;
 class vtkGLTFDocumentLoader;
@@ -139,7 +140,7 @@ public:
   void SetCamera(vtkIdType camIndex) override;
 
   /**
-   * Get temporal informations for the currently enabled animations.
+   * Get temporal information for the currently enabled animations.
    * frameRate is used to define the number of frames for one second of simulation.
    * the three return arguments are defined in this implementation.
    */
@@ -172,4 +173,5 @@ private:
   void operator=(const vtkGLTFImporter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

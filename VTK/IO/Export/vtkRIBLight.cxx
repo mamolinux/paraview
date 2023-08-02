@@ -15,6 +15,7 @@
 #include "vtkRIBLight.h"
 #include "vtkObjectFactory.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRIBLight);
 
 vtkRIBLight::vtkRIBLight()
@@ -34,13 +35,9 @@ vtkRIBLight::~vtkRIBLight()
 
 void vtkRIBLight::Render(vtkRenderer* ren, int index)
 {
-  int ref;
-
   // Copy this light's ivars into the light to be rendered
-  ref = this->Light->GetReferenceCount();
   this->Light->DeepCopy(this);
   // this->Light->SetDeleteMethod(nullptr);
-  this->Light->SetReferenceCount(ref);
 
   // Render the light
   this->Light->Render(ren, index);
@@ -52,3 +49,4 @@ void vtkRIBLight::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Shadows: " << (this->Shadows ? "On\n" : "Off\n");
 }
+VTK_ABI_NAMESPACE_END

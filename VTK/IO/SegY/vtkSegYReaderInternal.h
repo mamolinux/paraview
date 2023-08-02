@@ -15,7 +15,8 @@
 
 #ifndef vtkSegYReaderInternal_h
 #define vtkSegYReaderInternal_h
-#ifndef __VTK_WRAP__
+
+#include "vtkABINamespace.h"
 
 #include <fstream>
 #include <string>
@@ -23,6 +24,7 @@
 #include <vtksys/FStream.hxx>
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkStructuredGrid;
 class vtkImageData;
 class vtkSegYTraceReader;
@@ -65,6 +67,6 @@ private:
   int SampleCountPerTrace;
 };
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif // vtkSegYReaderInternal_h
 // VTK-HeaderTest-Exclude: vtkSegYReaderInternal.h

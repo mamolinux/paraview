@@ -30,16 +30,12 @@
 #include <cassert>
 #include <vector>
 
-#define FLASH_READER_MAX_DIMS 3
-#define FLASH_READER_LEAF_BLOCK 1
-#define FLASH_READER_FLASH3_FFV8 8
-#define FLASH_READER_FLASH3_FFV9 9
-
 //------------------------------------------------------------------------------
 // Description:
 // Helper function that reads the particle coordinates
 // NOTE: it is assumed that H5DOpen has been called on the
 // internal file index this->FileIndex.
+VTK_ABI_NAMESPACE_BEGIN
 static void GetParticleCoordinates(hid_t& dataIdx, std::vector<double>& xcoords,
   std::vector<double>& ycoords, std::vector<double>& zcoords, vtkFlashReaderInternal* iReader,
   int NumParticles)
@@ -69,37 +65,37 @@ static void GetParticleCoordinates(hid_t& dataIdx, std::vector<double>& xcoords,
     case 1:
       if (iReader->FileFormatVersion < FLASH_READER_FLASH3_FFV8)
       {
-        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, &xcoords[0]);
+        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, xcoords.data());
       }
       else
       {
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", &xcoords[0]);
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", xcoords.data());
       }
       break;
     case 2:
       if (iReader->FileFormatVersion < FLASH_READER_FLASH3_FFV8)
       {
-        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, &xcoords[0]);
-        H5Dread(dataIdx, theTypes[1], H5S_ALL, H5S_ALL, H5P_DEFAULT, &ycoords[0]);
+        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, xcoords.data());
+        H5Dread(dataIdx, theTypes[1], H5S_ALL, H5S_ALL, H5P_DEFAULT, ycoords.data());
       }
       else
       {
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", &xcoords[0]);
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posy", &ycoords[0]);
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", xcoords.data());
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posy", ycoords.data());
       }
       break;
     case 3:
       if (iReader->FileFormatVersion < FLASH_READER_FLASH3_FFV8)
       {
-        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, &xcoords[0]);
-        H5Dread(dataIdx, theTypes[1], H5S_ALL, H5S_ALL, H5P_DEFAULT, &ycoords[0]);
-        H5Dread(dataIdx, theTypes[2], H5S_ALL, H5S_ALL, H5P_DEFAULT, &zcoords[0]);
+        H5Dread(dataIdx, theTypes[0], H5S_ALL, H5S_ALL, H5P_DEFAULT, xcoords.data());
+        H5Dread(dataIdx, theTypes[1], H5S_ALL, H5S_ALL, H5P_DEFAULT, ycoords.data());
+        H5Dread(dataIdx, theTypes[2], H5S_ALL, H5S_ALL, H5P_DEFAULT, zcoords.data());
       }
       else
       {
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", &xcoords[0]);
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posy", &ycoords[0]);
-        iReader->ReadParticlesComponent(dataIdx, "Particles/posz", &zcoords[0]);
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posx", xcoords.data());
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posy", ycoords.data());
+        iReader->ReadParticlesComponent(dataIdx, "Particles/posz", zcoords.data());
       }
       break;
     default:
@@ -340,3 +336,4 @@ void vtkAMRFlashParticlesReader::SetupParticleDataSelections()
 
   this->InitializeParticleDataSelections();
 }
+VTK_ABI_NAMESPACE_END

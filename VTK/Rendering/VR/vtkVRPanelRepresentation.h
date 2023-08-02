@@ -27,11 +27,13 @@ PURPOSE.  See the above copyright notice for more information.
 #ifndef vtkVRPanelRepresentation_h
 #define vtkVRPanelRepresentation_h
 
+#include "vtkDeprecation.h"       // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkRenderingVRModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
+
 #include <string> // for ivar
 
-class vtkPicker;
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTextActor3D;
 
 class VTKRENDERINGVR_EXPORT vtkVRPanelRepresentation : public vtkWidgetRepresentation
@@ -42,25 +44,29 @@ public:
    */
   static vtkVRPanelRepresentation* New();
 
-  //@{
+  ///@{
   /**
    * Standard methods for the class.
    */
   vtkTypeMacro(vtkVRPanelRepresentation, vtkWidgetRepresentation);
   void PrintSelf(ostream& os, vtkIndent indent) override;
-  //@}
+  ///@}
 
   // Enums define the state of the representation relative to the mouse pointer
   // position. Used by ComputeInteractionState() to communicate with the
   // widget. Note that ComputeInteractionState() and several other methods
   // must be implemented by subclasses.
-  enum _InteractionState
+  enum InteractionStateType
   {
     Outside = 0,
     Moving
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
-  //@{
+  ///@{
   /**
    * Methods to interface with the vtkVRPanelWidget.
    */
@@ -74,7 +80,7 @@ public:
     unsigned long event, void* calldata, int modify = 0) override;
   void EndComplexInteraction(vtkRenderWindowInteractor* iren, vtkAbstractWidget* widget,
     unsigned long event, void* calldata) override;
-  //@}
+  ///@}
 
   // Place the widget with a few more options
   // This method allows you to place the panel
@@ -101,7 +107,7 @@ public:
   void PlaceWidgetExtended(
     const double* bounds, const double* normal, const double* upvec, double scale);
 
-  //@{
+  ///@{
   /**
    * Methods supporting the rendering process.
    */
@@ -109,14 +115,14 @@ public:
   int RenderOpaqueGeometry(vtkViewport*) override;
   int RenderTranslucentPolygonalGeometry(vtkViewport*) override;
   vtkTypeBool HasTranslucentPolygonalGeometry() override;
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Set panel text
    */
   void SetText(const char* str);
-  //@}
+  ///@}
 
   // allow access to the underlying text actor
   // so that properties can be set
@@ -128,14 +134,14 @@ public:
   void SetCoordinateSystemToLeftController();
   void SetCoordinateSystemToRightController();
 
-  //@{
+  ///@{
   /**
    * Can the panel be relocated by the user
    */
   vtkSetMacro(AllowAdjustment, bool);
   vtkGetMacro(AllowAdjustment, bool);
   vtkBooleanMacro(AllowAdjustment, bool);
-  //@}
+  ///@}
 
 protected:
   vtkVRPanelRepresentation();
@@ -173,4 +179,5 @@ private:
   void operator=(const vtkVRPanelRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -71,11 +71,14 @@
 #include <vtkm/cont/Timer.h>
 #include <vtkm/io/BOVDataSetReader.h>
 
-#include <vtkm/filter/ContourTreeUniformDistributed.h>
-#include <vtkm/worklet/contourtree_augmented/PrintVectors.h>
-#include <vtkm/worklet/contourtree_augmented/ProcessContourTree.h>
-#include <vtkm/worklet/contourtree_augmented/Types.h>
-#include <vtkm/worklet/contourtree_distributed/TreeCompiler.h>
+#include <vtkm/filter/scalar_topology/ContourTreeUniformDistributed.h>
+#include <vtkm/filter/scalar_topology/DistributedBranchDecompositionFilter.h>
+#include <vtkm/filter/scalar_topology/worklet/branch_decomposition/HierarchicalVolumetricBranchDecomposer.h>
+#include <vtkm/filter/scalar_topology/worklet/contourtree_augmented/PrintVectors.h>
+#include <vtkm/filter/scalar_topology/worklet/contourtree_augmented/ProcessContourTree.h>
+#include <vtkm/filter/scalar_topology/worklet/contourtree_augmented/Types.h>
+#include <vtkm/filter/scalar_topology/worklet/contourtree_distributed/HierarchicalContourTree.h>
+#include <vtkm/filter/scalar_topology/worklet/contourtree_distributed/TreeCompiler.h>
 
 // clang-format off
 VTKM_THIRDPARTY_PRE_INCLUDE
@@ -86,14 +89,16 @@ VTKM_THIRDPARTY_POST_INCLUDE
 
 #include <mpi.h>
 
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
-#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
+
+using ValueType = vtkm::Float64;
 
 #define SINGLE_FILE_STDOUT_STDERR
 
@@ -194,6 +199,25 @@ int main(int argc, char* argv[])
   ParseCL parser;
   parser.parse(argc, argv);
   std::string filename = parser.getOptions().back();
+  bool augmentHierarchicalTree = false;
+  if (parser.hasOption("--augmentHierarchicalTree"))
+  {
+    augmentHierarchicalTree = true;
+  }
+
+  bool computeHierarchicalVolumetricBranchDecomposition = false;
+  if (parser.hasOption("--computeVolumeBranchDecomposition"))
+  {
+    computeHierarchicalVolumetricBranchDecomposition = true;
+    if (!augmentHierarchicalTree)
+    {
+      VTKM_LOG_S(vtkm::cont::LogLevel::Warn,
+                 "Warning: --computeVolumeBranchDecomposition only "
+                 "allowed augmentation. Enabling --augmentHierarchicalTree option.");
+      augmentHierarchicalTree = true;
+    }
+  }
+
   bool useBoundaryExtremaOnly = true;
   if (parser.hasOption("--useFullBoundary"))
   {
@@ -222,10 +246,10 @@ int main(int argc, char* argv[])
   {
     saveDotFiles = true;
   }
-  bool saveTreeCompilerData = false;
-  if (parser.hasOption("--saveTreeCompilerData"))
+  bool saveOutputData = false;
+  if (parser.hasOption("--saveOutputData"))
   {
-    saveTreeCompilerData = true;
+    saveOutputData = true;
   }
   bool forwardSummary = false;
   if (parser.hasOption("--forwardSummary"))
@@ -252,7 +276,7 @@ int main(int argc, char* argv[])
   {
     if (rank == 0)
     {
-      std::cout << "ContourTreeAugmented <options> <fileName>" << std::endl;
+      std::cout << "ContourTreeDistributed <options> <fileName>" << std::endl;
       std::cout << std::endl;
       std::cout << "<fileName>       Name of the input data file." << std::endl;
       std::cout << "The file is expected to be ASCII with either: " << std::endl;
@@ -270,19 +294,24 @@ int main(int argc, char* argv[])
                 << std::endl;
       std::cout << "--mc             Use marching cubes connectivity (Default=False)." << std::endl;
       std::cout << "--useFullBoundary Use the full boundary during. Typically only useful"
-                << std::endl;
-      std::cout << "                 to compare the performance between using the full boundary"
+                << std::endl
+                << "                  to compare the performance between using the full boundary"
                 << std::endl;
       std::cout << "                 and when using only boundary extrema." << std::endl;
+      std::cout << "--augmentHierarchicalTree Augment the hierarchical tree." << std::endl;
+      std::cout << "--computeVolumeBranchDecomposition Compute the volume branch decomposition. "
+                << std::endl;
+      std::cout << "                 Requries --augmentHierarchicalTree to be set." << std::endl;
       std::cout << "--preSplitFiles  Input data is already pre-split into blocks." << std::endl;
-      std::cout << "--saveDot        Save DOT files of the distributed contour tree "
-                << "computation (Default=False). " << std::endl;
-      std::cout << "--saveTreeCompilerData  Save data files needed for the tree compiler"
+      std::cout << "--saveDot        Save DOT files of the distributed contour tree " << std::endl
+                << "                 computation (Default=False). " << std::endl;
+      std::cout << "--saveOutputData  Save data files with hierarchical tree or volume data"
                 << std::endl;
       std::cout << "--numBlocks      Number of blocks to use during computation "
                 << "(Default=number of MPI ranks.)" << std::endl;
-      std::cout << "--forwardSummary Forward the summary timings also to the per-rank "
-                << "log files. Default is to round-robin print the summary instead" << std::endl;
+      std::cout << "--forwardSummary Forward the summary timings also to the per-rank " << std::endl
+                << "                 log files. Default is to round-robin print the " << std::endl
+                << "                 summary instead" << std::endl;
       std::cout << std::endl;
     }
     MPI_Finalize();
@@ -300,7 +329,10 @@ int main(int argc, char* argv[])
                  << "    mc=" << useMarchingCubes << std::endl
                  << "    useFullBoundary=" << !useBoundaryExtremaOnly << std::endl
                  << "    saveDot=" << saveDotFiles << std::endl
-                 << "    saveTreeCompilerData=" << saveTreeCompilerData << std::endl
+                 << "    augmentHierarchicalTree=" << augmentHierarchicalTree << std::endl
+                 << "    computeVolumetricBranchDecomposition="
+                 << computeHierarchicalVolumetricBranchDecomposition << std::endl
+                 << "    saveOutputData=" << saveOutputData << std::endl
                  << "    forwardSummary=" << forwardSummary << std::endl
                  << "    nblocks=" << numBlocks << std::endl);
   }
@@ -369,14 +401,8 @@ int main(int argc, char* argv[])
   vtkm::Id3 globalSize;
   vtkm::Id3 blocksPerDim;
   vtkm::cont::ArrayHandle<vtkm::Id3> localBlockIndices;
-  vtkm::cont::ArrayHandle<vtkm::Id3> localBlockOrigins;
-  vtkm::cont::ArrayHandle<vtkm::Id3> localBlockSizes;
   localBlockIndices.Allocate(blocksPerRank);
-  localBlockOrigins.Allocate(blocksPerRank);
-  localBlockSizes.Allocate(blocksPerRank);
   auto localBlockIndicesPortal = localBlockIndices.WritePortal();
-  auto localBlockOriginsPortal = localBlockOrigins.WritePortal();
-  auto localBlockSizesPortal = localBlockSizes.WritePortal();
 
   // Read the pre-split data files
   if (preSplitFiles)
@@ -532,7 +558,6 @@ int main(int argc, char* argv[])
       }
 
       // Read data
-      using ValueType = vtkm::Float64;
       std::vector<ValueType> values(numVertices);
       if (filename.compare(filename.length() - 5, 5, ".bdem") == 0)
       {
@@ -564,6 +589,11 @@ int main(int argc, char* argv[])
                                                 static_cast<ValueType>(offset[1]) };
         const vtkm::Vec<ValueType, 2> v_spacing{ 1, 1 };
         ds = dsb.Create(v_dims, v_origin, v_spacing);
+        vtkm::cont::CellSetStructured<2> cs;
+        cs.SetPointDimensions(v_dims);
+        cs.SetGlobalPointDimensions(vtkm::Id2{ globalSize[0], globalSize[1] });
+        cs.SetGlobalPointIndexStart(vtkm::Id2{ offset[0], offset[1] });
+        ds.SetCellSet(cs);
       }
       else
       {
@@ -576,6 +606,11 @@ int main(int argc, char* argv[])
                                                 static_cast<ValueType>(offset[2]) };
         vtkm::Vec<ValueType, 3> v_spacing(1, 1, 1);
         ds = dsb.Create(v_dims, v_origin, v_spacing);
+        vtkm::cont::CellSetStructured<3> cs;
+        cs.SetPointDimensions(v_dims);
+        cs.SetGlobalPointDimensions(globalSize);
+        cs.SetGlobalPointIndexStart(vtkm::Id3{ offset[0], offset[1], offset[2] });
+        ds.SetCellSet(cs);
       }
       ds.AddPointField("values", values);
       // and add to partition
@@ -586,14 +621,6 @@ int main(int argc, char* argv[])
         vtkm::Id3{ static_cast<vtkm::Id>(blockIndex[0]),
                    static_cast<vtkm::Id>(blockIndex[1]),
                    static_cast<vtkm::Id>(nDims == 3 ? blockIndex[2] : 0) });
-      localBlockOriginsPortal.Set(blockNo,
-                                  vtkm::Id3{ static_cast<vtkm::Id>(offset[0]),
-                                             static_cast<vtkm::Id>(offset[1]),
-                                             static_cast<vtkm::Id>(nDims == 3 ? offset[2] : 0) });
-      localBlockSizesPortal.Set(blockNo,
-                                vtkm::Id3{ static_cast<vtkm::Id>(dims[0]),
-                                           static_cast<vtkm::Id>(dims[1]),
-                                           static_cast<vtkm::Id>(nDims == 3 ? dims[2] : 0) });
 
       if (blockNo == 0)
       {
@@ -618,7 +645,6 @@ int main(int argc, char* argv[])
     vtkm::cont::DataSet inDataSet;
     // Currently FloatDefualt would be fine, but it could cause problems if we ever
     // read binary files here.
-    using ValueType = vtkm::Float64;
     std::vector<ValueType> values;
     std::vector<vtkm::Id> dims;
 
@@ -637,8 +663,8 @@ int main(int argc, char* argv[])
       // in the values vector and copy the dimensions in the dims vector
       vtkm::Id3 pointDimensions;
       auto cellSet = inDataSet.GetCellSet();
-      cellSet.CastAndCall(vtkm::worklet::contourtree_augmented::GetPointDimensions(),
-                          pointDimensions);
+      vtkm::cont::CastAndCall(
+        cellSet, vtkm::worklet::contourtree_augmented::GetPointDimensions(), pointDimensions);
       std::cout << "Point dimensions are " << pointDimensions << std::endl;
       dims.resize(3);
       dims[0] = pointDimensions[0];
@@ -723,7 +749,6 @@ int main(int argc, char* argv[])
                             : vtkm::Id3(static_cast<vtkm::Id>(dims[0]),
                                         static_cast<vtkm::Id>(dims[1]),
                                         static_cast<vtkm::Id>(1));
-    std::cout << blocksPerDim << " " << globalSize << std::endl;
     {
       vtkm::Id lastDimSize =
         (nDims == 2) ? static_cast<vtkm::Id>(dims[1]) : static_cast<vtkm::Id>(dims[2]);
@@ -771,12 +796,12 @@ int main(int argc, char* argv[])
           vtkm::Vec<ValueType, 2> origin(0, blockIndex * blockSize);
           vtkm::Vec<ValueType, 2> spacing(1, 1);
           ds = dsb.Create(vdims, origin, spacing);
-
+          vtkm::cont::CellSetStructured<2> cs;
+          cs.SetPointDimensions(vdims);
+          cs.SetGlobalPointDimensions(vtkm::Id2{ globalSize[0], globalSize[1] });
+          cs.SetGlobalPointIndexStart(vtkm::Id2{ 0, (blockStart / blockSliceSize) });
+          ds.SetCellSet(cs);
           localBlockIndicesPortal.Set(localBlockIndex, vtkm::Id3(0, blockIndex, 0));
-          localBlockOriginsPortal.Set(localBlockIndex,
-                                      vtkm::Id3(0, (blockStart / blockSliceSize), 0));
-          localBlockSizesPortal.Set(localBlockIndex,
-                                    vtkm::Id3(static_cast<vtkm::Id>(dims[0]), currBlockSize, 0));
         }
         // 3D data
         else
@@ -788,14 +813,12 @@ int main(int argc, char* argv[])
           vtkm::Vec<ValueType, 3> origin(0, 0, (blockIndex * blockSize));
           vtkm::Vec<ValueType, 3> spacing(1, 1, 1);
           ds = dsb.Create(vdims, origin, spacing);
-
+          vtkm::cont::CellSetStructured<3> cs;
+          cs.SetPointDimensions(vdims);
+          cs.SetGlobalPointDimensions(globalSize);
+          cs.SetGlobalPointIndexStart(vtkm::Id3(0, 0, blockStart / blockSliceSize));
+          ds.SetCellSet(cs);
           localBlockIndicesPortal.Set(localBlockIndex, vtkm::Id3(0, 0, blockIndex));
-          localBlockOriginsPortal.Set(localBlockIndex,
-                                      vtkm::Id3(0, 0, (blockStart / blockSliceSize)));
-          localBlockSizesPortal.Set(localBlockIndex,
-                                    vtkm::Id3(static_cast<vtkm::Id>(dims[0]),
-                                              static_cast<vtkm::Id>(dims[1]),
-                                              currBlockSize));
         }
 
         std::vector<vtkm::Float32> subValues((values.begin() + blockStart),
@@ -833,16 +856,13 @@ int main(int argc, char* argv[])
   prevTime = currTime;
 
   // Convert the mesh of values into contour tree, pairs of vertex ids
-  vtkm::filter::ContourTreeUniformDistributed filter(blocksPerDim,
-                                                     globalSize,
-                                                     localBlockIndices,
-                                                     localBlockOrigins,
-                                                     localBlockSizes,
-                                                     useBoundaryExtremaOnly,
-                                                     useMarchingCubes,
-                                                     saveDotFiles,
-                                                     timingsLogLevel,
-                                                     treeLogLevel);
+  vtkm::filter::scalar_topology::ContourTreeUniformDistributed filter(timingsLogLevel,
+                                                                      treeLogLevel);
+  filter.SetBlockIndices(blocksPerDim, localBlockIndices);
+  filter.SetUseBoundaryExtremaOnly(useBoundaryExtremaOnly);
+  filter.SetUseMarchingCubes(useMarchingCubes);
+  filter.SetAugmentHierarchicalTree(augmentHierarchicalTree);
+  filter.SetSaveDotFiles(saveDotFiles);
   filter.SetActiveField("values");
 
   // Execute the contour tree analysis
@@ -858,42 +878,84 @@ int main(int argc, char* argv[])
   vtkm::Float64 postFilterSyncTime = currTime - prevTime;
   prevTime = currTime;
 
-  /*
-  std::cout << "Result dataset has " << result.GetNumberOfPartitions() << " partitions" << std::endl;
-
-  for (vtkm::Id ds_no = 0; ds_no < result.GetNumberOfPartitions(); ++ds_no)
+  if (saveOutputData)
   {
-    auto ds = result.GetPartition(ds_no);
-    for (vtkm::Id f_no = 0; f_no < ds.GetNumberOfFields(); ++f_no)
+    if (augmentHierarchicalTree)
     {
-      auto field = ds.GetField(f_no);
-      std::cout << field.GetName() << ": ";
-      PrintArrayContents(field.GetData());
-      std::cout << std::endl;
+      if (computeHierarchicalVolumetricBranchDecomposition)
+      {
+        vtkm::filter::scalar_topology::DistributedBranchDecompositionFilter bd_filter;
+        auto bd_result = bd_filter.Execute(result);
+
+        for (vtkm::Id ds_no = 0; ds_no < result.GetNumberOfPartitions(); ++ds_no)
+        {
+          auto ds = bd_result.GetPartition(ds_no);
+          std::string branchDecompositionFileName = std::string("BranchDecomposition_Rank_") +
+            std::to_string(static_cast<int>(rank)) + std::string("_Block_") +
+            std::to_string(static_cast<int>(ds_no)) + std::string(".txt");
+
+          std::ofstream treeStream(branchDecompositionFileName.c_str());
+          treeStream
+            << vtkm::filter::scalar_topology::HierarchicalVolumetricBranchDecomposer::PrintBranches(
+                 ds);
+        }
+      }
+      else
+      {
+        for (vtkm::Id ds_no = 0; ds_no < result.GetNumberOfPartitions(); ++ds_no)
+        {
+          auto ds = result.GetPartition(ds_no);
+          vtkm::worklet::contourtree_augmented::IdArrayType supernodes;
+          ds.GetField("Supernodes").GetData().AsArrayHandle(supernodes);
+          vtkm::worklet::contourtree_augmented::IdArrayType superarcs;
+          ds.GetField("Superarcs").GetData().AsArrayHandle(superarcs);
+          vtkm::worklet::contourtree_augmented::IdArrayType regularNodeGlobalIds;
+          ds.GetField("RegularNodeGlobalIds").GetData().AsArrayHandle(regularNodeGlobalIds);
+          vtkm::Id totalVolume = globalSize[0] * globalSize[1] * globalSize[2];
+          vtkm::worklet::contourtree_augmented::IdArrayType intrinsicVolume;
+          ds.GetField("IntrinsicVolume").GetData().AsArrayHandle(intrinsicVolume);
+          vtkm::worklet::contourtree_augmented::IdArrayType dependentVolume;
+          ds.GetField("DependentVolume").GetData().AsArrayHandle(dependentVolume);
+
+          std::string dumpVolumesString =
+            vtkm::worklet::contourtree_distributed::HierarchicalContourTree<ValueType>::DumpVolumes(
+              supernodes,
+              superarcs,
+              regularNodeGlobalIds,
+              totalVolume,
+              intrinsicVolume,
+              dependentVolume);
+
+          std::string volumesFileName = std::string("TreeWithVolumes_Rank_") +
+            std::to_string(static_cast<int>(rank)) + std::string("_Block_") +
+            std::to_string(static_cast<int>(ds_no)) + std::string(".txt");
+          std::ofstream treeStream(volumesFileName.c_str());
+          treeStream << dumpVolumesString;
+        }
+      }
+    }
+    else
+    {
+      for (vtkm::Id ds_no = 0; ds_no < result.GetNumberOfPartitions(); ++ds_no)
+      {
+        vtkm::worklet::contourtree_distributed::TreeCompiler treeCompiler;
+        treeCompiler.AddHierarchicalTree(result.GetPartition(ds_no));
+        char fname[256];
+        std::snprintf(fname,
+                      sizeof(fname),
+                      "TreeCompilerOutput_Rank%d_Block%d.dat",
+                      rank,
+                      static_cast<int>(ds_no));
+        FILE* out_file = std::fopen(fname, "wb");
+        treeCompiler.WriteBinary(out_file);
+        std::fclose(out_file);
+      }
     }
   }
-  */
 
-  if (saveTreeCompilerData)
-  {
-    for (vtkm::Id ds_no = 0; ds_no < result.GetNumberOfPartitions(); ++ds_no)
-    {
-      vtkm::worklet::contourtree_distributed::TreeCompiler treeCompiler;
-      treeCompiler.AddHierarchicalTree(result.GetPartition(ds_no));
-      char fname[256];
-      std::snprintf(fname,
-                    sizeof(fname),
-                    "TreeCompilerOutput_Rank%d_Block%d.dat",
-                    rank,
-                    static_cast<int>(ds_no));
-      FILE* out_file = std::fopen(fname, "wb");
-      treeCompiler.WriteBinary(out_file);
-      std::fclose(out_file);
-    }
-  }
 
   currTime = totalTime.GetElapsedTime();
-  vtkm::Float64 saveTreeCompilerDataTime = currTime - prevTime;
+  vtkm::Float64 saveOutputDataTime = currTime - prevTime;
   prevTime = currTime;
 
   std::cout << std::flush;
@@ -942,7 +1004,7 @@ int main(int argc, char* argv[])
                << std::setw(42) << std::left << "    Post filter Sync"
                << ": " << postFilterSyncTime << " seconds" << std::endl
                << std::setw(42) << std::left << "    Save Tree Compiler Data"
-               << ": " << saveTreeCompilerDataTime << " seconds" << std::endl
+               << ": " << saveOutputDataTime << " seconds" << std::endl
                << std::setw(42) << std::left << "    Total Time"
                << ": " << currTime << " seconds");
 

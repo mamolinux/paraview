@@ -32,6 +32,7 @@
 #include "vtkSMPTools.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDepthImageToPointCloud);
 vtkCxxSetObjectMacro(vtkDepthImageToPointCloud, Camera, vtkCamera);
 
@@ -156,7 +157,8 @@ struct MapScalars
     , OutColors(nullptr)
   {
     vtkStdString outName = "DepthColors";
-    this->OutColors = Colors.AddArrayPair(this->NumColors, this->InColors, outName, 0.0, false);
+    this->OutColors = vtkArrayDownCast<vtkDataArray>(
+      Colors.AddArrayPair(this->NumColors, this->InColors, outName, 0.0, false));
   }
 
   void operator()(vtkIdType id, vtkIdType end)
@@ -445,3 +447,4 @@ void vtkDepthImageToPointCloud::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "OutputPointsPrecision: " << this->OutputPointsPrecision << "\n";
 }
+VTK_ABI_NAMESPACE_END

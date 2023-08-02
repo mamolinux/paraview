@@ -25,6 +25,7 @@
 #include "vtkRenderingFreeTypeModule.h" // For export macro
 #include "vtkStringToImage.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGFREETYPE_EXPORT vtkTextRendererStringToImage : public vtkStringToImage
 {
 public:
@@ -47,8 +48,6 @@ public:
    * is valid (it may not if GetBoundingBox() failed or if the string
    * was empty).
    */
-  vtkVector2i GetBounds(
-    vtkTextProperty* property, const vtkUnicodeString& string, int dpi) override;
   vtkVector2i GetBounds(vtkTextProperty* property, const vtkStdString& string, int dpi) override;
   ///@}
 
@@ -60,8 +59,6 @@ public:
    * This is useful when ScaleToPowerOfTwo is true, and the image dimensions may
    * not match the dimensions of the rendered text.
    */
-  int RenderString(vtkTextProperty* property, const vtkUnicodeString& string, int dpi,
-    vtkImageData* data, int textDims[2] = nullptr) override;
   int RenderString(vtkTextProperty* property, const vtkStdString& string, int dpi,
     vtkImageData* data, int textDims[2] = nullptr) override;
   ///@}
@@ -89,4 +86,5 @@ private:
   void operator=(const vtkTextRendererStringToImage&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkTextRendererStringToImage_h

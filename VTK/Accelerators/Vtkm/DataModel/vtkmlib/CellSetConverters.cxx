@@ -18,19 +18,21 @@
 #include "ArrayConverters.hxx"
 #include "DataSetConverters.h"
 
-#include "vtkmFilterPolicy.h"
-
 #include <vtkm/cont/openmp/DeviceAdapterOpenMP.h>
 #include <vtkm/cont/serial/DeviceAdapterSerial.h>
 #include <vtkm/cont/tbb/DeviceAdapterTBB.h>
 
+#include <vtkm/cont/Algorithm.h>
 #include <vtkm/cont/ArrayCopy.h>
 #include <vtkm/cont/ArrayHandleCast.h>
 #include <vtkm/cont/ArrayHandleGroupVec.h>
+#include <vtkm/cont/ArrayHandleTransform.h>
 #include <vtkm/cont/CellSetSingleType.h>
 #include <vtkm/cont/TryExecute.h>
 
 #include <vtkm/worklet/WorkletMapField.h>
+
+#include <vtkm/BinaryPredicates.h>
 
 #include "vtkCellArray.h"
 #include "vtkCellType.h"
@@ -38,8 +40,15 @@
 #include "vtkNew.h"
 #include "vtkUnsignedCharArray.h"
 
+#if defined(VTKM_CUDA)
+#define FUNC_SCOPE __device__
+#else
+#define FUNC_SCOPE
+#endif
+
 namespace tovtkm
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 namespace
 {
@@ -48,7 +57,7 @@ struct ReorderHex : vtkm::worklet::WorkletMapField
 {
   using ControlSignature = void(FieldInOut);
 
-  void operator()(vtkm::Vec<vtkm::Id, 8>& indices) const
+  FUNC_SCOPE void operator()(vtkm::Vec<vtkm::Id, 8>& indices) const
   {
     auto doSwap = [&](vtkm::IdComponent id1, vtkm::IdComponent id2) {
       const auto t = indices[id1];
@@ -64,7 +73,7 @@ struct ReorderHex : vtkm::worklet::WorkletMapField
 struct BuildSingleTypeCellSetVisitor
 {
   template <typename CellStateT>
-  vtkm::cont::DynamicCellSet operator()(
+  vtkm::cont::UnknownCellSet operator()(
     CellStateT& state, vtkm::UInt8 cellType, vtkm::IdComponent cellSize, vtkIdType numPoints)
   {
     using VTKIdT = typename CellStateT::ValueType; // might not be vtkIdType...
@@ -92,7 +101,7 @@ struct BuildSingleTypeCellSetVisitor
 struct BuildSingleTypeVoxelCellSetVisitor
 {
   template <typename CellStateT>
-  vtkm::cont::DynamicCellSet operator()(CellStateT& state, vtkIdType numPoints)
+  vtkm::cont::UnknownCellSet operator()(CellStateT& state, vtkIdType numPoints)
   {
     vtkm::cont::ArrayHandle<vtkm::Id> connHandle;
     {
@@ -125,7 +134,7 @@ struct BuildSingleTypeVoxelCellSetVisitor
 } // end anon namespace
 
 // convert a cell array of a single type to a vtkm CellSetSingleType
-vtkm::cont::DynamicCellSet ConvertSingleType(
+vtkm::cont::UnknownCellSet ConvertSingleType(
   vtkCellArray* cells, int cellType, vtkIdType numberOfPoints)
 {
   switch (cellType)
@@ -180,7 +189,7 @@ namespace
 struct BuildExplicitCellSetVisitor
 {
   template <typename CellStateT, typename S>
-  vtkm::cont::DynamicCellSet operator()(CellStateT& state,
+  vtkm::cont::UnknownCellSet operator()(CellStateT& state,
     const vtkm::cont::ArrayHandle<vtkm::UInt8, S>& shapes, vtkm::Id numPoints) const
   {
     using VTKIdT = typename CellStateT::ValueType; // might not be vtkIdType...
@@ -211,23 +220,44 @@ struct BuildExplicitCellSetVisitor
   }
 };
 
+struct SupportedCellShape
+{
+  VTKM_EXEC_CONT
+  bool operator()(vtkm::UInt8 shape) const
+  {
+    return (shape < vtkm::NUMBER_OF_CELL_SHAPES) && (shape != 2) && (shape != 6) && (shape != 8) &&
+      (shape != 11);
+  }
+};
+
 } // end anon namespace
 
 // convert a cell array of mixed types to a vtkm CellSetExplicit
-vtkm::cont::DynamicCellSet Convert(
+vtkm::cont::UnknownCellSet Convert(
   vtkUnsignedCharArray* types, vtkCellArray* cells, vtkIdType numberOfPoints)
 {
   using ShapeArrayType = vtkAOSDataArrayTemplate<vtkm::UInt8>;
   using ShapeConverter = tovtkm::DataArrayToArrayHandle<ShapeArrayType, 1>;
-  return cells->Visit(BuildExplicitCellSetVisitor{}, ShapeConverter::Wrap(types), numberOfPoints);
+
+  auto shapes = ShapeConverter::Wrap(types);
+  if (!vtkm::cont::Algorithm::Reduce(
+        vtkm::cont::make_ArrayHandleTransform(shapes, SupportedCellShape{}), true,
+        vtkm::LogicalAnd()))
+  {
+    throw vtkm::cont::ErrorBadType("Unsupported VTK cell type in CellSet converter.");
+  }
+
+  return cells->Visit(BuildExplicitCellSetVisitor{}, shapes, numberOfPoints);
 }
 
+VTK_ABI_NAMESPACE_END
 } // namespace tovtkm
 
 namespace fromvtkm
 {
+VTK_ABI_NAMESPACE_BEGIN
 
-bool Convert(const vtkm::cont::DynamicCellSet& toConvert, vtkCellArray* cells,
+bool Convert(const vtkm::cont::UnknownCellSet& toConvert, vtkCellArray* cells,
   vtkUnsignedCharArray* typesArray)
 {
   const auto* cellset = toConvert.GetCellSetBase();
@@ -279,4 +309,5 @@ bool Convert(const vtkm::cont::DynamicCellSet& toConvert, vtkCellArray* cells,
   return true;
 }
 
+VTK_ABI_NAMESPACE_END
 } // namespace fromvtkm

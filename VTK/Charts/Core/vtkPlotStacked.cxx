@@ -39,20 +39,14 @@
 #include <vector>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 
 // Compare the two vectors, in X component only
 bool compVector2fX(const vtkVector2f& v1, const vtkVector2f& v2)
 {
-  if (v1.GetX() < v2.GetX())
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
+  return v1.GetX() < v2.GetX();
 }
 
 // Copy the two arrays into the points array
@@ -580,46 +574,25 @@ void vtkPlotStacked::SetColor(unsigned char r, unsigned char g, unsigned char b,
 }
 
 //------------------------------------------------------------------------------
-void vtkPlotStacked::SetColor(double r, double g, double b)
+void vtkPlotStacked::SetColorF(double r, double g, double b, double a)
+{
+  this->Brush->SetColorF(r, g, b, a);
+}
+
+//------------------------------------------------------------------------------
+void vtkPlotStacked::SetColorF(double r, double g, double b)
 {
   this->Brush->SetColorF(r, g, b);
 }
 
 //------------------------------------------------------------------------------
-void vtkPlotStacked::GetColor(double rgb[3])
+void vtkPlotStacked::GetColorF(double rgb[3])
 {
-  this->Brush->GetColorF(rgb);
-}
-
-//------------------------------------------------------------------------------
-void vtkPlotStacked::Update()
-{
-  if (!this->Visible)
-  {
-    return;
-  }
-  // Check if we have an input
-  vtkTable* table = this->Data->GetInput();
-  if (!table)
-  {
-    vtkDebugMacro(<< "Update event called with no input table set.");
-    return;
-  }
-  else if (this->Data->GetMTime() > this->BuildTime || table->GetMTime() > this->BuildTime ||
-    this->MTime > this->BuildTime)
-  {
-    vtkDebugMacro(<< "Updating cached values.");
-    this->UpdateTableCache(table);
-  }
-  else if ((this->XAxis->GetMTime() > this->BuildTime) ||
-    (this->YAxis->GetMTime() > this->BuildTime))
-  {
-    if (this->LogX != this->XAxis->GetLogScaleActive() ||
-      this->LogY != this->YAxis->GetLogScaleActive())
-    {
-      this->UpdateTableCache(table);
-    }
-  }
+  double rgba[4] = { 0.0, 0.0, 0.0, 0.0 };
+  this->Brush->GetColorF(rgba);
+  rgb[0] = rgba[0];
+  rgb[1] = rgba[1];
+  rgb[2] = rgba[2];
 }
 
 //------------------------------------------------------------------------------
@@ -738,8 +711,22 @@ vtkStringArray* vtkPlotStacked::GetLabels()
 }
 
 //------------------------------------------------------------------------------
-bool vtkPlotStacked::UpdateTableCache(vtkTable* table)
+bool vtkPlotStacked::CacheRequiresUpdate()
 {
+  return this->Superclass::CacheRequiresUpdate() ||
+    (this->XAxis && this->LogX != this->XAxis->GetLogScaleActive()) ||
+    (this->YAxis && this->LogY != this->YAxis->GetLogScaleActive());
+}
+
+//------------------------------------------------------------------------------
+bool vtkPlotStacked::UpdateCache()
+{
+  if (!this->Superclass::UpdateCache())
+  {
+    return false;
+  }
+
+  vtkTable* table = this->Data->GetInput();
   // Get the x and ybase and yextent arrays (index 0 1 2 respectively)
   vtkDataArray* x =
     this->UseIndexForXSeries ? nullptr : this->Data->GetInputArrayToProcess(0, table);
@@ -823,3 +810,4 @@ vtkColorSeries* vtkPlotStacked::GetColorSeries()
 {
   return this->ColorSeries;
 }
+VTK_ABI_NAMESPACE_END

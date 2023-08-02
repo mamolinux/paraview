@@ -73,6 +73,7 @@ POSSIBILITY OF SUCH DAMAGES.
 #endif
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMNITagPointWriter);
 
 vtkCxxSetObjectMacro(vtkMNITagPointWriter, LabelText, vtkStringArray);
@@ -401,7 +402,7 @@ void vtkMNITagPointWriter::WriteData(vtkPointSet* inputs[2])
 
     if (labels)
     {
-      vtkStdString l = labels->GetValue(i);
+      std::string l = labels->GetValue(i);
       outfile << " \"";
       for (std::string::iterator si = l.begin(); si != l.end(); ++si)
       {
@@ -547,3 +548,4 @@ void vtkMNITagPointWriter::CloseFile(ostream* fp)
 
   delete fp;
 }
+VTK_ABI_NAMESPACE_END

@@ -15,8 +15,8 @@
 #ifndef vtkType_h
 #define vtkType_h
 
+#include "vtkABINamespace.h"
 #include "vtkCompiler.h" // for VTK_USE_EXTERN_TEMPLATE
-#include "vtkLegacy.h"   // For VTK_LEGACY_REMOVE
 #include "vtkOptions.h"  // for VTK_USE_64BIT_IDS and VTK_USE_64BIT_TIMESTAMPS
 #include "vtk_kwiml.h"
 
@@ -67,8 +67,8 @@
 #define VTK_VARIANT 20
 #define VTK_OBJECT 21
 
-/* Storage for Unicode strings */
-#define VTK_UNICODE_STRING 22
+// deleted value
+//#define VTK_UNICODE_STRING 22 <==== do not use
 
 /*--------------------------------------------------------------------------*/
 /* Define a unique integer identifier for each vtkDataObject type.          */
@@ -255,12 +255,6 @@ typedef signed long vtkTypeInt64;
 #error "No native data type can represent a 64-bit integer."
 #endif
 
-#if !defined(VTK_LEGACY_REMOVE)
-// Provide this define to facilitate apps that need to support older
-// versions that do not have vtkMTimeType
-#define VTK_HAS_MTIME_TYPE
-#endif
-
 // If this is a 64-bit platform, or the user has indicated that 64-bit
 // timestamps should be used, select an unsigned 64-bit integer type
 // for use in MTime values. If possible, use 'unsigned long' as we have
@@ -366,11 +360,13 @@ typedef bool vtkTypeUBool;
  * is intended to handle vtkIdType, which does not have the same tag as its
  * underlying data type.
  * @note This method is only available when included from a C++ source file. */
+VTK_ABI_NAMESPACE_BEGIN
 inline vtkTypeBool vtkDataTypesCompare(int a, int b)
 {
   return (a == b ||
     ((a == VTK_ID_TYPE || a == VTK_ID_TYPE_IMPL) && (b == VTK_ID_TYPE || b == VTK_ID_TYPE_IMPL)));
 }
+VTK_ABI_NAMESPACE_END
 #endif
 
 /*--------------------------------------------------------------------------*/

@@ -28,6 +28,7 @@
 #include "vtkBridgeExport.h" //for module export macro
 #include "vtkGenericAttribute.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPointData;
 class vtkCellData;
 class vtkDataSetAttributes;
@@ -241,9 +242,12 @@ protected:
   double* InternalTuple; // used by vtkBridgeCell
   int InternalTupleCapacity;
 
+  double Range[2];
+
 private:
   vtkBridgeAttribute(const vtkBridgeAttribute&) = delete;
   void operator=(const vtkBridgeAttribute&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

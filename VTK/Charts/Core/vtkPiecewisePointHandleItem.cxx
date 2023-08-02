@@ -31,6 +31,7 @@
 
 #include <algorithm>
 
+VTK_ABI_NAMESPACE_BEGIN
 enum enumPointHandleType
 {
   enSharpNess = 0,
@@ -254,11 +255,7 @@ bool vtkPiecewisePointHandleItem::Paint(vtkContext2D* painter)
 bool vtkPiecewisePointHandleItem::Hit(const vtkContextMouseEvent& mouse)
 {
   float pos[2] = { mouse.GetScenePos().GetX(), mouse.GetScenePos().GetY() };
-  if (this->IsOverHandle(pos) >= 0)
-  {
-    return true;
-  }
-  return false;
+  return this->IsOverHandle(pos) >= 0;
 }
 
 //------------------------------------------------------------------------------
@@ -349,11 +346,7 @@ bool vtkPiecewisePointHandleItem::MouseMoveEvent(const vtkContextMouseEvent& mou
 //------------------------------------------------------------------------------
 bool vtkPiecewisePointHandleItem::MouseButtonPressEvent(const vtkContextMouseEvent&)
 {
-  if (this->MouseOverHandleIndex >= 0)
-  {
-    return true;
-  }
-  return false;
+  return this->MouseOverHandleIndex >= 0;
 }
 
 //------------------------------------------------------------------------------
@@ -435,3 +428,4 @@ void vtkPiecewisePointHandleItem::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "MouseOverHandleIndex: " << this->MouseOverHandleIndex << endl;
   os << indent << "CurrentPointIndex: " << this->CurrentPointIndex << endl;
 }
+VTK_ABI_NAMESPACE_END

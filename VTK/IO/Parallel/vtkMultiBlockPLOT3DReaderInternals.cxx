@@ -18,6 +18,7 @@
 #include "vtkMultiProcessController.h"
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 int vtkMultiBlockPLOT3DReaderInternals::ReadInts(FILE* fp, int n, int* val)
 {
   int retVal = static_cast<int>(fread(val, sizeof(int), n, fp));
@@ -466,7 +467,8 @@ bool vtkMultiBlockPLOT3DReaderRecord::Initialize(FILE* fp, vtkTypeUInt64 offset,
     controller->Broadcast(&count, 1, 0);
     if (count > 0)
     {
-      controller->Broadcast(reinterpret_cast<vtkTypeUInt64*>(&this->SubRecords[0]), count * 2, 0);
+      controller->Broadcast(
+        reinterpret_cast<vtkTypeUInt64*>(this->SubRecords.data()), count * 2, 0);
     }
   }
   else
@@ -476,7 +478,8 @@ bool vtkMultiBlockPLOT3DReaderRecord::Initialize(FILE* fp, vtkTypeUInt64 offset,
     this->SubRecords.resize(count);
     if (count > 0)
     {
-      controller->Broadcast(reinterpret_cast<vtkTypeUInt64*>(&this->SubRecords[0]), count * 2, 0);
+      controller->Broadcast(
+        reinterpret_cast<vtkTypeUInt64*>(this->SubRecords.data()), count * 2, 0);
     }
   }
   return true;
@@ -546,3 +549,4 @@ vtkTypeUInt64 vtkMultiBlockPLOT3DReaderRecord::GetLengthWithSeparators(
     vtkMultiBlockPLOT3DReaderRecord::SubRecordSeparatorWidth +
     length;
 }
+VTK_ABI_NAMESPACE_END

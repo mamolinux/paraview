@@ -33,6 +33,7 @@ set(classes
   vtkOpenGLGlyph3DMapper
   vtkOpenGLHardwareSelector
   vtkOpenGLHelper
+  vtkOpenGLHyperTreeGridMapper
   vtkOpenGLImageAlgorithmHelper
   vtkOpenGLImageMapper
   vtkOpenGLImageSliceMapper
@@ -101,21 +102,15 @@ set(headers
 
 set(nowrap_headers
   vtkCompositeMapperHelper2.h
-  vtkCompositePolyDataMapper2Internal.h
 )
 
-if (NOT VTK_LEGACY_REMOVE)
-  list(APPEND nowrap_headers
-    vtkOpenGL.h)
-endif ()
-
-# add opengl support test execulatble on windows
+# add opengl support test executable on windows
 if (WIN32 AND (NOT CMAKE_CROSSCOMPILING OR DEFINED CMAKE_CROSSCOMPILING_EMULATOR))
   vtk_module_add_executable(vtkTestOpenGLVersion vtkTestOpenGLVersion.cxx)
   set_target_properties(vtkTestOpenGLVersion
     PROPERTIES
       WIN32_EXECUTABLE TRUE)
-  target_link_libraries(vtkTestOpenGLVersion PRIVATE opengl32)
+  target_link_libraries(vtkTestOpenGLVersion PRIVATE opengl32 VTK::CommonCore)
   list(APPEND headers vtkTestOpenGLVersion.h)
 endif ()
 
@@ -176,6 +171,14 @@ foreach(file IN LISTS shader_files)
     "${header}")
 endforeach()
 
+vtk_encode_string(
+  INPUT "textures/BlueNoiseTexture64x64.jpg"
+  HEADER_OUTPUT BlueNoiseTexture64x64_header
+  SOURCE_OUTPUT BlueNoiseTexture64x64_source
+  BINARY)
+list(APPEND sources "${BlueNoiseTexture64x64_source}")
+list(APPEND private_headers "${BlueNoiseTexture64x64_header}")
+
 # setup factory overrides
 set(opengl_overrides
   Actor
@@ -186,6 +189,7 @@ set(opengl_overrides
   ImageMapper
   ImageSliceMapper
   Glyph3DMapper
+  HyperTreeGridMapper
   Light
   PointGaussianMapper
   PolyDataMapper
@@ -244,7 +248,9 @@ elseif (WIN32)
       OVERRIDE vtkWin32OpenGLRenderWindow)
     set(has_vtkRenderWindow_override 1)
   endif ()
-  list(APPEND classes vtkWin32OpenGLRenderWindow)
+  list(APPEND classes
+    vtkWin32OpenGLRenderWindow
+    vtkWin32OpenGLDXRenderWindow)
 elseif (VTK_USE_COCOA)
   # Add some custom overrides
   if (NOT VTK_DEFAULT_RENDER_WINDOW_HEADLESS)
@@ -257,7 +263,8 @@ elseif (VTK_USE_COCOA)
     vtkCocoaRenderWindow.mm
     vtkCocoaGLView.mm)
   list(APPEND headers
-    vtkCocoaRenderWindow.h
+    vtkCocoaRenderWindow.h)
+  list(APPEND nowrap_headers
     vtkCocoaGLView.h)
   # Set specified Objective-C++ flags, if any.
   if (VTK_REQUIRED_OBJCXX_FLAGS)
@@ -364,6 +371,10 @@ if (VTK_USE_X)
   )
 elseif (VTK_USE_COCOA)
   vtk_module_link(VTK::RenderingOpenGL2 PUBLIC "-framework Cocoa")
+elseif (WIN32)
+  # vtkWin32OpenGLDXRenderWindow requires D3D.
+  vtk_module_find_package(PACKAGE DirectX)
+  vtk_module_link(VTK::RenderingOpenGL2 PRIVATE DirectX::d3d11 DirectX::dxgi)
 endif ()
 
 if (ANDROID)
@@ -395,3 +406,4 @@ if (NOT ANDROID AND
     TARGETS vtkProbeOpenGLVersion
     MODULES VTK::RenderingOpenGL2)
 endif ()
+vtk_add_test_mangling(VTK::RenderingOpenGL2)

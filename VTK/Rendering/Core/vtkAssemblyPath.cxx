@@ -19,6 +19,7 @@
 #include "vtkProp.h"
 #include "vtkTransform.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAssemblyPath);
 
 vtkAssemblyPath::vtkAssemblyPath()
@@ -52,7 +53,7 @@ void vtkAssemblyPath::AddNode(vtkAssemblyNode* n)
   this->vtkCollection::AddItem(n);
 
   // Grab the matrix, if any, and concatenate it
-  this->Transform->Push(); // keep in synch with list of nodes
+  this->Transform->Push(); // keep in sync with list of nodes
   vtkMatrix4x4* matrix;
   if ((matrix = n->GetMatrix()) != nullptr)
   {
@@ -114,3 +115,4 @@ void vtkAssemblyPath::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

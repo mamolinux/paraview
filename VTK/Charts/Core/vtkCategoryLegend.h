@@ -34,6 +34,7 @@
 #include "vtkStdString.h"        // For vtkStdString ivars
 #include "vtkVector.h"           // For vtkRectf
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkScalarsToColors;
 class vtkTextProperty;
 class vtkVariantArray;
@@ -83,8 +84,8 @@ public:
    * Each value in this array will be drawn as a separate entry within this
    * legend.
    */
-  vtkGetMacro(Values, vtkVariantArray*);
-  vtkSetMacro(Values, vtkVariantArray*);
+  vtkGetObjectMacro(Values, vtkVariantArray);
+  virtual void SetValues(vtkVariantArray*);
   ///@}
 
   ///@{
@@ -120,4 +121,5 @@ private:
   void operator=(const vtkCategoryLegend&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

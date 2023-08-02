@@ -18,7 +18,6 @@
 
 #ifndef vtkSurfaceLICHelper_h
 #define vtkSurfaceLICHelper_h
-#ifndef __VTK_WRAP__
 
 #include "vtkOpenGLHelper.h"
 #include "vtkPixelExtent.h"
@@ -30,6 +29,7 @@
 
 #include <deque> // for methods
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLFramebufferObject;
 class vtkOpenGLRenderWindow;
 class vtkPainterCommunicator;
@@ -230,6 +230,6 @@ public:
 protected:
 };
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkSurfaceLICHelper.h

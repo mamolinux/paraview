@@ -28,6 +28,7 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXYZMolReader2);
 
 //------------------------------------------------------------------------------
@@ -109,7 +110,7 @@ int vtkXYZMolReader2::RequestInformation(vtkInformation* vtkNotUsed(request),
   }
   fileInput.close();
 
-  outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), &this->TimeSteps[0], timeStep);
+  outInfo->Set(vtkStreamingDemandDrivenPipeline::TIME_STEPS(), this->TimeSteps.data(), timeStep);
   double timeRange[2];
   timeRange[0] = this->TimeSteps[0];
   timeRange[1] = this->TimeSteps[timeStep - 1];
@@ -218,3 +219,4 @@ void vtkXYZMolReader2::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "FileName: " << this->FileName << endl;
 }
+VTK_ABI_NAMESPACE_END

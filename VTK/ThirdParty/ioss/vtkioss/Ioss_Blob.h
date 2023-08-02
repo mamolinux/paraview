@@ -1,11 +1,12 @@
-// Copyright(C) 1999-2020 National Technology & Engineering Solutions
+// Copyright(C) 1999-2020, 2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
 // See packages/seacas/LICENSE for details
 
-#ifndef IOSS_Ioss_Blob_h
-#define IOSS_Ioss_Blob_h
+#pragma once
+
+#include "ioss_export.h"
 
 #include "vtk_ioss_mangle.h"
 
@@ -26,7 +27,7 @@ namespace Ioss {
 
   /** \brief A homogeneous collection of other GroupingEntities.
    */
-  class Blob : public GroupingEntity
+  class IOSS_EXPORT Blob : public GroupingEntity
   {
   public:
     Blob()                  = default; // Used for template typing only
@@ -53,4 +54,3 @@ namespace Ioss {
                                     size_t data_size) const override;
   };
 } // namespace Ioss
-#endif

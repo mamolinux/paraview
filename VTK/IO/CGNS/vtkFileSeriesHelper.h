@@ -35,6 +35,7 @@
 #include <utility>                 // for std::pair
 #include <vector>                  // for std::vector
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAlgorithm;
 class vtkMultiProcessController;
 class vtkInformation;
@@ -134,9 +135,9 @@ public:
   /**
    * Returns the time range determined.
    */
-  const std::pair<double, double>& GetTimeRange(bool* isvalid = NULL) const
+  const std::pair<double, double>& GetTimeRange(bool* isvalid = nullptr) const
   {
-    if (isvalid != NULL)
+    if (isvalid != nullptr)
     {
       *isvalid = this->AggregatedTimeRangeValid;
     }
@@ -213,4 +214,5 @@ private:
   vtkTimeStamp UpdateInformationTime;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

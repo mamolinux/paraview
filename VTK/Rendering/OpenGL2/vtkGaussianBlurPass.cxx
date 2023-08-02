@@ -43,6 +43,7 @@
 #include "vtkGaussianBlurPassFS.h"
 #include "vtkGaussianBlurPassVS.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGaussianBlurPass);
 
 //------------------------------------------------------------------------------
@@ -223,7 +224,7 @@ void vtkGaussianBlurPass::Render(const vtkRenderState* s)
       renWin->GetShaderCache()->ReadyShaderProgram(this->BlurProgram->Program);
     }
 
-    if (!this->BlurProgram->Program || this->BlurProgram->Program->GetCompiled() != true)
+    if (!this->BlurProgram->Program || !this->BlurProgram->Program->GetCompiled())
     {
       vtkErrorMacro("Couldn't build the shader program. At this point , it can be an error in a "
                     "shader or a driver bug.");
@@ -388,3 +389,4 @@ void vtkGaussianBlurPass::ReleaseGraphicsResources(vtkWindow* w)
     this->Pass2 = nullptr;
   }
 }
+VTK_ABI_NAMESPACE_END

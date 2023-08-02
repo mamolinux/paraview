@@ -12,6 +12,9 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
+// VTK_DEPRECATED_IN_9_2_0() warnings for this class.
+#define VTK_DEPRECATION_LEVEL 0
+
 #include "vtkExtractSelectedIds.h"
 
 #include "vtkArrayDispatch.h"
@@ -33,10 +36,10 @@
 #include "vtkSignedCharArray.h"
 #include "vtkSmartPointer.h"
 #include "vtkSortDataArray.h"
-#include "vtkStdString.h"
 #include "vtkStringArray.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractSelectedIds);
 
 //------------------------------------------------------------------------------
@@ -264,7 +267,7 @@ struct vtkESIDeepCopyImpl
   }
 
   void operator()(
-    vtkStdString* out, vtkStdString* in, int compno, int num_comps, vtkIdType numTuples) const
+    std::string* out, std::string* in, int compno, int num_comps, vtkIdType numTuples) const
   {
     if (compno < 0)
     {
@@ -389,6 +392,10 @@ struct vtkExtractSelectedIdsExtractCells
         break;
       }
       self->UpdateProgress(static_cast<double>(idArrayIndex) / (numIds * (passThrough + 1)));
+      if (self->CheckAbort())
+      {
+        break;
+      }
 
       // Advance through and mark all cells with a label EQUAL TO the
       // current selection id, as well as their points.
@@ -520,6 +527,10 @@ struct vtkExtractSelectedIdsExtractPoints
       }
 
       self->UpdateProgress(static_cast<double>(idArrayIndex) / (numIds * (passThrough + 1)));
+      if (self->CheckAbort())
+      {
+        break;
+      }
       if (idArrayIndex >= numIds)
       {
         // We're out of selection ids, so we're done.
@@ -741,7 +752,7 @@ int vtkExtractSelectedIds::ExtractCells(
   idxArray->Delete();
   labelArray->Delete();
 
-  if (!passThrough)
+  if (!this->CheckAbort() && !passThrough)
   {
     vtkIdType* pointMap = new vtkIdType[numPts]; // maps old point ids into new
     vtkExtractSelectedIdsCopyPoints(input, output, pointInArray->GetPointer(0), pointMap);
@@ -985,3 +996,4 @@ void vtkExtractSelectedIds::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

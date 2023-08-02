@@ -92,6 +92,7 @@
 #include "vtkGeometryFilter.h"        // To facilitate delegation
 #include "vtkPolyDataAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename ArrayType>
 class vtkSmartPointer;
 
@@ -124,24 +125,6 @@ public:
   static vtkDataSetSurfaceFilter* New();
   vtkTypeMacro(vtkDataSetSurfaceFilter, vtkPolyDataAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
-
-  ///@{
-  /**
-   * Triangle strip support was dropped in 9.1. Please use vtkStripper to
-   * generate triangle strips, if needed.
-   */
-  VTK_DEPRECATED_IN_9_1_0("no longer supported")
-  vtkTypeBool GetUseStrips();
-
-  VTK_DEPRECATED_IN_9_1_0("no longer supported")
-  void SetUseStrips(vtkTypeBool);
-
-  VTK_DEPRECATED_IN_9_1_0("no longer supported")
-  void UseStripsOn();
-
-  VTK_DEPRECATED_IN_9_1_0("no longer supported")
-  void UseStripsOff();
-  ///@}
 
   ///@{
   /**
@@ -340,11 +323,6 @@ protected:
   class vtkEdgeInterpolationMap;
 
   vtkEdgeInterpolationMap* EdgeMap;
-  VTK_DEPRECATED_IN_9_1_0(
-    "Use GetInterpolatedPointId(vtkIdType edgePtA, vtkIdType edgePtB, vtkDataSet* input, vtkCell* "
-    "cell, double pcoords[3], double* weights, vtkPoints* outPts, vtkPointData* outPD) instead")
-  vtkIdType GetInterpolatedPointId(vtkIdType edgePtA, vtkIdType edgePtB, vtkDataSet* input,
-    vtkCell* cell, double pcoords[3], vtkPoints* outPts, vtkPointData* outPD);
   vtkIdType GetInterpolatedPointId(vtkIdType edgePtA, vtkIdType edgePtB, vtkDataSet* input,
     vtkCell* cell, double pcoords[3], double* weights, vtkPoints* outPts, vtkPointData* outPD);
   vtkIdType GetInterpolatedPointId(vtkDataSet* input, vtkCell* cell, double pcoords[3],
@@ -392,4 +370,5 @@ private:
   void operator=(const vtkDataSetSurfaceFilter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

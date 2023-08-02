@@ -27,6 +27,7 @@
 #include "vtkVector.h"
 #include "vtkVectorOperators.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBezierCurve);
 
 vtkBezierCurve::vtkBezierCurve() = default;
@@ -36,18 +37,6 @@ vtkBezierCurve::~vtkBezierCurve() = default;
 void vtkBezierCurve::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
-}
-
-/**\brief EvaluateLocation Given a point_id. This is required by Bezier because the interior points
- * are non-interpolatory .
- */
-void vtkBezierCurve::EvaluateLocationProjectedNode(
-  int& subId, const vtkIdType point_id, double x[3], double* weights)
-{
-  this->vtkHigherOrderCurve::SetParametricCoords();
-  double pcoords[3];
-  this->PointParametricCoordinates->GetPoint(this->PointIds->FindIdLocation(point_id), pcoords);
-  this->vtkHigherOrderCurve::EvaluateLocation(subId, pcoords, x, weights);
 }
 
 /**\brief Set the rational weight of the cell, given a vtkDataSet
@@ -126,7 +115,7 @@ void vtkBezierCurve::InterpolateFunctions(const double pcoords[3], double* weigh
 {
   vtkBezierInterpolation::Tensor1ShapeFunctions(this->GetOrder(), pcoords, weights);
 
-  // If the unit cell has rational weigths: weights_i = weights_i * rationalWeights / sum( weights_i
+  // If the unit cell has rational weights: weights_i = weights_i * rationalWeights / sum( weights_i
   // * rationalWeights )
   const bool has_rational_weights = RationalWeights->GetNumberOfTuples() > 0;
   if (has_rational_weights)
@@ -152,3 +141,4 @@ vtkDoubleArray* vtkBezierCurve::GetRationalWeights()
 {
   return RationalWeights.Get();
 }
+VTK_ABI_NAMESPACE_END

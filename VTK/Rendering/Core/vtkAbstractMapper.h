@@ -41,12 +41,14 @@
 #define VTK_GET_ARRAY_BY_ID 0
 #define VTK_GET_ARRAY_BY_NAME 1
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkDataSet;
 class vtkPlane;
 class vtkPlaneCollection;
 class vtkPlanes;
 class vtkTimerLog;
+class vtkUnsignedCharArray;
 class vtkWindow;
 
 class VTKRENDERINGCORE_EXPORT vtkAbstractMapper : public vtkAlgorithm
@@ -128,6 +130,21 @@ public:
     int arrayAccessMode, int arrayId, const char* arrayName, int& cellFlag);
 
   /**
+   * Returns the ghost array associated with the corresponding scalar mode, if present.
+   * If no ghost array is available, this method returns `nullptr`. `ghostsToSkip` is an output,
+   * and is set to the bit mask associated with the ghost array in the `vtkFieldData` in which
+   * the ghost array lives. This bit mask can be ignored if `nullptr` is returned.
+   *
+   * @sa
+   * vtkFieldData
+   * vtkDataSetAttributes
+   * vtkCellData
+   * vtkPointData
+   */
+  static vtkUnsignedCharArray* GetGhostArray(
+    vtkDataSet* input, int scalarMode, unsigned char& ghostsToSkip);
+
+  /**
    * Get the number of clipping planes.
    */
   int GetNumberOfClippingPlanes();
@@ -146,4 +163,5 @@ private:
   void operator=(const vtkAbstractMapper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -54,9 +54,11 @@
 #ifndef vtkBalloonRepresentation_h
 #define vtkBalloonRepresentation_h
 
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 #include "vtkWidgetRepresentation.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTextMapper;
 class vtkTextActor;
 class vtkTextProperty;
@@ -210,12 +212,16 @@ public:
   /**
    * State is either outside, or inside (on the text portion of the image).
    */
-  enum _InteractionState
+  enum InteractionStateType
   {
     Outside = 0,
     OnText,
     OnImage
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef InteractionStateType _InteractionState;
+#endif
 
 protected:
   vtkBalloonRepresentation();
@@ -267,4 +273,5 @@ private:
   void operator=(const vtkBalloonRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

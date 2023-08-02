@@ -1,23 +1,23 @@
 {
   "actions": [
     {
-      "name": "nextcamerapose",
-      "type": "boolean"
+      "name": "elevation",
+      "type": "vector2"
     },
     {
-      "name": "triggeraction",
-      "type": "boolean"
+      "name": "handpose",
+      "type": "pose"
     },
     {
-      "name": "positionprop",
-      "type": "boolean"
+      "name": "handposegrip",
+      "type": "pose"
     },
     {
-      "name": "showmenu",
-      "type": "boolean"
+      "name": "haptic",
+      "type": "vibration"
     },
     {
-      "name": "startmovement",
+      "name": "leftgripaction",
       "type": "boolean"
     },
     {
@@ -25,7 +25,11 @@
       "type": "vector2"
     },
     {
-      "name": "leftgripaction",
+      "name": "nextcamerapose",
+      "type": "boolean"
+    },
+    {
+      "name": "positionprop",
       "type": "boolean"
     },
     {
@@ -33,20 +37,20 @@
       "type": "boolean"
     },
     {
-      "name": "handpose",
-      "type": "pose"
+      "name": "showmenu",
+      "type": "boolean"
     },
     {
-      "name": "handposehandgrip",
-      "type": "pose"
+      "name": "startelevation",
+      "type": "boolean"
     },
     {
-      "name": "squeezeforce",
-      "type": "float"
+      "name": "startmovement",
+      "type": "boolean"
     },
     {
-      "name": "haptic",
-      "type": "vibration"
+      "name": "triggeraction",
+      "type": "boolean"
     }
   ],
   "default_bindings": [
@@ -59,8 +63,16 @@
       "controller_type": "vive_controller"
     },
     {
-      "binding_url": "vtk_openxr_binding_valve_index_controller.json",
-      "controller_type": "valve_index_controller"
+      "binding_url": "vtk_openxr_binding_hp_mixed_reality.json",
+      "controller_type": "mixed_reality"
+    },
+    {
+      "binding_url": "vtk_openxr_binding_knuckles.json",
+      "controller_type": "knuckles"
+    },
+    {
+      "binding_url": "vtk_openxr_binding_microsoft_hand_interaction.json",
+      "controller_type": "microsoft_hand_interaction"
     }
   ],
   "action_sets": [
@@ -71,18 +83,22 @@
   ],
   "localization": [
     {
-      "leftgripaction": "Left Grip Action",
-      "rightgripaction": "Right Grip Action",
-      "movement": "Movement",
-      "startmovement": "Start Movement",
-      "showmenu": "Show Menu",
-      "nextcamerapose": "Next Camera Pose",
-      "triggeraction": "Trigger Action",
-      "positionprop": "Position Prop",
+      "backthickcrop": "Move Thick Crop Back",
+      "elevation": "Elevation",
+      "forwardthickcrop": "Move Thick Crop Forward",
       "handpose": "Hand Pose",
-      "handposehandgrip": "Hand Pose Hand Grip",
-      "squeezeforce": "Squeeze Force",
+      "handposegrip": "Hand Pose Grip",
       "haptic": "Haptic Vibration",
+      "leftgripaction": "Left Grip Action",
+      "movement": "Trackpad Movement",
+      "nextcamerapose": "Next Camera Pose",
+      "positionprop": "Position Prop",
+      "rightgripaction": "Right Grip Action",
+      "showmenu": "Show Menu",
+      "shownavigationpanel": "Show Navigation Panel",
+      "startelevation": "Start Elevation",
+      "startmovement": "Start Movement",
+      "triggeraction": "Trigger Action",
       "language_tag": "en_US"
     }
   ]

@@ -34,6 +34,7 @@
 #include <list>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCirclePackFrontChainLayoutStrategy);
 
 class vtkCirclePackFrontChainLayoutStrategyImplementation
@@ -435,14 +436,7 @@ void vtkCirclePackFrontChainLayoutStrategyImplementation::findIntersectingCircle
   if (CjfromCn != frontChain.end())
   {
     Cj = CjfromCn;
-    if (this->validCjAfterCn(Ci, Cm, lCn, circlesArray, frontChain, CnSearchPathLength))
-    {
-      CjAfterCn = true;
-    }
-    else
-    {
-      CjAfterCn = false;
-    }
+    CjAfterCn = this->validCjAfterCn(Ci, Cm, lCn, circlesArray, frontChain, CnSearchPathLength);
     return;
   }
 
@@ -467,14 +461,7 @@ void vtkCirclePackFrontChainLayoutStrategyImplementation::findIntersectingCircle
   if (CjfromCm != frontChain.end())
   {
     Cj = CjfromCm;
-    if (this->validCjBeforeCm(Ci, lCm, Cn, circlesArray, frontChain, CmSearchPathLength))
-    {
-      CjAfterCn = false;
-    }
-    else
-    {
-      CjAfterCn = true;
-    }
+    CjAfterCn = !this->validCjBeforeCm(Ci, lCm, Cn, circlesArray, frontChain, CmSearchPathLength);
     return;
   }
 
@@ -592,14 +579,7 @@ bool vtkCirclePackFrontChainLayoutStrategyImplementation::circlesIntersect(
 
   double distanceSq = pow(c1[0] - c2[0], 2) + pow(c1[1] - c2[1], 2);
 
-  if (distanceSq > pow(c1[2] + c2[2], 2))
-  {
-    return false;
-  }
-  else
-  {
-    return true;
-  }
+  return distanceSq <= pow(c1[2] + c2[2], 2);
 }
 
 // Delete all circles out of fronChain from circleToStartAt to circleToEndAt, not including
@@ -650,3 +630,4 @@ void vtkCirclePackFrontChainLayoutStrategy::PrintSelf(ostream& os, vtkIndent ind
   os << indent << "Width: " << this->Width << endl;
   os << indent << "Height: " << this->Height << endl;
 }
+VTK_ABI_NAMESPACE_END

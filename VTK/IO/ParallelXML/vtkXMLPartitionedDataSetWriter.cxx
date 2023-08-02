@@ -32,6 +32,7 @@
 #include <map>
 #include <memory>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLPartitionedDataSetWriter);
 //----------------------------------------------------------------------------
 vtkXMLPartitionedDataSetWriter::vtkXMLPartitionedDataSetWriter() = default;
@@ -86,7 +87,7 @@ int vtkXMLPartitionedDataSetWriter::RequestData(
   if (!this->MakeDirectory(path))
   {
     this->SetErrorCode(vtkErrorCode::OutOfDiskSpaceError);
-    vtkErrorMacro("Failed to create directory '" << path.c_str() << "'.");
+    vtkErrorMacro("Failed to create directory '" << path << "'.");
     return 0;
   }
 
@@ -97,7 +98,7 @@ int vtkXMLPartitionedDataSetWriter::RequestData(
   if (!this->MakeDirectory(absoluteArtifactsDir))
   {
     this->SetErrorCode(vtkErrorCode::OutOfDiskSpaceError);
-    vtkErrorMacro("Failed to create directory '" << absoluteArtifactsDir.c_str() << "'.");
+    vtkErrorMacro("Failed to create directory '" << absoluteArtifactsDir << "'.");
     return 0;
   }
   this->AddRootArtifact(absoluteArtifactsDir, /*isDir*/ true);
@@ -188,11 +189,7 @@ bool vtkXMLPartitionedDataSetWriter::WriteSummaryXML(
 
   helper->AddXML(root);
   helper->AddGlobalFieldData(input);
-  if (!helper->EndWriting())
-  {
-    return false;
-  }
-  return true;
+  return helper->EndWriting() != 0;
 }
 
 //----------------------------------------------------------------------------
@@ -200,3 +197,4 @@ void vtkXMLPartitionedDataSetWriter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

@@ -33,6 +33,7 @@
 #include "vtkTexture.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkFlagpoleLabel);
 vtkCxxSetObjectMacro(vtkFlagpoleLabel, TextProperty, vtkTextProperty);
 
@@ -100,7 +101,7 @@ void vtkFlagpoleLabel::SetForceOpaque(bool opaque)
 }
 
 //------------------------------------------------------------------------------
-bool vtkFlagpoleLabel::GetForceOpaque()
+bool vtkFlagpoleLabel::GetForceOpaque() VTK_FUTURE_CONST
 {
   return this->QuadActor->GetForceOpaque();
 }
@@ -127,7 +128,7 @@ void vtkFlagpoleLabel::SetForceTranslucent(bool trans)
 }
 
 //------------------------------------------------------------------------------
-bool vtkFlagpoleLabel::GetForceTranslucent()
+bool vtkFlagpoleLabel::GetForceTranslucent() VTK_FUTURE_CONST
 {
   return this->QuadActor->GetForceTranslucent();
 }
@@ -505,3 +506,4 @@ void vtkFlagpoleLabel::PreRender()
   this->PoleActor->SetPropertyKeys(this->GetPropertyKeys());
   this->QuadActor->SetPropertyKeys(this->GetPropertyKeys());
 }
+VTK_ABI_NAMESPACE_END

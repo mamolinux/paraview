@@ -20,13 +20,13 @@ vtk_add_test_cxx(vtkFiltersExtractionCxxTests tests
   TestExpandMarkedElements.cxx
   TestExtractBlock.cxx,NO_VALID,NO_DATA
   TestExtractBlockUsingDataAssembly.cxx,NO_VALID
-  TestExtractCells.cxx,NO_VALID
   TestExtractDataArraysOverTime.cxx,NO_VALID
   TestExtractExodusGlobalTemporalVariables.cxx,NO_VALID
   TestExtractGridPieces.cxx,NO_VALID
   TestExtraction.cxx
   TestExtractionExpression.cxx
   TestExtractParticlesOverTime.cxx,NO_VALID,NO_DATA
+  TestExtractPolyDataGeometry.cxx,NO_VALID
   TestExtractRectilinearGrid.cxx,NO_VALID,NO_DATA
   TestExtractRows.cxx,NO_VALID,NO_DATA
   TestExtractSelectedArraysOverTime.cxx,NO_VALID

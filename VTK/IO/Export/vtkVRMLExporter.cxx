@@ -40,6 +40,7 @@
 
 #include <limits>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 // For C format strings
@@ -562,7 +563,7 @@ void vtkVRMLExporter::WriteShapeBegin(vtkActor* actor, FILE* fileP, vtkPolyData*
   fprintf(
     fileP, "              shininess %.*g\n", max_double_digits, props->GetSpecularPower() / 128.0);
   fprintf(fileP, "              transparency %.*g\n", max_double_digits, 1.0 - props->GetOpacity());
-  fprintf(fileP, "              }\n"); // close matrial
+  fprintf(fileP, "              }\n"); // close material
 
   // is there a texture map
   if (actor->GetTexture())
@@ -754,3 +755,4 @@ void vtkVRMLExporter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Speed: " << this->Speed << "\n";
 }
+VTK_ABI_NAMESPACE_END

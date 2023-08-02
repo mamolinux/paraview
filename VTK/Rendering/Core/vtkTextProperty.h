@@ -30,6 +30,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGCORE_EXPORT vtkTextProperty : public vtkObject
 {
 public:
@@ -266,6 +267,33 @@ public:
   vtkGetMacro(CellOffset, double);
   ///@}
 
+  ///@{
+  /**
+   * Set/Get the visibility of the interior lines between cells.
+   * Default is false.
+   */
+  vtkSetMacro(InteriorLinesVisibility, bool);
+  vtkGetMacro(InteriorLinesVisibility, bool);
+  ///@}
+
+  ///@{
+  /**
+   * Set the width (in pixels) of the interior lines between cells.
+   * Default is 1.
+   */
+  vtkSetMacro(InteriorLinesWidth, int);
+  vtkGetMacro(InteriorLinesWidth, int);
+  ///@}
+
+  ///@{
+  /**
+   * Set the color of the interior lines between cells.
+   * Default is black (0.0, 0.0, 0.0).
+   */
+  vtkSetVector3Macro(InteriorLinesColor, double);
+  vtkGetVector3Macro(InteriorLinesColor, double);
+  ///@}
+
   /**
    * Shallow copy of a text property.
    */
@@ -296,6 +324,9 @@ protected:
   double LineOffset;
   double LineSpacing;
   double CellOffset;
+  bool InteriorLinesVisibility = false;
+  int InteriorLinesWidth = 1;
+  double InteriorLinesColor[3] = { 0.0, 0.0, 0.0 };
 
 private:
   vtkTextProperty(const vtkTextProperty&) = delete;
@@ -403,4 +434,5 @@ inline const char* vtkTextProperty::GetVerticalJustificationAsString(void)
   return "Unknown";
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -20,6 +20,7 @@
 
 //----------------------------------------------------------------------------
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 void initRotateAboutLineWXYZQuaternion(
@@ -84,12 +85,18 @@ int vtkTubeBender::RequestData(vtkInformation* vtkNotUsed(request),
   // Traverse all new cells to insert new points into the paths
   vtkIdType linePoints = 0;
   const vtkIdType* linePointIds = nullptr;
-  for (iLines->InitTraversal(); iLines->GetNextCell(linePoints, linePointIds);)
+  bool abort = false;
+  for (iLines->InitTraversal(); iLines->GetNextCell(linePoints, linePointIds) && !abort;)
   {
     // Process each point in each line cell
     vtkNew<vtkPolyLine> oLine;
     for (vtkIdType lpIndex = 0; lpIndex < linePoints; lpIndex++)
     {
+      if (this->CheckAbort())
+      {
+        abort = true;
+        break;
+      }
       if (lpIndex == 0 || lpIndex == linePoints - 1)
       {
         // The first and last points in each line should be preserved
@@ -151,8 +158,8 @@ int vtkTubeBender::RequestData(vtkInformation* vtkNotUsed(request),
           vtkMath::Normalize(rotationPointVector);
           // While the rotation point and the offset are usually of radius size, if the angle is too
           // acute, it will cause the outer edge of the tube to bulge because sin(angle/2) < radius
-          // To reduce this bulging, we are offseting the rotation point by an approximation towards
-          // the inside of the curve
+          // To reduce this bulging, we are offsetting the rotation point by an approximation
+          // towards the inside of the curve
           auto quarterPi = vtkMath::Pi() / 4;
           if ((angle / 2.0) >= quarterPi)
           {
@@ -235,3 +242,4 @@ void vtkTubeBender::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Radius: " << this->Radius << "\n";
 }
+VTK_ABI_NAMESPACE_END

@@ -29,6 +29,7 @@
 
 #include <algorithm>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 
@@ -103,33 +104,19 @@ vtkPlotPie::~vtkPlotPie()
 //------------------------------------------------------------------------------
 bool vtkPlotPie::Paint(vtkContext2D* painter)
 {
-  if (!this->Visible)
-  {
-    return false;
-  }
-
-  // First check if we have an input
-  vtkTable* table = this->Data->GetInput();
-  if (!table)
-  {
-    vtkDebugMacro(<< "Paint event called with no input table set.");
-    return false;
-  }
-  else if (this->Data->GetMTime() > this->BuildTime || table->GetMTime() > this->BuildTime ||
-    this->MTime > this->BuildTime)
-  {
-    vtkDebugMacro(<< "Paint event called with outdated table cache. Updating.");
-    this->UpdateTableCache(table);
-  }
-
   float* data = static_cast<float*>(this->Points->GetVoidPointer(0));
+  vtkNew<vtkBrush> brush;
+  painter->ApplyBrush(brush);
 
   for (int i = 0; i < this->Points->GetNumberOfPoints(); ++i)
   {
     painter->GetBrush()->SetColor(this->ColorSeries->GetColorRepeating(i).GetData());
 
-    painter->DrawEllipseWedge(this->Private->CenterX, this->Private->CenterY, this->Private->Radius,
-      this->Private->Radius, 0.0, 0.0, data[2 * i], data[2 * i + 1]);
+    if (data[2 * i + 1] != data[2 * i])
+    {
+      painter->DrawEllipseWedge(this->Private->CenterX, this->Private->CenterY,
+        this->Private->Radius, this->Private->Radius, 0.0, 0.0, data[2 * i], data[2 * i + 1]);
+    }
   }
 
   this->PaintChildren(painter);
@@ -230,8 +217,15 @@ void vtkPlotPie::PrintSelf(ostream& os, vtkIndent indent)
 }
 
 //------------------------------------------------------------------------------
-bool vtkPlotPie::UpdateTableCache(vtkTable* table)
+bool vtkPlotPie::UpdateCache()
 {
+  if (!this->Superclass::UpdateCache())
+  {
+    return false;
+  }
+
+  vtkTable* table = this->Data->GetInput();
+
   // Get the x and y arrays (index 0 and 1 respectively)
   vtkDataArray* data = this->Data->GetInputArrayToProcess(0, table);
 
@@ -255,3 +249,4 @@ bool vtkPlotPie::UpdateTableCache(vtkTable* table)
   this->BuildTime.Modified();
   return true;
 }
+VTK_ABI_NAMESPACE_END

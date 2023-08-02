@@ -27,6 +27,7 @@
 
 #include "vtksys/MD5.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLShaderCache::Private
 {
 public:
@@ -102,7 +103,7 @@ unsigned int vtkOpenGLShaderCache::ReplaceShaderValues(
   // first handle renaming any Fragment shader inputs
   // if we have a geometry shader. By default fragment shaders
   // assume their inputs come from a Vertex Shader. When we
-  // have a Geometry shader we rename the frament shader inputs
+  // have a Geometry shader we rename the fragment shader inputs
   // to come from the geometry shader
   if (!GSSource.empty())
   {
@@ -393,3 +394,4 @@ void vtkOpenGLShaderCache::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

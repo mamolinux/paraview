@@ -1,7 +1,7 @@
 /*=========================================================================
 
   Program:   Visualization Toolkit
-  Module:    vtkCellLocator.h
+  Module:    vtkAxisExtended.h
 
   Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
   All rights reserved.
@@ -33,6 +33,7 @@
 #include "vtkObject.h"
 #include "vtkVector.h" // Needed for vtkVector
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCHARTSCORE_EXPORT vtkAxisExtended : public vtkObject
 {
 public:
@@ -136,3 +137,4 @@ private:
   vtkAxisExtended(const vtkAxisExtended&) = delete;
   void operator=(const vtkAxisExtended&) = delete;
 };
+VTK_ABI_NAMESPACE_END

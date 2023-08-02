@@ -14,7 +14,7 @@
 =========================================================================*/
 /**
  * @class   vtkCompositer
- * @brief   Super class for composite algorthms.
+ * @brief   Super class for composite algorithms.
  *
  *
  * vtkCompositer operates in multiple processes.  Each compositer has
@@ -32,6 +32,7 @@
 #include "vtkObject.h"
 #include "vtkRenderingParallelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkMultiProcessController;
 class vtkCompositer;
 class vtkDataArray;
@@ -89,4 +90,5 @@ private:
   void operator=(const vtkCompositer&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

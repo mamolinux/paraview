@@ -43,7 +43,9 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAMRSliceFilter);
+vtkCxxSetObjectMacro(vtkAMRSliceFilter, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 vtkAMRSliceFilter::vtkAMRSliceFilter()
@@ -52,8 +54,15 @@ vtkAMRSliceFilter::vtkAMRSliceFilter()
   this->SetNumberOfOutputPorts(1);
   this->OffsetFromOrigin = 0.0;
   this->Normal = X_NORMAL;
-  this->Controller = vtkMultiProcessController::GetGlobalController();
+  this->Controller = nullptr;
+  this->SetController(vtkMultiProcessController::GetGlobalController());
   this->MaxResolution = 1;
+}
+
+//------------------------------------------------------------------------------
+vtkAMRSliceFilter::~vtkAMRSliceFilter()
+{
+  this->SetController(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -81,12 +90,7 @@ bool vtkAMRSliceFilter::IsAMRData2D(vtkOverlappingAMR* input)
 {
   assert("pre: Input AMR dataset is nullptr" && (input != nullptr));
 
-  if (input->GetGridDescription() != VTK_XYZ_GRID)
-  {
-    return true;
-  }
-
-  return false;
+  return input->GetGridDescription() != VTK_XYZ_GRID;
 }
 
 //------------------------------------------------------------------------------
@@ -322,7 +326,7 @@ void vtkAMRSliceFilter::GetAMRSliceInPlane(
     }
   }
 
-  out->Initialize(static_cast<int>(blocksPerLevel.size()), &blocksPerLevel[0]);
+  out->Initialize(static_cast<int>(blocksPerLevel.size()), blocksPerLevel.data());
   out->SetGridDescription(description);
   out->SetOrigin(p->GetOrigin());
   vtkTimerLog::MarkStartEvent("AMRSlice::GetAMRSliceInPlane");
@@ -330,6 +334,10 @@ void vtkAMRSliceFilter::GetAMRSliceInPlane(
   std::vector<int> dataIndices(out->GetNumberOfLevels(), 0);
   for (unsigned int i = 0; i < this->BlocksToLoad.size(); i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     int flatIndex = this->BlocksToLoad[i];
     unsigned int level;
     unsigned int dataIdx;
@@ -374,7 +382,12 @@ void vtkAMRSliceFilter::GetAMRSliceInPlane(
   vtkTimerLog::MarkEndEvent("AMRSlice::GetAMRSliceInPlane");
 
   vtkTimerLog::MarkStartEvent("AMRSlice::Generate Blanking");
-  vtkParallelAMRUtilities::BlankCells(out, this->Controller);
+
+  // Skipping BlankCells incase out is empty
+  if (!this->CheckAbort())
+  {
+    vtkParallelAMRUtilities::BlankCells(out, this->Controller);
+  }
   vtkTimerLog::MarkEndEvent("AMRSlice::Generate Blanking");
 }
 
@@ -457,7 +470,7 @@ void vtkAMRSliceFilter::GetSliceCellData(vtkUniformGrid* slice, vtkUniformGrid* 
     vtkUnsignedCharArray* uca = vtkArrayDownCast<vtkUnsignedCharArray>(array);
     if (uca != nullptr && uca == slice->GetCellGhostArray())
     {
-      // initiallize the ghost array
+      // initialize the ghost array
       memset(uca->WritePointer(0, numCells), 0, numCells);
     }
     array->Delete();
@@ -573,7 +586,7 @@ int vtkAMRSliceFilter::RequestUpdateExtent(vtkInformation*, vtkInformationVector
   // Send upstream request for higher resolution
   if (!this->BlocksToLoad.empty())
   {
-    inInfo->Set(vtkCompositeDataPipeline::UPDATE_COMPOSITE_INDICES(), &this->BlocksToLoad[0],
+    inInfo->Set(vtkCompositeDataPipeline::UPDATE_COMPOSITE_INDICES(), this->BlocksToLoad.data(),
       static_cast<int>(this->BlocksToLoad.size()));
   }
   return 1;
@@ -605,7 +618,7 @@ int vtkAMRSliceFilter::RequestData(vtkInformation* vtkNotUsed(request),
 
   if (this->IsAMRData2D(inputAMR))
   {
-    outputAMR->ShallowCopy(inputAMR);
+    outputAMR->CompositeShallowCopy(inputAMR);
     return 1;
   }
 
@@ -620,3 +633,4 @@ int vtkAMRSliceFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkTimerLog::MarkEndEvent(eventName.c_str());
   return 1;
 }
+VTK_ABI_NAMESPACE_END

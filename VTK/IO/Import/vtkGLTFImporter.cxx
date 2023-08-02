@@ -30,6 +30,7 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 #include "vtkPolyDataMapper.h"
+#include "vtkPolyDataNormals.h"
 #include "vtkPolyDataTangents.h"
 #include "vtkProperty.h"
 #include "vtkRenderer.h"
@@ -44,6 +45,7 @@
 #include <array>
 #include <stack>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGLTFImporter);
 
 namespace
@@ -459,7 +461,19 @@ void vtkGLTFImporter::ImportActors(vtkRenderer* renderer)
         {
           // Generate tangents
           vtkNew<vtkPolyDataTangents> tangents;
-          tangents->SetInputData(primitive.Geometry);
+
+          if (pointData->GetNormals() == nullptr)
+          {
+            // Generate normals first
+            vtkNew<vtkPolyDataNormals> normals;
+            normals->SetInputData(primitive.Geometry);
+            tangents->SetInputConnection(normals->GetOutputPort());
+          }
+          else
+          {
+            tangents->SetInputData(primitive.Geometry);
+          }
+
           tangents->Update();
           mapper->SetInputConnection(tangents->GetOutputPort(0));
         }
@@ -839,3 +853,4 @@ vtkSmartPointer<vtkCamera> vtkGLTFImporter::GetCamera(unsigned int id)
   }
   return it->second;
 }
+VTK_ABI_NAMESPACE_END

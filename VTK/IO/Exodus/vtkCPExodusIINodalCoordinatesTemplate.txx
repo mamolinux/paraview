@@ -22,6 +22,7 @@
 
 //------------------------------------------------------------------------------
 // Can't use vtkStandardNewMacro with a template.
+VTK_ABI_NAMESPACE_BEGIN
 template <class Scalar>
 vtkCPExodusIINodalCoordinatesTemplate<Scalar>* vtkCPExodusIINodalCoordinatesTemplate<Scalar>::New()
 {
@@ -330,6 +331,15 @@ void vtkCPExodusIINodalCoordinatesTemplate<Scalar>::InsertTuples(
 
 //------------------------------------------------------------------------------
 template <class Scalar>
+void vtkCPExodusIINodalCoordinatesTemplate<Scalar>::InsertTuplesStartingAt(
+  vtkIdType, vtkIdList*, vtkAbstractArray*)
+{
+  vtkErrorMacro("Read only container.");
+  return;
+}
+
+//------------------------------------------------------------------------------
+template <class Scalar>
 void vtkCPExodusIINodalCoordinatesTemplate<Scalar>::InsertTuples(
   vtkIdType, vtkIdType, vtkIdType, vtkAbstractArray*)
 {
@@ -534,3 +544,4 @@ vtkIdType vtkCPExodusIINodalCoordinatesTemplate<Scalar>::Lookup(const Scalar& va
   }
   return -1;
 }
+VTK_ABI_NAMESPACE_END

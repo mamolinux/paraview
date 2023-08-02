@@ -41,6 +41,7 @@
 #include "vtkUnsignedShortArray.h"
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGridSynchronizedTemplates3D);
 
 //------------------------------------------------------------------------------
@@ -321,35 +322,38 @@ void ComputeGridPointGradient(
 
 //------------------------------------------------------------------------------
 #define VTK_CSP3PA(i2, j2, k2, s, p, grad, norm)                                                   \
-  if (NeedGradients)                                                                               \
+  do                                                                                               \
   {                                                                                                \
-    if (!g0)                                                                                       \
+    if (NeedGradients)                                                                             \
     {                                                                                              \
-      ComputeGridPointGradient(i, j, k, inExt, incY, incZ, s0, p0, n0);                            \
-      g0 = 1;                                                                                      \
+      if (!g0)                                                                                     \
+      {                                                                                            \
+        ComputeGridPointGradient(i, j, k, inExt, incY, incZ, s0, p0, n0);                          \
+        g0 = 1;                                                                                    \
+      }                                                                                            \
+      ComputeGridPointGradient(i2, j2, k2, inExt, incY, incZ, s, p, n1);                           \
+      for (jj = 0; jj < 3; jj++)                                                                   \
+      {                                                                                            \
+        grad[jj] = n0[jj] + t * (n1[jj] - n0[jj]);                                                 \
+      }                                                                                            \
+      if (ComputeGradients)                                                                        \
+      {                                                                                            \
+        newGradients->InsertNextTuple(grad);                                                       \
+      }                                                                                            \
+      if (ComputeNormals)                                                                          \
+      {                                                                                            \
+        norm[0] = -grad[0];                                                                        \
+        norm[1] = -grad[1];                                                                        \
+        norm[2] = -grad[2];                                                                        \
+        vtkMath::Normalize(norm);                                                                  \
+        newNormals->InsertNextTuple(norm);                                                         \
+      }                                                                                            \
     }                                                                                              \
-    ComputeGridPointGradient(i2, j2, k2, inExt, incY, incZ, s, p, n1);                             \
-    for (jj = 0; jj < 3; jj++)                                                                     \
+    if (ComputeScalars)                                                                            \
     {                                                                                              \
-      grad[jj] = n0[jj] + t * (n1[jj] - n0[jj]);                                                   \
+      newScalars->InsertNextTuple(&value);                                                         \
     }                                                                                              \
-    if (ComputeGradients)                                                                          \
-    {                                                                                              \
-      newGradients->InsertNextTuple(grad);                                                         \
-    }                                                                                              \
-    if (ComputeNormals)                                                                            \
-    {                                                                                              \
-      norm[0] = -grad[0];                                                                          \
-      norm[1] = -grad[1];                                                                          \
-      norm[2] = -grad[2];                                                                          \
-      vtkMath::Normalize(norm);                                                                    \
-      newNormals->InsertNextTuple(norm);                                                           \
-    }                                                                                              \
-  }                                                                                                \
-  if (ComputeScalars)                                                                              \
-  {                                                                                                \
-    newScalars->InsertNextTuple(&value);                                                           \
-  }
+  } while (false)
 
 namespace
 {
@@ -387,7 +391,7 @@ public:
       case CELLS:
         return !(this->InputCellGhostArray[id] & this->MASKED_CELL_VALUE);
       case POINTS:
-        return this->InputStructuredGrid->IsCellVisible(id) ? true : false;
+        return this->InputStructuredGrid->IsCellVisible(id);
       case NONE:
       default:
         return true;
@@ -462,6 +466,7 @@ void ContourGrid(vtkGridSynchronizedTemplates3D* self, int* exExt, T* scalars,
   vtkFloatArray* newGradients = nullptr;
   vtkPolygonBuilder polyBuilder;
   vtkSmartPointer<vtkIdListCollection> polys = vtkSmartPointer<vtkIdListCollection>::New();
+  bool abort = false;
 
   if (ComputeScalars)
   {
@@ -527,7 +532,7 @@ void ContourGrid(vtkGridSynchronizedTemplates3D* self, int* exExt, T* scalars,
   //      exExt[0], exExt[1], exExt[2], exExt[3], exExt[4], exExt[5]);
 
   // for each contour
-  for (vidx = 0; vidx < numContours; vidx++)
+  for (vidx = 0; vidx < numContours && !abort; vidx++)
   {
     value = values[vidx];
     //  skip any slices which are overlap for computing gradients.
@@ -537,7 +542,7 @@ void ContourGrid(vtkGridSynchronizedTemplates3D* self, int* exExt, T* scalars,
     s2 = inPtrZ;
 
     //==================================================================
-    for (k = ZMin; k <= ZMax; k++)
+    for (k = ZMin; k <= ZMax && !abort; k++)
     {
       // swap the buffers
       if (k % 2)
@@ -561,7 +566,7 @@ void ContourGrid(vtkGridSynchronizedTemplates3D* self, int* exExt, T* scalars,
 
       inPtPtrY = inPtPtrZ;
       inPtrY = inPtrZ;
-      for (j = YMin; j <= YMax; j++)
+      for (j = YMin; j <= YMax && !abort; j++)
       {
         // Should not impact performance here/
         edgePtId = (j - inExt[2]) * incY + (k - inExt[4]) * incZ;
@@ -579,6 +584,11 @@ void ContourGrid(vtkGridSynchronizedTemplates3D* self, int* exExt, T* scalars,
         // inCellId is ised to keep track of ids for copying cell attributes.
         for (i = XMin; i <= XMax; i++, inCellId++)
         {
+          if (self->CheckAbort())
+          {
+            abort = true;
+            break;
+          }
           p0 = p1;
           s0 = s1;
           v0 = v1;
@@ -991,3 +1001,4 @@ int vtkGridSynchronizedTemplates3D::RequestData(vtkInformation* vtkNotUsed(reque
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

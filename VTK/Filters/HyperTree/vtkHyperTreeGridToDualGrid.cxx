@@ -29,6 +29,7 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkPoints.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridToDualGrid);
 
 static const unsigned int CornerNeighborCursorsTable3D0[8] = { 0, 1, 3, 4, 9, 10, 12, 13 };
@@ -118,7 +119,7 @@ int vtkHyperTreeGridToDualGrid::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObj
   // entre les noeuds de l'HTG et ces points du maillage dual.
   // En effet, si l'on definit un GlobalIndex ou un IndexStart specifique
   // cette ecriture simpliste ne fonctionnait plus... tableau trop petit
-  // car GetGlobalIndex retourne une valeur > this->GetNumberOfVertices().
+  // car GetGlobalIndex retourne une valeur > this->GetNumberOfCells().
   this->Points->SetNumberOfPoints(input->GetGlobalNodeIndexMax() + 1);
 
   // TODO: find out why we get some uninitialized point coords instead
@@ -165,6 +166,10 @@ int vtkHyperTreeGridToDualGrid::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObj
   vtkNew<vtkHyperTreeGridNonOrientedMooreSuperCursor> cursor;
   while (it.GetNextTree(index))
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     // Initialize new Moore cursor at root of current tree
     input->InitializeNonOrientedMooreSuperCursor(cursor, index);
     // Convert hyper tree into unstructured mesh recursively
@@ -187,12 +192,12 @@ int vtkHyperTreeGridToDualGrid::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObj
     {
       double pt[3];
 
-      assert(_it->first < input->GetNumberOfVertices());
+      assert(_it->first < input->GetNumberOfCells());
       this->Points->GetPoint(_it->first, pt);
 
       pt[d] += _it->second;
 
-      assert(_it->first < input->GetNumberOfVertices());
+      assert(_it->first < input->GetNumberOfCells());
       this->Points->SetPoint(_it->first, pt);
     } // it
     this->PointShifts[d].clear();
@@ -252,6 +257,10 @@ void vtkHyperTreeGridToDualGrid::TraverseDualRecursively(
     int numChildren = input->GetNumberOfChildren();
     for (int child = 0; child < numChildren; ++child)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       cursor->ToChild(child);
       // Recurse
       this->TraverseDualRecursively(cursor, input);
@@ -284,13 +293,11 @@ void vtkHyperTreeGridToDualGrid::GenerateDualCornerFromLeaf1D(
   {
     // Move to left corner
     pt[input->GetOrientation()] -= .5 * cursor->GetSize()[input->GetOrientation()];
-    ;
   }
   if (!cursorR->HasTree())
   {
     // Move to right corner
     pt[input->GetOrientation()] += .5 * cursor->GetSize()[input->GetOrientation()];
-    ;
   }
 
   // Retrieve global index of center cursor
@@ -589,6 +596,10 @@ void vtkHyperTreeGridToDualGrid::TraverseDualRecursively(
     int numChildren = input->GetNumberOfChildren();
     for (int child = 0; child < numChildren; ++child)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       cursor->ToChild(child);
       // Recurse
       this->TraverseDualRecursively(cursor, mask, input);
@@ -1004,7 +1015,7 @@ void vtkHyperTreeGridToDualGrid::GenerateDualCornerFromLeaf2D(
   vtkIdType id = cursor->GetGlobalNodeIndex();
 
   // Insert dual point at center of leaf cell
-  assert(id < input->GetNumberOfVertices());
+  assert(id < input->GetNumberOfCells());
   this->Points->SetPoint(id, pt);
 
   // If cell is masked, terminate recursion, no dual cell will be generated
@@ -1310,3 +1321,4 @@ void vtkHyperTreeGridToDualGrid::GenerateDualCornerFromLeaf3D(
     } // if ( owner )
   }   // c
 }
+VTK_ABI_NAMESPACE_END

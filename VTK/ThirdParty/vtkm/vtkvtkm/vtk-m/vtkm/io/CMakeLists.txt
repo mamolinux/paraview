@@ -48,18 +48,15 @@ set(sources
   ImageWriterBase.cxx
   ImageWriterPNG.cxx
   ImageWriterPNM.cxx
+  PixelTypes.cxx
   VTKDataSetReader.cxx
+  VTKDataSetReaderBase.cxx
   VTKDataSetWriter.cxx
   VTKPolyDataReader.cxx
+  VTKRectilinearGridReader.cxx
   VTKStructuredGridReader.cxx
   VTKStructuredPointsReader.cxx
   VTKUnstructuredGridReader.cxx
-  )
-
-# These files use ArrayCopy which uses a WorkletMapField thus are required to be device_sources
-set(device_sources
-  VTKDataSetReaderBase.cxx
-  VTKRectilinearGridReader.cxx
   )
 
 if (VTKm_ENABLE_HDF5_IO)
@@ -86,6 +83,7 @@ vtkm_library(
   TEMPLATE_SOURCES ${template_sources}
 )
 
+# CMAKE 3.12 does not know about PRIVATE TARGET_OBJECTS
 target_link_libraries(vtkm_io PUBLIC vtkm_cont PRIVATE vtkm_lodepng)
 if (VTKm_ENABLE_HDF5_IO)
   target_include_directories(vtkm_io PRIVATE $<BUILD_INTERFACE:${HDF5_INCLUDE_DIR}>)

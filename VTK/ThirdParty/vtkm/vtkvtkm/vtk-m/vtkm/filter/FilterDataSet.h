@@ -13,7 +13,6 @@
 
 #include <vtkm/cont/CoordinateSystem.h>
 #include <vtkm/cont/DataSet.h>
-#include <vtkm/cont/DynamicCellSet.h>
 #include <vtkm/cont/Field.h>
 #include <vtkm/cont/PartitionedDataSet.h>
 
@@ -25,8 +24,10 @@ namespace vtkm
 namespace filter
 {
 
+VTKM_DEPRECATED_SUPPRESS_BEGIN
 template <class Derived>
-class FilterDataSet : public vtkm::filter::Filter<Derived>
+class VTKM_DEPRECATED(1.9, "Use vtkm::filter::NewFilter.") FilterDataSet
+  : public vtkm::filter::Filter<Derived>
 {
 public:
   VTKM_CONT
@@ -44,10 +45,10 @@ public:
   /// These are provided to satisfy the Filter API requirements.
 
   //From the field we can extract the association component
-  // Association::ANY -> unable to map
-  // Association::WHOLE_MESH -> (I think this is points)
-  // Association::POINTS -> map using point mapping
-  // Association::CELL_SET -> how do we map this?
+  // Association::Any -> unable to map
+  // Association::WholeDataSet -> (I think this is points)
+  // Association::Points -> map using point mapping
+  // Association::Cells -> how do we map this?
   template <typename DerivedPolicy>
   VTKM_CONT bool MapFieldOntoOutput(vtkm::cont::DataSet& result,
                                     const vtkm::cont::Field& field,
@@ -68,6 +69,7 @@ private:
 
   friend class vtkm::filter::Filter<Derived>;
 };
+VTKM_DEPRECATED_SUPPRESS_END
 }
 } // namespace vtkm::filter
 

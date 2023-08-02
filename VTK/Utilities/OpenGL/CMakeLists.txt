@@ -9,7 +9,7 @@ else ()
       set(use_legacy OFF)
     endif ()
   else ()
-    # Without the policy, only legacy is availale.
+    # Without the policy, only legacy is available.
     set(use_legacy ON)
   endif ()
 endif ()
@@ -45,7 +45,7 @@ if (VTK_OPENGL_HAS_EGL)
   list(APPEND opengl_targets OpenGL::EGL)
 endif ()
 
-if (VTK_OPENGL_HAS_OSMESA AND NOT VTK_CAN_DO_ONSCREEN)
+if (VTK_OPENGL_HAS_OSMESA AND NOT vtk_can_do_onscreen)
   vtk_module_third_party_external(
     PACKAGE OSMesa
     TARGETS OSMesa::OSMesa)
@@ -74,9 +74,9 @@ else ()
       "expected and it was not found. Please install GLVND libraries.")
   endif ()
 
-  if (TARGET OpenGL::OpenGL)
+  if (TARGET OpenGL::OpenGL AND NOT use_legacy)
     set(opengl_preference "GLVND")
-  elseif (UNIX AND TARGET OpenGL::GL)
+  elseif (UNIX AND TARGET OpenGL::GL AND use_legacy)
     set(opengl_preference "LEGACY")
   else ()
     set(opengl_preference "")

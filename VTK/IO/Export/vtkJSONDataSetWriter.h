@@ -44,6 +44,7 @@
 
 #include <string> // std::string used as parameters in a few methods
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkDataArray;
 class vtkDataSetAttributes;
@@ -103,7 +104,7 @@ public:
 
   ///@{
   /**
-   * For backwards compatiblity, this static method writes a data array's
+   * For backwards compatibility, this static method writes a data array's
    * contents directly to a file.
    */
   static bool WriteArrayAsRAW(vtkDataArray*, VTK_FILEPATH const char* filePath);
@@ -152,4 +153,5 @@ private:
   void operator=(const vtkJSONDataSetWriter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

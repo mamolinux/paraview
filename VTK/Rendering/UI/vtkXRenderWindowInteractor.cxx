@@ -43,6 +43,7 @@
 #include <set>
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXRenderWindowInteractor);
 
 template <int EventType>
@@ -203,7 +204,6 @@ void vtkXRenderWindowInteractor::TerminateApp()
 
   XSendEvent(client.display, client.window, True, NoEventMask, reinterpret_cast<XEvent*>(&client));
   XFlush(client.display);
-  this->RenderWindow->Finalize();
 }
 
 void vtkXRenderWindowInteractor::ProcessEvents()
@@ -219,6 +219,7 @@ void vtkXRenderWindowInteractor::ProcessEvents()
   minTv.tv_usec = 1000;
   XEvent event;
 
+  rwiFileDescriptors.reserve(vtkXRenderWindowInteractorInternals::Instances.size());
   for (auto rwi : vtkXRenderWindowInteractorInternals::Instances)
   {
     rwiFileDescriptors.push_back(ConnectionNumber(rwi->DisplayId));
@@ -257,6 +258,10 @@ void vtkXRenderWindowInteractor::ProcessEvents()
         XNextEvent((*rwi)->DisplayId, &event);
         (*rwi)->DispatchEvent(&event);
       }
+
+      // Finalize the rwi
+      (*rwi)->Finalize();
+
       // Adjust the file descriptors vector
       int rwiPosition = std::distance(vtkXRenderWindowInteractorInternals::Instances.begin(), rwi);
       rwi = vtkXRenderWindowInteractorInternals::Instances.erase(rwi);
@@ -328,6 +333,7 @@ void vtkXRenderWindowInteractor::Initialize()
   {
     vtkDebugMacro("opening display");
     this->DisplayId = XOpenDisplay(nullptr);
+    this->OwnDisplay = true;
     vtkDebugMacro("opened display");
     ren->SetDisplayId(this->DisplayId);
   }
@@ -355,6 +361,29 @@ void vtkXRenderWindowInteractor::Initialize()
   this->Enable();
   this->Size[0] = size[0];
   this->Size[1] = size[1];
+}
+
+void vtkXRenderWindowInteractor::Finalize()
+{
+  if (this->RenderWindow)
+  {
+    // Finalize the window
+    this->RenderWindow->Finalize();
+  }
+
+  // if we create the display, we'll delete it
+  if (this->OwnDisplay && this->DisplayId)
+  {
+    XCloseDisplay(this->DisplayId);
+  }
+
+  // disconnect from the display, even if we didn't own it
+  this->DisplayId = nullptr;
+  this->OwnDisplay = false;
+
+  // revert to uninitialized state
+  this->Initialized = false;
+  this->Enabled = false;
 }
 
 //------------------------------------------------------------------------------
@@ -438,8 +467,8 @@ void vtkXRenderWindowInteractor::UpdateSizeNoXResize(int x, int y)
   {
     this->Size[0] = x;
     this->Size[1] = y;
-    // static_cast<vtkXOpenGLRenderWindow*>(this->RenderWindow)->SetSizeNoXResize(x, y);
-    this->RenderWindow->SetSize(x, y);
+    // change the ivars but don't resize the X window
+    this->RenderWindow->vtkRenderWindow::SetSize(x, y);
   }
 }
 
@@ -668,13 +697,11 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
       int ctrl = ((reinterpret_cast<XButtonEvent*>(event))->state & ControlMask) ? 1 : 0;
       int shift = ((reinterpret_cast<XButtonEvent*>(event))->state & ShiftMask) ? 1 : 0;
       int alt = ((reinterpret_cast<XButtonEvent*>(event))->state & Mod1Mask) ? 1 : 0;
-      vtkKeySym ks;
-      static char buffer[20];
-      buffer[0] = '\0';
-      XLookupString(reinterpret_cast<XKeyEvent*>(event), buffer, 20, &ks, nullptr);
+      vtkKeySym keySym = XLookupKeysym(reinterpret_cast<XKeyEvent*>(event), 0);
+      char keyCode = keySym < 128 ? static_cast<char>(keySym) : 0;
       xp = (reinterpret_cast<XKeyEvent*>(event))->x;
       yp = (reinterpret_cast<XKeyEvent*>(event))->y;
-      this->SetEventInformationFlipY(xp, yp, ctrl, shift, buffer[0], 1, XKeysymToString(ks));
+      this->SetEventInformationFlipY(xp, yp, ctrl, shift, keyCode, 1, XKeysymToString(keySym));
       this->SetAltKey(alt);
       this->InvokeEvent(vtkCommand::KeyPressEvent, nullptr);
       this->InvokeEvent(vtkCommand::CharEvent, nullptr);
@@ -690,13 +717,11 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
       int ctrl = ((reinterpret_cast<XButtonEvent*>(event))->state & ControlMask) ? 1 : 0;
       int shift = ((reinterpret_cast<XButtonEvent*>(event))->state & ShiftMask) ? 1 : 0;
       int alt = ((reinterpret_cast<XButtonEvent*>(event))->state & Mod1Mask) ? 1 : 0;
-      vtkKeySym ks;
-      static char buffer[20];
-      buffer[0] = '\0';
-      XLookupString(reinterpret_cast<XKeyEvent*>(event), buffer, 20, &ks, nullptr);
+      vtkKeySym keySym = XLookupKeysym(reinterpret_cast<XKeyEvent*>(event), 0);
+      char keyCode = keySym < 128 ? static_cast<char>(keySym) : 0;
       xp = (reinterpret_cast<XKeyEvent*>(event))->x;
       yp = (reinterpret_cast<XKeyEvent*>(event))->y;
-      this->SetEventInformationFlipY(xp, yp, ctrl, shift, buffer[0], 1, XKeysymToString(ks));
+      this->SetEventInformationFlipY(xp, yp, ctrl, shift, keyCode, 1, XKeysymToString(keySym));
       this->SetAltKey(alt);
       this->InvokeEvent(vtkCommand::KeyReleaseEvent, nullptr);
     }
@@ -775,7 +800,7 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
       this->InvokeEvent(vtkCommand::DropFilesEvent, filePaths);
       XFree(data);
 
-      // Inform the source the the drag and drop operation was sucessfull
+      // Inform the source the the drag and drop operation was successful
       XEvent reply;
       memset(&reply, 0, sizeof(reply));
 
@@ -832,7 +857,7 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
 
         // Check one of these format is an URI list
         // Which is the only supported format
-        for (int i = 0; i < count; i++)
+        for (unsigned long i = 0; i < count; i++)
         {
           if (formats[i] == this->XdndURIListAtom)
           {
@@ -850,7 +875,7 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
       if (event->xclient.message_type == this->XdndPositionAtom)
       {
         // Drag and drop event inside the window
-        if (this->XdndSource != event->xclient.data.l[0])
+        if (this->XdndSource != static_cast<Window>(event->xclient.data.l[0]))
         {
           vtkWarningMacro("Only one dnd action at a time is supported");
           return;
@@ -891,7 +916,7 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
       else if (event->xclient.message_type == this->XdndDropAtom)
       {
         // Item dropped in the window
-        if (this->XdndSource != event->xclient.data.l[0])
+        if (this->XdndSource != static_cast<Window>(event->xclient.data.l[0]))
         {
           vtkWarningMacro("Only one dnd action at a time is supported");
           return;
@@ -911,7 +936,6 @@ void vtkXRenderWindowInteractor::DispatchEvent(XEvent* event)
 
           reply.type = ClientMessage;
           reply.xclient.window = this->XdndSource;
-          ;
           reply.xclient.message_type = this->XdndFinishedAtom;
           reply.xclient.format = 32;
           reply.xclient.data.l[0] = this->WindowId;
@@ -955,3 +979,4 @@ void vtkXRenderWindowInteractor::GetMousePosition(int* x, int* y)
 // {
 //   vtkXRenderWindowInteractorCallback(w, client_data, event, ctd);
 // }
+VTK_ABI_NAMESPACE_END

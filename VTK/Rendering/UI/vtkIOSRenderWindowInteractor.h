@@ -32,6 +32,7 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderingUIModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGUI_EXPORT vtkIOSRenderWindowInteractor : public vtkRenderWindowInteractor
 {
 public:
@@ -65,7 +66,7 @@ public:
   /**
    * IOS specific application terminate, calls ClassExitMethod then
    * calls PostQuitMessage(0) to terminate app. An application can Specify
-   * ExitMethod for alternative behaviour (i.e. suppresion of keyboard exit)
+   * ExitMethod for alternative behaviour (i.e. suppression of keyboard exit)
    */
   void TerminateApp() override;
 
@@ -149,4 +150,5 @@ private:
   void* IOSManager; // Really an NSMutableDictionary*
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

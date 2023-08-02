@@ -6,11 +6,32 @@ if (NOT (DEFINED vtk_cmake_dir AND
     "vtkInstallCMakePackage is missing input variables.")
 endif ()
 
-set(vtk_all_components)
-foreach (vtk_module IN LISTS vtk_modules)
-  string(REPLACE "VTK::" "" vtk_component "${vtk_module}")
-  list(APPEND vtk_all_components
-    "${vtk_component}")
+set(vtk_has_catalyst 0)
+set(vtk_catalyst_directory "")
+if (TARGET VTK::catalyst-vtk)
+  set(vtk_has_catalyst 1)
+  get_property(vtk_catalyst_directory GLOBAL
+    PROPERTY vtk_catalyst_directory)
+endif ()
+
+string(REPLACE "VTK::" "" vtk_all_components "${vtk_modules}")
+# Components that are not modules.
+set(_vtk_non_module_components
+  WrapHierarchy
+
+  vtkpython
+  pvtkpython
+  WrapPython
+  WrapPythonInit
+
+  vtkjava
+  ParseJava
+  WrapJava)
+foreach (_vtk_non_module_component IN LISTS _vtk_non_module_components)
+  if (TARGET "VTK::${_vtk_non_module_component}")
+    list(APPEND vtk_all_components
+      "${_vtk_non_module_component}")
+  endif ()
 endforeach ()
 
 if (TARGET "VTK::vtkm")
@@ -71,6 +92,7 @@ configure_file(
 
 set(vtk_cmake_module_files
   Finddouble-conversion.cmake
+  FindDirectX.cmake
   FindEigen3.cmake
   FindEXPAT.cmake
   FindExprTk.cmake
@@ -86,6 +108,7 @@ set(vtk_cmake_module_files
   FindLibXml2.cmake
   FindLZ4.cmake
   FindLZMA.cmake
+  FindMEMKIND.cmake
   Findmpi4py.cmake
   FindMySQL.cmake
   FindNetCDF.cmake
@@ -94,6 +117,7 @@ set(vtk_cmake_module_files
   FindOpenSlide.cmake
   FindOpenVR.cmake
   FindOpenXR.cmake
+  FindOpenXRRemoting.cmake
   FindOSMesa.cmake
   FindPEGTL.cmake
   FindSDL2.cmake
@@ -101,6 +125,8 @@ set(vtk_cmake_module_files
   FindTHEORA.cmake
   Findutf8cpp.cmake
   FindCGNS.cmake
+  FindzSpace.cmake
+  FindzSpaceCompat.cmake
 
   vtkCMakeBackports.cmake
   vtkDetectLibraryType.cmake
@@ -124,9 +150,6 @@ set(vtk_cmake_module_files
 set(vtk_cmake_patch_files
   patches/3.13/FindZLIB.cmake
   patches/3.16/FindPostgreSQL.cmake
-  patches/3.18/FindPython/Support.cmake
-  patches/3.18/FindPython2.cmake
-  patches/3.18/FindPython3.cmake
   patches/3.19/FindJPEG.cmake
   patches/3.19/FindLibArchive.cmake
   patches/3.19/FindSQLite3.cmake
@@ -139,6 +162,9 @@ set(vtk_cmake_patch_files
   patches/3.22/FindMPI/test_mpi.c
   patches/3.22/FindMPI/test_mpi.f90.in
   patches/3.22/FindMPI.cmake
+  patches/3.23/FindPython/Support.cmake
+  patches/3.23/FindPython2.cmake
+  patches/3.23/FindPython3.cmake
   patches/99/FindHDF5.cmake
   patches/99/FindOpenGL.cmake)
 

@@ -13,9 +13,6 @@
 
 =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warning for this class
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkDIYDataExchanger.h"
 
 #include "vtkDIYUtilities.h"
@@ -38,6 +35,7 @@
 
 #include <functional>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDIYDataExchanger);
 vtkCxxSetObjectMacro(vtkDIYDataExchanger, Controller, vtkMultiProcessController);
 //------------------------------------------------------------------------------
@@ -189,3 +187,4 @@ void vtkDIYDataExchanger::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Controller: " << this->Controller << endl;
 }
+VTK_ABI_NAMESPACE_END

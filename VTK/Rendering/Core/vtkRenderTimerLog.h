@@ -77,6 +77,7 @@
     (void)identifier; /* Prevent set-but-not-used var warnings */                                  \
   } while (false)     /* Do-while loop prevents duplicate semicolon warnings */
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGCORE_EXPORT vtkRenderTimerLog : public vtkObject
 {
 public:
@@ -166,7 +167,7 @@ public:
    * Returns true if stream timings are implemented for the current graphics
    * backend.
    */
-  virtual bool IsSupported();
+  virtual bool IsSupported() VTK_FUTURE_CONST;
 
   /**
    * Call to mark the start of a new frame, or the end of an old one. Does
@@ -221,7 +222,7 @@ protected:
   vtkRenderTimerLog();
   ~vtkRenderTimerLog() override;
 
-  bool LoggingEnabled;
+  mutable bool LoggingEnabled;
   unsigned int FrameLimit;
 
 private:
@@ -229,4 +230,5 @@ private:
   void operator=(const vtkRenderTimerLog&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkRenderTimerLog_h

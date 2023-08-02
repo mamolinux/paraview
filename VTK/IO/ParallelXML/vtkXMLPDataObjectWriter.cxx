@@ -25,6 +25,7 @@
 
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkXMLPDataObjectWriter, Controller, vtkMultiProcessController);
 //------------------------------------------------------------------------------
 vtkXMLPDataObjectWriter::vtkXMLPDataObjectWriter()
@@ -143,7 +144,7 @@ int vtkXMLPDataObjectWriter::RequestUpdateExtent(vtkInformation* vtkNotUsed(requ
 //------------------------------------------------------------------------------
 int vtkXMLPDataObjectWriter::WriteInternal()
 {
-  bool beginning = this->ContinuingExecution == false;
+  bool beginning = !this->ContinuingExecution;
   bool end = true;
 
   this->ContinuingExecution = false;
@@ -200,7 +201,7 @@ int vtkXMLPDataObjectWriter::WriteInternal()
     }
   }
 
-  if (end == false)
+  if (!end)
   {
     this->CurrentPiece++;
     assert(this->CurrentPiece <= this->EndPiece);
@@ -380,3 +381,4 @@ void vtkXMLPDataObjectWriter::SetupPieceFileNameExtension()
 {
   delete[] this->PieceFileNameExtension;
 }
+VTK_ABI_NAMESPACE_END

@@ -26,6 +26,7 @@
 #include "vtkIOH5RageModule.h" // For export macro
 #include "vtkImageAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCallbackCommand;
 class vtkDataArraySelection;
 class vtkMultiProcessController;
@@ -99,6 +100,7 @@ protected:
   int CurrentTimeStep; // Time currently displayed
 
   // Controls initializing and querying MPI
+  void SetController(vtkMultiProcessController*);
   vtkMultiProcessController* Controller;
 
   // Selected field of interest
@@ -120,4 +122,5 @@ private:
   void operator=(const vtkH5RageReader&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

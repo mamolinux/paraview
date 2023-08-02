@@ -31,10 +31,10 @@
 #include "vtkmlib/ArrayConverters.h"
 #include "vtkmlib/DataSetConverters.h"
 
-#include "vtkmFilterPolicy.h"
+#include <vtkm/filter/field_transform/CylindricalCoordinateTransform.h>
+#include <vtkm/filter/field_transform/SphericalCoordinateTransform.h>
 
-#include <vtkm/filter/CoordinateSystemTransform.h>
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmCoordinateSystemTransform);
 
 //------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ int vtkmCoordinateSystemTransform::RequestData(
     if (this->TransformType == TransformTypes::CarToCyl ||
       this->TransformType == TransformTypes::CylToCar)
     { // Cylindrical coordinate transform
-      vtkm::filter::CylindricalCoordinateTransform cylindricalCT;
+      vtkm::filter::field_transform::CylindricalCoordinateTransform cylindricalCT;
       cylindricalCT.SetUseCoordinateSystemAsField(true);
       (this->TransformType == TransformTypes::CarToCyl) ? cylindricalCT.SetCartesianToCylindrical()
                                                         : cylindricalCT.SetCylindricalToCartesian();
@@ -169,7 +169,7 @@ int vtkmCoordinateSystemTransform::RequestData(
     }
     else
     { // Spherical coordinate system
-      vtkm::filter::SphericalCoordinateTransform sphericalCT;
+      vtkm::filter::field_transform::SphericalCoordinateTransform sphericalCT;
       sphericalCT.SetUseCoordinateSystemAsField(true);
       (this->TransformType == TransformTypes::CarToSph) ? sphericalCT.SetCartesianToSpherical()
                                                         : sphericalCT.SetSphericalToCartesian();
@@ -203,3 +203,4 @@ void vtkmCoordinateSystemTransform::PrintSelf(std::ostream& os, vtkIndent indent
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

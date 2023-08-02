@@ -44,6 +44,7 @@
 
 #include <string> // For string parameter
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSetAttributes;
 class vtkPolyData;
 class vtkScalarsToColors;
@@ -234,6 +235,7 @@ protected:
   void WriteData() override;
   vtkSmartPointer<vtkUnsignedCharArray> GetColors(vtkIdType num, vtkDataSetAttributes* dsa);
   const float* GetTextureCoordinates(vtkIdType num, vtkDataSetAttributes* dsa);
+  const float* GetNormals(vtkIdType num, vtkDataSetAttributes* dsa);
 
   int DataByteOrder;
   char* ArrayName;
@@ -266,4 +268,5 @@ private:
   void operator=(const vtkPLYWriter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

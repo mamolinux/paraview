@@ -38,6 +38,7 @@
 #include "vtkMapper2D.h"
 #include "vtkRenderingLabelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCoordinate;
 class vtkLabelRenderStrategy;
 class vtkSelectVisiblePoints;
@@ -78,15 +79,6 @@ public:
    */
   vtkSetMacro(IteratorType, int);
   vtkGetMacro(IteratorType, int);
-  ///@}
-
-  ///@{
-  /**
-   * Set whether, or not, to use unicode strings.
-   */
-  vtkSetMacro(UseUnicodeStrings, bool);
-  vtkGetMacro(UseUnicodeStrings, bool);
-  vtkBooleanMacro(UseUnicodeStrings, bool);
   ///@}
 
   ///@{
@@ -234,7 +226,6 @@ protected:
   bool PositionsAsNormals;
   bool GeneratePerturbedLabelSpokes;
   bool UseDepthBuffer;
-  bool UseUnicodeStrings;
   bool PlaceAllLabels;
   bool OutputTraversedBounds;
 
@@ -256,4 +247,5 @@ private:
   void operator=(const vtkLabelPlacementMapper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

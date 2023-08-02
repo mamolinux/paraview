@@ -34,6 +34,7 @@
 
 #include "vtkFiltersSourcesModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPlanes;
 
 class VTKFILTERSSOURCES_EXPORT vtkFrustumSource : public vtkPolyDataAlgorithm
@@ -70,7 +71,7 @@ public:
 
   ///@{
   /**
-   * Length of the extra lines. This a stricly positive value.
+   * Length of the extra lines. This a strictly positive value.
    * Initial value is 1.0.
    */
   vtkGetMacro(LinesLength, double);
@@ -118,4 +119,5 @@ private:
   void operator=(const vtkFrustumSource&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -1,20 +1,22 @@
-// Copyright(C) 1999-2020 National Technology & Engineering Solutions
+// Copyright(C) 1999-2022 National Technology & Engineering Solutions
 // of Sandia, LLC (NTESS).  Under the terms of Contract DE-NA0003525 with
 // NTESS, the U.S. Government retains certain rights in this software.
 //
 // See packages/seacas/LICENSE for details
 
-#ifndef IOSS_Ioss_NodeBlock_h
-#define IOSS_Ioss_NodeBlock_h
+#pragma once
+
+#include "ioss_export.h"
 
 #include "vtk_ioss_mangle.h"
 
-#include "Ioss_EntityType.h" // for EntityType, etc
-#include "Ioss_Property.h"   // for Property
+#include <Ioss_BoundingBox.h>
 #include <Ioss_EntityBlock.h>
-#include <cstddef> // for size_t
-#include <cstdint> // for int64_t
-#include <string>  // for string
+#include <Ioss_EntityType.h> // for EntityType, etc
+#include <Ioss_Property.h>   // for Property
+#include <cstddef>           // for size_t
+#include <cstdint>           // for int64_t
+#include <string>            // for string
 namespace Ioss {
   class DatabaseIO;
 } // namespace Ioss
@@ -26,7 +28,7 @@ namespace Ioss {
 
   /** \brief A collection of all nodes in the region.
    */
-  class NodeBlock : public EntityBlock
+  class IOSS_EXPORT NodeBlock : public EntityBlock
   {
   public:
     NodeBlock(DatabaseIO *io_database, const std::string &my_name, int64_t node_count,
@@ -59,9 +61,10 @@ namespace Ioss {
     // An example would be 'element_block_count' for a region.
     Property get_implicit_property(const std::string &my_name) const override;
 
-    bool operator!=(const Ioss::NodeBlock &rhs) const;
-    bool operator==(const Ioss::NodeBlock &rhs) const;
-    bool equal(const Ioss::NodeBlock &rhs) const;
+    AxisAlignedBoundingBox get_bounding_box() const;
+    bool                   operator!=(const Ioss::NodeBlock &rhs) const;
+    bool                   operator==(const Ioss::NodeBlock &rhs) const;
+    bool                   equal(const Ioss::NodeBlock &rhs) const;
 
   protected:
     int64_t internal_get_field_data(const Field &field, void *data,
@@ -71,4 +74,3 @@ namespace Ioss {
                                     size_t data_size) const override;
   };
 } // namespace Ioss
-#endif

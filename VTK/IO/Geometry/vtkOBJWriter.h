@@ -33,6 +33,7 @@
 #include "vtkIOGeometryModule.h" // For export macro
 #include "vtkWriter.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkImageData;
 class vtkPolyData;
@@ -61,9 +62,9 @@ public:
    */
   vtkSetFilePathMacro(TextureFileName);
   vtkGetFilePathMacro(TextureFileName);
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /**
    * Get/Set the file name of the OBJ file.
    */
@@ -86,4 +87,5 @@ private:
   void operator=(const vtkOBJWriter&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

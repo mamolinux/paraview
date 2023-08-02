@@ -45,6 +45,7 @@
 #include "vtkPolyDataAlgorithm.h"
 #include "vtkRenderingLabelModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderer;
 class vtkCoordinate;
 class vtkSelectVisiblePoints;
@@ -132,15 +133,6 @@ public:
   vtkGetMacro(IteratorType, int);
   ///@}
 
-  ///@{
-  /**
-   * Set whether, or not, to use unicode strings.
-   */
-  vtkSetMacro(UseUnicodeStrings, bool);
-  vtkGetMacro(UseUnicodeStrings, bool);
-  vtkBooleanMacro(UseUnicodeStrings, bool);
-  ///@}
-
   vtkMTimeType GetMTime() override;
 
   ///@{
@@ -216,7 +208,6 @@ protected:
   bool OutputTraversedBounds;
   bool GeneratePerturbedLabelSpokes;
   bool UseDepthBuffer;
-  bool UseUnicodeStrings;
 
   int LastRendererSize[2];
   double LastCameraPosition[3];
@@ -231,4 +222,5 @@ private:
   void operator=(const vtkLabelPlacer&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkLabelPlacer_h

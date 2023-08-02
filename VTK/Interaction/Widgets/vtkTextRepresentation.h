@@ -30,6 +30,7 @@
 #include "vtkBorderRepresentation.h"
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderer;
 class vtkTextActor;
 class vtkTextProperty;
@@ -91,32 +92,18 @@ public:
   vtkTypeBool HasTranslucentPolygonalGeometry() override;
   ///@}
 
-  enum
-  {
-    AnyLocation = 0,
-    LowerLeftCorner,
-    LowerRightCorner,
-    LowerCenter,
-    UpperLeftCorner,
-    UpperRightCorner,
-    UpperCenter
-  };
-
-  ///@{
   /**
    * Set the text position, by enumeration (
-   * AnyLocation = 0,
-   * LowerLeftCorner,
-   * LowerRightCorner,
-   * LowerCenter,
-   * UpperLeftCorner,
-   * UpperRightCorner,
-   * UpperCenter)
+   * vtkBorderRepresentation::AnyLocation = 0,
+   * vtkBorderRepresentation::LowerLeftCorner,
+   * vtkBorderRepresentation::LowerRightCorner,
+   * vtkBorderRepresentation::LowerCenter,
+   * vtkBorderRepresentation::UpperLeftCorner,
+   * vtkBorderRepresentation::UpperRightCorner,
+   * vtkBorderRepresentation::UpperCenter)
    * related to the render window
    */
-  virtual void SetWindowLocation(int enumLocation);
-  vtkGetMacro(WindowLocation, int);
-  ///@}
+  void SetWindowLocation(int enumLocation) override;
 
   ///@{
   /**
@@ -198,10 +185,6 @@ protected:
   vtkTextActor* TextActor;
   vtkTextProperty* TextProperty;
 
-  // Window location by enumeration
-  int WindowLocation;
-  virtual void UpdateWindowLocation();
-
   // observer to observe internal TextActor and TextProperty
   vtkTextRepresentationObserver* Observer;
 
@@ -215,4 +198,5 @@ private:
   void operator=(const vtkTextRepresentation&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

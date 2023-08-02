@@ -24,13 +24,13 @@ PURPOSE.  See the above copyright notice for more information.
 #define vtkVRMenuWidget_h
 
 #include "vtkAbstractWidget.h"
+#include "vtkDeprecation.h"       // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkRenderingVRModule.h" // For export macro
 #include <deque>                  // for ivar
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkEventData;
 class vtkVRMenuRepresentation;
-class vtkPropMap;
-class vtkProp;
 
 class VTKRENDERINGVR_EXPORT vtkVRMenuWidget : public vtkAbstractWidget
 {
@@ -68,11 +68,15 @@ public:
   ///@}
 
   // Manage the state of the widget
-  enum _WidgetState
+  enum WidgetStateType
   {
     Start = 0,
     Active
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef WidgetStateType _WidgetState;
+#endif
 
   ///@{
   /**
@@ -114,4 +118,5 @@ private:
   vtkVRMenuWidget(const vtkVRMenuWidget&) = delete;
   void operator=(const vtkVRMenuWidget&) = delete;
 };
+VTK_ABI_NAMESPACE_END
 #endif

@@ -39,6 +39,7 @@
 // Define to print debugging info:
 //#define DEBUG_BTA3D
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 
@@ -450,9 +451,9 @@ void vtkBillboardTextActor3D::GetActors(vtkPropCollection* props)
         this->UpdateGeometry(vp);
       }
     }
+    // only add the sub actor if we are visible
+    props->AddItem(this->QuadActor.Get());
   }
-
-  props->AddItem(this->QuadActor.Get());
 }
 
 //------------------------------------------------------------------------------
@@ -666,3 +667,4 @@ void vtkBillboardTextActor3D::PreRender()
   // etc to work.
   this->QuadActor->SetPropertyKeys(this->GetPropertyKeys());
 }
+VTK_ABI_NAMESPACE_END

@@ -23,6 +23,7 @@
 #include "vtkXMLDataElement.h"
 #include "vtkXMLWriter2.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLDataWriterHelper);
 vtkCxxSetObjectMacro(vtkXMLDataWriterHelper, Writer, vtkXMLWriter2);
 //----------------------------------------------------------------------------
@@ -82,7 +83,7 @@ bool vtkXMLDataWriterHelper::AddGlobalFieldData(vtkCompositeDataSet* input)
   }
 
   auto meta = input->GetInformation();
-  const bool hasTime = meta->Has(vtkDataObject::DATA_TIME_STEP()) ? true : false;
+  const bool hasTime = meta->Has(vtkDataObject::DATA_TIME_STEP()) != 0;
   auto fieldData = input->GetFieldData();
   if ((fieldData && fieldData->GetNumberOfArrays()) || hasTime)
   {
@@ -117,3 +118,4 @@ void vtkXMLDataWriterHelper::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

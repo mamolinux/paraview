@@ -17,7 +17,7 @@
  * @class   vtkXdmf3HeavyDataHandler
  * @brief   internal helper for vtkXdmf3Reader
  *
- * vtkXdmf3Reader uses this class to read the heave data from the XDMF
+ * vtkXdmf3Reader uses this class to read the heavy data from the XDMF
  * file(s).
  *
  * This file is a helper for the vtkXdmf3Reader and not intended to be
@@ -50,6 +50,7 @@
 #include VTKXDMF3_HEADER(XdmfUnstructuredGrid.hpp)
 #include VTKXDMF3_HEADER(XdmfDomain.hpp)
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataObject;
 class vtkDataSet;
 class vtkImageData;
@@ -123,5 +124,6 @@ protected:
   bool AsTime;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkXdmf3HeavyDataHandler_h
 // VTK-HeaderTest-Exclude: vtkXdmf3HeavyDataHandler.h

@@ -24,13 +24,13 @@ Copyright and License information
 
 #ifndef vtkOpenGLVolumeLookupTables_h
 #define vtkOpenGLVolumeLookupTables_h
-#ifndef __VTK_WRAP__
 
 #include "vtkObject.h"
 
 #include <vector> // for std::vector
 
 // Forward declarations
+VTK_ABI_NAMESPACE_BEGIN
 class vtkWindow;
 
 template <class T>
@@ -73,8 +73,8 @@ private:
   void operator=(const vtkOpenGLVolumeLookupTables&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #include "vtkOpenGLVolumeLookupTables.txx" // template implementations
 
-#endif // __VTK_WRAP__
 #endif // vtkOpenGLVolumeLookupTables_h
 // VTK-HeaderTest-Exclude: vtkOpenGLVolumeLookupTables.h

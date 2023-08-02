@@ -7,7 +7,8 @@
 #include <Ioss_Tracer.h>
 #include <Ioss_Utils.h>
 #include <cassert>
-#include <fmt/ostream.h>
+#include "vtk_fmt.h"
+#include VTK_FMT(fmt/ostream.h)
 #include <iostream>
 
 namespace Ioss {
@@ -15,7 +16,7 @@ namespace Ioss {
 
   Tracer::Tracer(const char *function)
   {
-    fmt::print(Ioss::DEBUG(), "Entering Function: {} at level {}\n", function, ++level);
+    fmt::print(Ioss::DebugOut(), "Entering Function: {} at level {}\n", function, ++level);
     assert(level == 1);
   }
 

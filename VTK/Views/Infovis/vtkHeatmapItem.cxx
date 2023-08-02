@@ -38,6 +38,7 @@
 
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHeatmapItem);
 
 //------------------------------------------------------------------------------
@@ -109,7 +110,7 @@ void vtkHeatmapItem::SetTable(vtkTable* table)
 
   // get the row names for this table
   vtkStringArray* rowNames =
-    vtkArrayDownCast<vtkStringArray>(this->Table->GetColumnByName(this->NameColumn));
+    vtkArrayDownCast<vtkStringArray>(this->Table->GetColumnByName(this->NameColumn.c_str()));
   if (rowNames == nullptr)
   {
     rowNames = vtkArrayDownCast<vtkStringArray>(this->Table->GetColumn(0));
@@ -1229,3 +1230,4 @@ void vtkHeatmapItem::PrintSelf(ostream& os, vtkIndent indent)
     this->Table->PrintSelf(os, indent.GetNextIndent());
   }
 }
+VTK_ABI_NAMESPACE_END

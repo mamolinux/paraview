@@ -64,6 +64,7 @@ WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 /* memory allocation */
 #define myalloc(mem_size) vtkPLY::my_alloc((mem_size), __LINE__, __FILE__)
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 const int LINE_LENGTH = 4096;
@@ -197,6 +198,7 @@ PlyFile* vtkPLY::ply_open_for_writing(
   if (!ofs->is_open())
   {
     delete ofs;
+    plyCleanUp();
     return (nullptr);
   }
 
@@ -207,6 +209,7 @@ PlyFile* vtkPLY::ply_open_for_writing(
   {
     ofs->close();
     delete ofs;
+    plyCleanUp();
     return (nullptr);
   }
 
@@ -1454,10 +1457,7 @@ bool vtkPLY::equal_strings(const char* s1, const char* s2)
     if (*s1++ != *s2++)
       return false;
 
-  if (*s1 != *s2)
-    return false;
-  else
-    return true;
+  return *s1 == *s2;
 }
 
 /******************************************************************************
@@ -2776,3 +2776,4 @@ void* vtkPLY::my_alloc(size_t size, int lnum, const char* fname)
 
   return (ptr);
 }
+VTK_ABI_NAMESPACE_END

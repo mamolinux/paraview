@@ -40,6 +40,7 @@
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAVSucdReader);
 
 // Internal Classes/Structures
@@ -410,7 +411,7 @@ int vtkAVSucdReader::RequestInformation(vtkInformation* vtkNotUsed(request),
         for (j = 0; j < ncomp_list[i]; j++)
         {
           this->CellDataInfo[i].min[j] = mx[k];
-        };
+        }
         k++;
       }
       // read now the maximums for cell_data
@@ -1183,3 +1184,4 @@ int vtkAVSucdReader::ReadFloatBlock(int n, float* block)
     return count;
   }
 }
+VTK_ABI_NAMESPACE_END

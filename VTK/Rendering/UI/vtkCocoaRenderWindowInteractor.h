@@ -37,9 +37,12 @@
 #include "vtkRenderingUIModule.h" // For export macro
 #include "vtkTDxConfigure.h"      // defines VTK_USE_TDX
 #ifdef VTK_USE_TDX
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTDxMacDevice;
+VTK_ABI_NAMESPACE_END
 #endif
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGUI_EXPORT vtkCocoaRenderWindowInteractor : public vtkRenderWindowInteractor
 {
 public:
@@ -73,7 +76,7 @@ public:
   /**
    * Cocoa specific application terminate, calls ClassExitMethod then
    * calls PostQuitMessage(0) to terminate app. An application can Specify
-   * ExitMethod for alternative behaviour (i.e. suppresion of keyboard exit)
+   * ExitMethod for alternative behaviour (i.e. suppression of keyboard exit)
    */
   void TerminateApp() override;
 
@@ -168,4 +171,5 @@ private:
   void* CocoaManager; // Really an NSMutableDictionary*
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

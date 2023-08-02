@@ -1737,9 +1737,11 @@ const char* preproc_find_include_file(
 
     info->IncludeFiles = (const char**)preproc_array_check(
       (char**)info->IncludeFiles, sizeof(char*), info->NumberOfIncludeFiles);
-    info->IncludeFiles[info->NumberOfIncludeFiles++] = output;
+    info->IncludeFiles[info->NumberOfIncludeFiles++] =
+      vtkParse_CacheString(info->Strings, output, strlen(output));
+    free(output);
 
-    return output;
+    return info->IncludeFiles[info->NumberOfIncludeFiles - 1];
   }
 
   /* Make sure the current filename is already added */
@@ -2041,7 +2043,7 @@ int vtkParsePreprocess_IncludeFile(
 #if PREPROC_DEBUG
   fprintf(stderr, "including file %s\n", path);
 #endif
-  fp = fopen(path, "r");
+  fp = vtkParse_FileOpen(path, "r");
 
   if (fp == NULL)
   {
@@ -4672,7 +4674,8 @@ const char* vtkParsePreprocess_ProcessString(PreprocessInfo* info, const char* t
 /**
  * Free a string returned by ExpandMacro
  */
-void vtkParsePreprocess_FreeMacroExpansion(PreprocessInfo* info, MacroInfo* macro, const char* text)
+void vtkParsePreprocess_FreeMacroExpansion(
+  const PreprocessInfo* info, MacroInfo* macro, const char* text)
 {
   /* only free expansion if it is different from definition */
   if (info && text != macro->Definition)
@@ -4684,7 +4687,7 @@ void vtkParsePreprocess_FreeMacroExpansion(PreprocessInfo* info, MacroInfo* macr
 /**
  * Free a string returned by ProcessString
  */
-void vtkParsePreprocess_FreeProcessedString(PreprocessInfo* info, const char* text)
+void vtkParsePreprocess_FreeProcessedString(const PreprocessInfo* info, const char* text)
 {
   if (info)
   {

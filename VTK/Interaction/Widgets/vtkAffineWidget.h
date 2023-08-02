@@ -59,8 +59,10 @@
 #define vtkAffineWidget_h
 
 #include "vtkAbstractWidget.h"
+#include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAffineRepresentation;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkAffineWidget : public vtkAbstractWidget
@@ -124,11 +126,15 @@ protected:
 
   // Manage the state of the widget
   int WidgetState;
-  enum _WidgetState
+  enum WidgetStateType
   {
     Start = 0,
     Active
   };
+#if !defined(VTK_LEGACY_REMOVE)
+  VTK_DEPRECATED_IN_9_2_0("because leading underscore is reserved")
+  typedef WidgetStateType _WidgetState;
+#endif
 
   // Keep track whether key modifier key is pressed
   int ModifierActive;
@@ -138,4 +144,5 @@ private:
   void operator=(const vtkAffineWidget&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

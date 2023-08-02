@@ -35,7 +35,10 @@
 
 #include <cassert>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkIntegrateAttributes);
+
+vtkCxxSetObjectMacro(vtkIntegrateAttributes, Controller, vtkMultiProcessController);
 
 class vtkIntegrateAttributes::vtkFieldList : public vtkDataSetAttributes::FieldList
 {
@@ -84,22 +87,6 @@ vtkIntegrateAttributes::vtkIntegrateAttributes()
 vtkIntegrateAttributes::~vtkIntegrateAttributes()
 {
   this->SetController(nullptr);
-}
-
-//------------------------------------------------------------------------------
-void vtkIntegrateAttributes::SetController(vtkMultiProcessController* controller)
-{
-  if (this->Controller)
-  {
-    this->Controller->UnRegister(this);
-  }
-
-  this->Controller = controller;
-
-  if (this->Controller)
-  {
-    this->Controller->Register(this);
-  }
 }
 
 //------------------------------------------------------------------------------
@@ -1170,3 +1157,4 @@ void vtkIntegrateAttributes::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "IntegrationDimension: " << this->IntegrationDimension << endl;
 }
+VTK_ABI_NAMESPACE_END

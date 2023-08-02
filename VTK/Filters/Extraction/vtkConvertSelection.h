@@ -36,6 +36,7 @@
 #include "vtkFiltersExtractionModule.h" // For export macro
 #include "vtkSelectionAlgorithm.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCompositeDataSet;
 class vtkGraph;
 class vtkIdTypeArray;
@@ -183,7 +184,7 @@ protected:
 
   int ConvertCompositeDataSet(vtkSelection* input, vtkCompositeDataSet* data, vtkSelection* output);
 
-  int ConvertFromQueryNodeCompositeDataSet(
+  int ConvertFromQueryAndBlockSelectionNodeCompositeDataSet(
     vtkSelectionNode* input, vtkCompositeDataSet* data, vtkSelection* output);
 
   int ConvertToIndexSelection(vtkSelectionNode* input, vtkDataSet* data, vtkSelectionNode* output);
@@ -206,4 +207,5 @@ private:
   void operator=(const vtkConvertSelection&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

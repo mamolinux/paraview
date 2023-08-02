@@ -27,6 +27,7 @@
 
 #include <cstddef>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageBSplineCoefficients);
 
 //------------------------------------------------------------------------------
@@ -228,7 +229,7 @@ void vtkImageBSplineCoefficientsExecute(vtkImageBSplineCoefficients* self, vtkIm
   // change the order so the inner loop is the chosen axis
   static const int permute[3][3] = { { 0, 1, 2 }, { 1, 0, 2 }, { 2, 0, 1 } };
 
-  int borderMode = self->GetBorderMode();
+  vtkImageBorderMode borderMode = self->GetBorderMode();
 
   int inExtent[6];
   inData->GetExtent(inExtent);
@@ -527,3 +528,4 @@ double vtkImageBSplineCoefficients::Evaluate(double x, double y, double z)
 
   return 0;
 }
+VTK_ABI_NAMESPACE_END

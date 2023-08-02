@@ -25,6 +25,7 @@
 
 #include "vtksys/SystemTools.hxx"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkSQLQuery::vtkSQLQuery()
 {
   this->Query = nullptr;
@@ -79,8 +80,8 @@ vtkStdString vtkSQLQuery::EscapeString(vtkStdString s, bool addSurroundingQuotes
 
 char* vtkSQLQuery::EscapeString(const char* src, bool addSurroundingQuotes)
 {
-  vtkStdString sstr(src);
-  vtkStdString dstr = this->EscapeString(sstr, addSurroundingQuotes);
+  std::string sstr(src);
+  std::string dstr = this->EscapeString(sstr, addSurroundingQuotes);
   return vtksys::SystemTools::DuplicateString(dstr.c_str());
 }
 
@@ -270,3 +271,4 @@ const char* vtkSQLQuery::GetQuery()
                 << (this->Query ? this->Query : "(null)"));
   return this->Query;
 }
+VTK_ABI_NAMESPACE_END

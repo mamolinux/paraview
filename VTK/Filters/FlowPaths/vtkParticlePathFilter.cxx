@@ -29,6 +29,7 @@
 
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkParticlePathFilter);
 
 void ParticlePathFilterInternal::Initialize(vtkParticleTracerBase* filter)
@@ -231,11 +232,11 @@ void vtkParticlePathFilter::InitializeExtraPointDataArrays(vtkPointData* outputP
   outputPD->AddArray(this->SimulationTimeStep);
 }
 
-void vtkParticlePathFilter::AppendToExtraPointDataArrays(
-  vtkParticleTracerBaseNamespace::ParticleInformation& info)
+void vtkParticlePathFilter::SetToExtraPointDataArrays(
+  vtkIdType particleId, vtkParticleTracerBaseNamespace::ParticleInformation& info)
 {
-  this->SimulationTime->InsertNextValue(info.SimulationTime);
-  this->SimulationTimeStep->InsertNextValue(info.InjectedStepId + info.TimeStepAge);
+  this->SimulationTime->SetValue(particleId, info.SimulationTime);
+  this->SimulationTimeStep->SetValue(particleId, info.InjectedStepId + info.TimeStepAge);
 }
 
 void vtkParticlePathFilter::Finalize()
@@ -255,3 +256,4 @@ int vtkParticlePathFilter::RequestInformation(
 
   return this->Superclass::RequestInformation(request, inputVector, outputVector);
 }
+VTK_ABI_NAMESPACE_END

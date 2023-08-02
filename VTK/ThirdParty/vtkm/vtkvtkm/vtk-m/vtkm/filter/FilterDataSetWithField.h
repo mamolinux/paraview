@@ -13,7 +13,6 @@
 
 #include <vtkm/cont/CoordinateSystem.h>
 #include <vtkm/cont/DataSet.h>
-#include <vtkm/cont/DynamicCellSet.h>
 #include <vtkm/cont/Field.h>
 #include <vtkm/cont/PartitionedDataSet.h>
 
@@ -25,8 +24,10 @@ namespace vtkm
 namespace filter
 {
 
+VTKM_DEPRECATED_SUPPRESS_BEGIN
 template <class Derived>
-class FilterDataSetWithField : public vtkm::filter::Filter<Derived>
+class VTKM_DEPRECATED(1.9, "Use vtkm::filter::NewFilterField.") FilterDataSetWithField
+  : public vtkm::filter::Filter<Derived>
 {
 public:
   VTKM_CONT
@@ -41,13 +42,13 @@ public:
   VTKM_CONT
   vtkm::Id GetActiveCoordinateSystemIndex() const { return this->CoordinateSystemIndex; }
 
-  //@{
+  ///@{
   /// Choose the field to operate on. Note, if
   /// `this->UseCoordinateSystemAsField` is true, then the active field is not used.
   VTKM_CONT
   void SetActiveField(
     const std::string& name,
-    vtkm::cont::Field::Association association = vtkm::cont::Field::Association::ANY)
+    vtkm::cont::Field::Association association = vtkm::cont::Field::Association::Any)
   {
     this->ActiveFieldName = name;
     this->ActiveFieldAssociation = association;
@@ -58,22 +59,22 @@ public:
   {
     return this->ActiveFieldAssociation;
   }
-  //@}
+  ///@}
 
-  //@{
+  ///@{
   /// To simply use the active coordinate system as the field to operate on, set
   /// UseCoordinateSystemAsField to true.
   VTKM_CONT
   void SetUseCoordinateSystemAsField(bool val) { this->UseCoordinateSystemAsField = val; }
   VTKM_CONT
   bool GetUseCoordinateSystemAsField() const { return this->UseCoordinateSystemAsField; }
-  //@}
+  ///@}
 
   //From the field we can extract the association component
-  // Association::ANY -> unable to map
-  // Association::WHOLE_MESH -> (I think this is points)
-  // Association::POINTS -> map using point mapping
-  // Association::CELL_SET -> how do we map this?
+  // Association::Any -> unable to map
+  // Association::WholeDataSet -> (I think this is points)
+  // Association::Points -> map using point mapping
+  // Association::Cells -> how do we map this?
   template <typename DerivedPolicy>
   VTKM_CONT bool MapFieldOntoOutput(vtkm::cont::DataSet& result,
                                     const vtkm::cont::Field& field,
@@ -110,6 +111,7 @@ private:
 
   friend class vtkm::filter::Filter<Derived>;
 };
+VTKM_DEPRECATED_SUPPRESS_END
 }
 } // namespace vtkm::filter
 

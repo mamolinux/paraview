@@ -30,6 +30,7 @@
 
 #include <string> // for std::string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkCallbackCommand;
 class vtkCommand;
@@ -241,7 +242,7 @@ protected:
    */
   int GetLocalDataType(vtkXMLDataElement* da, int datatype);
 
-  // Create a vtkAbstractArray from its cooresponding XML representation.
+  // Create a vtkAbstractArray from its corresponding XML representation.
   // Does not allocate.
   vtkAbstractArray* CreateArray(vtkXMLDataElement* da);
 
@@ -451,4 +452,5 @@ private:
   vtkCommand* ParserErrorObserver;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

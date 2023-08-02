@@ -14,12 +14,12 @@
 
 #ifndef vtkLSDynaPartCollection_h
 #define vtkLSDynaPartCollection_h
-#ifndef __VTK_WRAP__
 
 #include "LSDynaMetaData.h"    //needed for LSDynaMetaData::LSDYNA_TYPES enum
 #include "vtkIOLSDynaModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkUnstructuredGrid;
 class vtkPoints;
@@ -158,5 +158,5 @@ private:
   LSDynaPartStorage* Storage;
 };
 
-#endif
-#endif // LSDYNAPARTS_H
+VTK_ABI_NAMESPACE_END
+#endif // vtkLSDynaPartCollection_h

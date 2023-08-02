@@ -33,6 +33,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnsignedCharArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkResampleWithDataSet);
 
 //------------------------------------------------------------------------------
@@ -73,9 +74,7 @@ void vtkResampleWithDataSet::SetCategoricalData(bool arg)
 
 bool vtkResampleWithDataSet::GetCategoricalData()
 {
-  // work around for Visual Studio warning C4800:
-  // 'int' : forcing value to bool 'true' or 'false' (performance warning)
-  return this->Prober->GetCategoricalData() ? true : false;
+  return this->Prober->GetCategoricalData() != 0;
 }
 
 void vtkResampleWithDataSet::SetPassCellArrays(bool arg)
@@ -85,9 +84,7 @@ void vtkResampleWithDataSet::SetPassCellArrays(bool arg)
 
 bool vtkResampleWithDataSet::GetPassCellArrays()
 {
-  // work around for Visual Studio warning C4800:
-  // 'int' : forcing value to bool 'true' or 'false' (performance warning)
-  return this->Prober->GetPassCellArrays() ? true : false;
+  return this->Prober->GetPassCellArrays() != 0;
 }
 
 void vtkResampleWithDataSet::SetPassPointArrays(bool arg)
@@ -97,7 +94,7 @@ void vtkResampleWithDataSet::SetPassPointArrays(bool arg)
 
 bool vtkResampleWithDataSet::GetPassPointArrays()
 {
-  return this->Prober->GetPassPointArrays() ? true : false;
+  return this->Prober->GetPassPointArrays() != 0;
 }
 
 void vtkResampleWithDataSet::SetPassFieldArrays(bool arg)
@@ -107,7 +104,7 @@ void vtkResampleWithDataSet::SetPassFieldArrays(bool arg)
 
 bool vtkResampleWithDataSet::GetPassFieldArrays()
 {
-  return this->Prober->GetPassFieldArrays() ? true : false;
+  return this->Prober->GetPassFieldArrays() != 0;
 }
 
 void vtkResampleWithDataSet::SetPassPartialArrays(bool arg)
@@ -151,6 +148,16 @@ bool vtkResampleWithDataSet::GetComputeTolerance()
   return this->Prober->GetComputeTolerance();
 }
 
+void vtkResampleWithDataSet::SetSnapToCellWithClosestPoint(bool arg)
+{
+  this->Prober->SetSnapToCellWithClosestPoint(arg);
+}
+
+bool vtkResampleWithDataSet::GetSnapToCellWithClosestPoint()
+{
+  return this->Prober->GetSnapToCellWithClosestPoint();
+}
+
 //------------------------------------------------------------------------------
 vtkMTimeType vtkResampleWithDataSet::GetMTime()
 {
@@ -192,10 +199,15 @@ int vtkResampleWithDataSet::RequestUpdateExtent(
 }
 
 //------------------------------------------------------------------------------
-int vtkResampleWithDataSet::FillInputPortInformation(int vtkNotUsed(port), vtkInformation* info)
+int vtkResampleWithDataSet::FillInputPortInformation(int port, vtkInformation* info)
 {
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataSet");
   info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkCompositeDataSet");
+
+  if (port == 1)
+  {
+    info->Append(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkHyperTreeGrid");
+  }
   return 1;
 }
 
@@ -219,16 +231,27 @@ namespace
 class MarkHiddenPoints
 {
 public:
-  MarkHiddenPoints(char* maskArray, vtkUnsignedCharArray* pointGhostArray)
+  MarkHiddenPoints(
+    char* maskArray, vtkUnsignedCharArray* pointGhostArray, vtkResampleWithDataSet* filter)
     : MaskArray(maskArray)
     , PointGhostArray(pointGhostArray)
+    , Filter(filter)
   {
   }
 
   void operator()(vtkIdType begin, vtkIdType end)
   {
+    bool isFirst = vtkSMPTools::GetSingleThread();
     for (vtkIdType i = begin; i < end; ++i)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       if (!this->MaskArray[i])
       {
         this->PointGhostArray->SetValue(
@@ -240,24 +263,36 @@ public:
 private:
   char* MaskArray;
   vtkUnsignedCharArray* PointGhostArray;
+  vtkResampleWithDataSet* Filter;
 };
 
 class MarkHiddenCells
 {
 public:
-  MarkHiddenCells(vtkDataSet* data, char* maskArray, vtkUnsignedCharArray* cellGhostArray)
+  MarkHiddenCells(vtkDataSet* data, char* maskArray, vtkUnsignedCharArray* cellGhostArray,
+    vtkResampleWithDataSet* filter)
     : Data(data)
     , MaskArray(maskArray)
     , CellGhostArray(cellGhostArray)
+    , Filter(filter)
   {
   }
 
   void operator()(vtkIdType begin, vtkIdType end)
   {
     vtkIdList* cellPoints = this->PointIds.Local();
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (vtkIdType i = begin; i < end; ++i)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       this->Data->GetCellPoints(i, cellPoints);
       vtkIdType npts = cellPoints->GetNumberOfIds();
       for (vtkIdType j = 0; j < npts; ++j)
@@ -266,7 +301,7 @@ public:
         if (!this->MaskArray[ptid])
         {
           this->CellGhostArray->SetValue(
-            i, this->CellGhostArray->GetValue(i) | vtkDataSetAttributes::HIDDENPOINT);
+            i, this->CellGhostArray->GetValue(i) | vtkDataSetAttributes::HIDDENCELL);
           break;
         }
       }
@@ -277,6 +312,7 @@ private:
   vtkDataSet* Data;
   char* MaskArray;
   vtkUnsignedCharArray* CellGhostArray;
+  vtkResampleWithDataSet* Filter;
 
   vtkSMPThreadLocalObject<vtkIdList> PointIds;
 };
@@ -298,7 +334,7 @@ void vtkResampleWithDataSet::SetBlankPointsAndCells(vtkDataSet* dataset)
   vtkUnsignedCharArray* pointGhostArray = dataset->GetPointGhostArray();
 
   vtkIdType numPoints = dataset->GetNumberOfPoints();
-  MarkHiddenPoints pointWorklet(mask, pointGhostArray);
+  MarkHiddenPoints pointWorklet(mask, pointGhostArray, this);
   vtkSMPTools::For(0, numPoints, pointWorklet);
 
   dataset->AllocateCellGhostArray();
@@ -310,7 +346,7 @@ void vtkResampleWithDataSet::SetBlankPointsAndCells(vtkDataSet* dataset)
   vtkNew<vtkIdList> cpts;
   dataset->GetCellPoints(0, cpts);
 
-  MarkHiddenCells cellWorklet(dataset, mask, cellGhostArray);
+  MarkHiddenCells cellWorklet(dataset, mask, cellGhostArray, this);
   vtkSMPTools::For(0, numCells, cellWorklet);
 }
 
@@ -327,6 +363,7 @@ int vtkResampleWithDataSet::RequestData(vtkInformation* vtkNotUsed(request),
 
   vtkDataObject* inDataObject = inInfo->Get(vtkDataObject::DATA_OBJECT());
   vtkDataObject* outDataObject = outInfo->Get(vtkDataObject::DATA_OBJECT());
+  this->Prober->SetContainerAlgorithm(this);
   if (inDataObject->IsA("vtkDataSet"))
   {
     vtkDataSet* input = vtkDataSet::SafeDownCast(inDataObject);
@@ -352,6 +389,10 @@ int vtkResampleWithDataSet::RequestData(vtkInformation* vtkNotUsed(request),
     using Opts = vtk::CompositeDataSetOptions;
     for (auto node : vtk::Range(input, Opts::SkipEmptyNodes))
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       vtkDataSet* ds = static_cast<vtkDataSet*>(node.GetDataObject());
       if (ds)
       {
@@ -373,3 +414,4 @@ int vtkResampleWithDataSet::RequestData(vtkInformation* vtkNotUsed(request),
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

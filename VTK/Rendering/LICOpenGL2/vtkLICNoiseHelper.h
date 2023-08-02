@@ -18,12 +18,12 @@
 
 #ifndef vtkLICNoiseHelper_h
 #define vtkLICNoiseHelper_h
-#ifndef __VTK_WRAP__
 
 #include "vtkRenderingLICOpenGL2Module.h" // for export
 
 #include "vtkMinimalStandardRandomSequence.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 
 /**
@@ -147,6 +147,6 @@ private:
   vtkLICRandomNumberGeneratorInterface ProbGen;
 };
 
-#endif
+VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkLICNoiseHelper.h

@@ -24,10 +24,9 @@
 #include "vtkmlib/ArrayConverters.h"
 #include "vtkmlib/PolyDataConverter.h"
 
-#include "vtkmFilterPolicy.h"
+#include "vtkm/filter/vector_analysis/SurfaceNormals.h"
 
-#include "vtkm/filter/SurfaceNormals.h"
-
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkmPolyDataNormals);
 
 //------------------------------------------------------------------------------
@@ -74,7 +73,7 @@ int vtkmPolyDataNormals::RequestData(
     bool unsupported = this->Splitting != 0;
     if (!unsupported)
     {
-      vtkm::filter::SurfaceNormals filter;
+      vtkm::filter::vector_analysis::SurfaceNormals filter;
       filter.SetGenerateCellNormals((this->ComputeCellNormals != 0));
       filter.SetCellNormalsName("Normals");
       filter.SetGeneratePointNormals((this->ComputePointNormals != 0));
@@ -130,3 +129,4 @@ int vtkmPolyDataNormals::RequestData(
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

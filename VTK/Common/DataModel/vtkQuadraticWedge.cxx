@@ -26,6 +26,7 @@
 #include "vtkQuadraticTriangle.h"
 #include "vtkWedge.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadraticWedge);
 
 //------------------------------------------------------------------------------
@@ -501,7 +502,7 @@ int vtkQuadraticWedge::Triangulate(int vtkNotUsed(index), vtkIdList* ptIds, vtkP
 {
   // A quadratic wedge can be divided into 4 wedges.
   // The central one is linear and is divided into 3 tets
-  // Each of the 3 wedges arround the central one are divided into 4 tets since each of these
+  // Each of the 3 wedges around the central one are divided into 4 tets since each of these
   // wedges have a node in the middle of one of their edges.
   // This leads to a total of 15 tets
   pts->SetNumberOfPoints(15 * 4);
@@ -768,3 +769,4 @@ void vtkQuadraticWedge::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalars:\n";
   this->Scalars->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

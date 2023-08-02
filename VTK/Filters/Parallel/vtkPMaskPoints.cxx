@@ -21,7 +21,10 @@
 #include "vtkSmartPointer.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPMaskPoints);
+
+vtkCxxSetObjectMacro(vtkPMaskPoints, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 vtkPMaskPoints::vtkPMaskPoints()
@@ -56,31 +59,6 @@ void vtkPMaskPoints::PrintSelf(ostream& os, vtkIndent indent)
   {
     os << indent << "Controller: (null)" << std::endl;
   }
-}
-
-//------------------------------------------------------------------------------
-void vtkPMaskPoints::SetController(vtkMultiProcessController* c)
-{
-  if (this->Controller == c)
-  {
-    return;
-  }
-
-  this->Modified();
-
-  if (this->Controller != nullptr)
-  {
-    this->Controller->UnRegister(this);
-    this->Controller = nullptr;
-  }
-
-  if (c == nullptr)
-  {
-    return;
-  }
-
-  this->Controller = c;
-  c->Register(this);
 }
 
 //------------------------------------------------------------------------------
@@ -145,3 +123,4 @@ void vtkPMaskPoints::InternalResetController()
   this->Controller = this->OriginalController;
   this->OriginalController = nullptr;
 }
+VTK_ABI_NAMESPACE_END

@@ -27,6 +27,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 // vtkDenseArray::MemoryBlock
 
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 vtkDenseArray<T>::MemoryBlock::~MemoryBlock() = default;
 
@@ -347,7 +348,7 @@ template <typename T>
 void vtkDenseArray<T>::Reconfigure(const vtkArrayExtents& extents, MemoryBlock* storage)
 {
   this->Extents = extents;
-  this->DimensionLabels.resize(extents.GetDimensions(), vtkStdString());
+  this->DimensionLabels.resize(extents.GetDimensions(), {});
 
   delete this->Storage;
   this->Storage = storage;
@@ -370,4 +371,5 @@ void vtkDenseArray<T>::Reconfigure(const vtkArrayExtents& extents, MemoryBlock* 
   }
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

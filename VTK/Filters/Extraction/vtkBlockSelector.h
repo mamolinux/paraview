@@ -28,6 +28,7 @@
 
 #include "vtkSelector.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSEXTRACTION_EXPORT vtkBlockSelector : public vtkSelector
 {
 public:
@@ -50,7 +51,8 @@ protected:
 
   bool ComputeSelectedElements(vtkDataObject* input, vtkSignedCharArray* insidednessArray) override;
   SelectionMode GetAMRBlockSelection(unsigned int level, unsigned int index) override;
-  SelectionMode GetBlockSelection(unsigned int compositeIndex) override;
+  SelectionMode GetBlockSelection(
+    unsigned int compositeIndex, bool isDataObjectTree = true) override;
 
 private:
   vtkBlockSelector(const vtkBlockSelector&) = delete;
@@ -60,4 +62,5 @@ private:
   vtkInternals* Internals;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

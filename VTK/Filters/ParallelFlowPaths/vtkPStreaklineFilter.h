@@ -31,6 +31,7 @@
 #include "vtkSmartPointer.h"     // For protected ivars.
 #include "vtkStreaklineFilter.h" //for utility
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSPARALLELFLOWPATHS_EXPORT vtkPStreaklineFilter : public vtkPParticleTracerBase
 {
 public:
@@ -41,7 +42,7 @@ public:
 
 protected:
   vtkPStreaklineFilter();
-  ~vtkPStreaklineFilter() {}
+  ~vtkPStreaklineFilter() override = default;
   vtkPStreaklineFilter(const vtkPStreaklineFilter&) = delete;
   void operator=(const vtkPStreaklineFilter&) = delete;
   int OutputParticles(vtkPolyData* poly) override;
@@ -50,4 +51,5 @@ protected:
   StreaklineFilterInternal It;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

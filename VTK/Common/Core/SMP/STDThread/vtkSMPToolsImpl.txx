@@ -30,8 +30,12 @@ namespace detail
 {
 namespace smp
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 int VTKCOMMONCORE_EXPORT GetNumberOfThreadsSTDThread();
+bool VTKCOMMONCORE_EXPORT GetSingleThreadSTDThread();
+void VTKCOMMONCORE_EXPORT PushThreadId(std::thread::id id);
+void VTKCOMMONCORE_EXPORT PopThreadId();
 
 //--------------------------------------------------------------------------------
 template <typename FunctorInternal>
@@ -55,7 +59,7 @@ void vtkSMPToolsImpl<BackendType::STDThread>::For(
     return;
   }
 
-  if (grain >= n || (this->IsParallel && !this->NestedActivated))
+  if (grain >= n || (!this->NestedActivated && this->IsParallel))
   {
     fi.Execute(first, last);
   }
@@ -69,14 +73,13 @@ void vtkSMPToolsImpl<BackendType::STDThread>::For(
       grain = (estimateGrain > 0) ? estimateGrain : 1;
     }
 
-    // this->IsParallel may have threads conficts but it will be always between true and true,
-    // it is set to false only in sequential code.
     // /!\ This behaviour should be changed if we want more control on nested
     // (e.g only the 2 first nested For are in parallel)
-    bool fromParallelCode = this->IsParallel;
-    this->IsParallel = true;
+    bool fromParallelCode = this->IsParallel.exchange(true);
 
     vtkSMPThreadPool pool(threadNumber);
+    PushThreadId((pool.GetThreads())->at(0).get_id());
+
     for (vtkIdType from = first; from < last; from += grain)
     {
       auto job = std::bind(ExecuteFunctorSTDThread<FunctorInternal>, &fi, from, grain, last);
@@ -84,7 +87,18 @@ void vtkSMPToolsImpl<BackendType::STDThread>::For(
     }
     pool.Join();
 
-    this->IsParallel &= fromParallelCode;
+    PopThreadId();
+    // Atomic contortion to achieve this->IsParallel &= fromParallelCode.
+    // This compare&exchange basically boils down to:
+    // if (IsParallel == trueFlag)
+    //   IsParallel = fromParallelCode;
+    // else
+    //   trueFlag = IsParallel;
+    // Which either leaves IsParallel as false or sets it to fromParallelCode (i.e. &=).
+    // Note that the return value of compare_exchange_weak() is not needed,
+    // and that no looping is necessary.
+    bool trueFlag = true;
+    this->IsParallel.compare_exchange_weak(trueFlag, fromParallelCode);
   }
 }
 
@@ -151,6 +165,11 @@ void vtkSMPToolsImpl<BackendType::STDThread>::Initialize(int);
 template <>
 int vtkSMPToolsImpl<BackendType::STDThread>::GetEstimatedNumberOfThreads();
 
+//--------------------------------------------------------------------------------
+template <>
+bool vtkSMPToolsImpl<BackendType::STDThread>::GetSingleThread();
+
+VTK_ABI_NAMESPACE_END
 } // namespace smp
 } // namespace detail
 } // namespace vtk

@@ -14,10 +14,8 @@ PURPOSE.  See the above copyright notice for more information.
 =========================================================================*/
 #include "vtkOpenXRModel.h"
 
-#include "vtkMatrix4x4.h"
 #include "vtkObjectFactory.h"
 #include "vtkOpenGLIndexBufferObject.h"
-#include "vtkOpenGLRenderWindow.h"
 #include "vtkOpenGLVertexArrayObject.h"
 #include "vtkOpenGLVertexBufferObject.h"
 #include "vtkTextureObject.h"
@@ -27,6 +25,7 @@ PURPOSE.  See the above copyright notice for more information.
 /*=========================================================================
 vtkOpenXRModel
 =========================================================================*/
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenXRModel);
 
 //------------------------------------------------------------------------------
@@ -59,7 +58,7 @@ void vtkOpenXRModel::CreateTextureObject(vtkOpenGLRenderWindow* win)
 {
   this->TextureObject->SetContext(win);
   this->TextureObject->Create2DFromRaw(16, 16, 4, VTK_UNSIGNED_CHAR,
-    const_cast<void*>(static_cast<const void* const>(this->TextureData.data())));
+    const_cast<void*>(static_cast<const void*>(this->TextureData.data())));
   this->TextureObject->SetWrapS(vtkTextureObject::ClampToEdge);
   this->TextureObject->SetWrapT(vtkTextureObject::ClampToEdge);
 
@@ -118,7 +117,7 @@ void vtkOpenXRModel::LoadModelAndTexture(vtkOpenGLRenderWindow* win)
   if (!this->ModelLoaded && !this->ModelLoading)
   {
     this->ModelLoading = true;
-    // loading the models can be slow so do it in a seperate thread
+    // loading the models can be slow so do it in a separate thread
     std::thread loader([this] { this->AsyncLoad(); });
     loader.detach();
   }
@@ -132,3 +131,4 @@ void vtkOpenXRModel::LoadModelAndTexture(vtkOpenGLRenderWindow* win)
     this->Loaded = true;
   }
 }
+VTK_ABI_NAMESPACE_END

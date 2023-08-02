@@ -117,6 +117,7 @@
 #include "vtkDataObjectAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPolyData;
 class vtkUnstructuredGrid;
 class vtkScalarTree;
@@ -180,7 +181,7 @@ public:
   vtkBooleanMacro(ComputeNormals, vtkTypeBool);
   ///@}
 
-  //@{
+  ///@{
   /**
    * Set/Get flag to compute scalars. When enabled, and when the
     InterpolateAttributes option is on, vtkContour3DLinearGrid will add an
@@ -190,7 +191,7 @@ public:
   vtkSetMacro(ComputeScalars, vtkTypeBool);
   vtkGetMacro(ComputeScalars, vtkTypeBool);
   vtkBooleanMacro(ComputeScalars, vtkTypeBool);
-  //@}
+  ///@}
 
   ///@{
   /**
@@ -372,4 +373,5 @@ inline void vtkContour3DLinearGrid::GenerateValues(
   this->ContourValues->GenerateValues(numContours, rangeStart, rangeEnd);
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

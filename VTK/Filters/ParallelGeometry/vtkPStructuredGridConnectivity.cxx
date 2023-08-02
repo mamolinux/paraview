@@ -23,12 +23,15 @@
 #include <fstream>
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPStructuredGridConnectivity);
+vtkCxxSetObjectMacro(vtkPStructuredGridConnectivity, Controller, vtkMultiProcessController);
 
 //------------------------------------------------------------------------------
 vtkPStructuredGridConnectivity::vtkPStructuredGridConnectivity()
 {
-  this->Controller = vtkMultiProcessController::GetGlobalController();
+  this->Controller = nullptr;
+  this->SetController(vtkMultiProcessController::GetGlobalController());
   this->Initialized = false;
   this->MPIRequests = nullptr;
   this->TotalNumberOfSends = 0;
@@ -47,6 +50,8 @@ vtkPStructuredGridConnectivity::~vtkPStructuredGridConnectivity()
 
   // STEP 2: Clear all raw buffers
   this->ClearRawBuffers();
+
+  this->SetController(nullptr);
 }
 
 //------------------------------------------------------------------------------
@@ -1390,3 +1395,4 @@ void vtkPStructuredGridConnectivity::DeserializeGridExtentForProcess(
     this->RegisterRemoteGrid(gridID, ext, processId);
   }
 }
+VTK_ABI_NAMESPACE_END

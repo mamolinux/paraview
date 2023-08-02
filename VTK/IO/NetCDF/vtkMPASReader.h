@@ -82,10 +82,10 @@ version available from Los Alamos National Laboratory.
 
 #include <string> // for std::string
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkCallbackCommand;
 class vtkDataArraySelection;
 class vtkDoubleArray;
-class vtkStdString;
 class vtkStringArray;
 
 class VTKIONETCDF_EXPORT vtkMPASReader : public vtkUnstructuredGridAlgorithm
@@ -352,4 +352,5 @@ private:
   Internal* Internals;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

@@ -21,6 +21,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkReaderAlgorithm::vtkReaderAlgorithm()
 {
   // by default assume filters have one input and one output
@@ -125,6 +126,11 @@ vtkTypeBool vtkReaderAlgorithm::ProcessRequest(
       // cleanup output so we don't end up producing partial results.
       output->Initialize();
     }
+
+    if (hasTime && steps)
+    {
+      output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(), steps[timeIndex]);
+    }
   }
 
   return result;
@@ -135,3 +141,4 @@ void vtkReaderAlgorithm::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

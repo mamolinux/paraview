@@ -25,6 +25,7 @@
 #include <ctime>  // for strftime
 
 //------------------------------------------------------------------------------
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMedicalImageProperties);
 
 static const char* vtkMedicalImagePropertiesOrientationString[] = { "AXIAL", "CORONAL", "SAGITTAL",
@@ -73,7 +74,7 @@ public:
       UserDefinedValues::const_iterator it = UserDefinedValuePool.find(key);
       if (it != UserDefinedValuePool.end())
       {
-        assert(strcmp(it->Name.c_str(), name) == 0);
+        assert(it->Name == name);
         return it->Value.c_str();
       }
     }
@@ -1066,3 +1067,4 @@ void vtkMedicalImageProperties::PrintSelf(ostream& os, vtkIndent indent)
 
   this->Internals->Print(os, indent);
 }
+VTK_ABI_NAMESPACE_END

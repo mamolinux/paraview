@@ -71,19 +71,24 @@
 #endif // DBL_EPSILON
 #endif // VTK_DBL_EPSILON
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkPoints;
 class vtkMathInternal;
 class vtkMinimalStandardRandomSequence;
 class vtkBoxMuellerRandomSequence;
+VTK_ABI_NAMESPACE_END
 
 namespace vtk_detail
 {
+VTK_ABI_NAMESPACE_BEGIN
 // forward declaration
 template <typename OutT>
 void RoundDoubleToIntegralIfNecessary(double val, OutT* ret);
+VTK_ABI_NAMESPACE_END
 } // end namespace vtk_detail
 
+VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkMath : public vtkObject
 {
 public:
@@ -373,7 +378,7 @@ public:
   /**
    * Subtraction of two 3-vectors (templated version). Result is stored in c according to c = a - b.
    *
-   * Each paramameter needs to implement `operator[]`.
+   * Each parameter needs to implement `operator[]`.
    */
   template <class VectorT1, class VectorT2, class VectorT3>
   static void Subtract(const VectorT1& a, const VectorT2& b, VectorT3&& c)
@@ -824,7 +829,7 @@ public:
    * of MatrixLayout.
    *
    * Matrix M is assumed to be a 1D array implementing `operator[]`. The matrix
-   * is indexed row by row. If the input array is indexed columns by colums.
+   * is indexed row by row. If the input array is indexed columns by columns.
    * If LayoutT == vtkMatrixUtilities::Layout::Identity (default), then M indexing is untouched.
    * If LayoutT == vtkMatrixUtilities::Layout::Transpose, then M is read column-wise.
    * If LayoutT == vtkMatrixUtilities::Layout::Diag, then M is considered to be composed
@@ -863,7 +868,7 @@ public:
    * of MatrixLayout.
    *
    * Matrix M is assumed to be a 1D array implementing `operator[]`. The matrix
-   * is indexed row by row. If the input array is indexed columns by colums.
+   * is indexed row by row. If the input array is indexed columns by columns.
    * If LayoutT == vtkMatrixUtilities::Layout::Identity (default), then M indexing is untouched.
    * If LayoutT == vtkMatrixUtilities::Layout::Transpose, then M is read column-wise.
    * If LayoutT == vtkMatrixUtilities::Layout::Diag, then M is considered to be composed
@@ -885,7 +890,7 @@ public:
    * of MatrixLayout.
    *
    * Matrix M is assumed to be a 1D array implementing `operator[]`. The matrix
-   * is indexed row by row. If the input array is indexed columns by colums.
+   * is indexed row by row. If the input array is indexed columns by columns.
    * If LayoutT == vtkMatrixUtilities::Layout::Identity (default), then M indexing is untouched.
    * If LayoutT == vtkMatrixUtilities::Layout::Transpose, then M is read column-wise.
    * If LayoutT == vtkMatrixUtilities::Layout::Diag, then M is considered to be composed
@@ -907,7 +912,7 @@ public:
    * of MatrixLayout.
    *
    * Matrix M is assumed to be a 1D array implementing `operator[]`. The matrix
-   * is indexed row by row. If the input array is indexed columns by colums.
+   * is indexed row by row. If the input array is indexed columns by columns.
    * If LayoutT == vtkMatrixUtilities::Layout::Identity (default), then M indexing is untouched.
    * If LayoutT == vtkMatrixUtilities::Layout::Transpose, then M is read column-wise.
    * If LayoutT == vtkMatrixUtilities::Layout::Diag, then M is considered to be composed
@@ -928,7 +933,7 @@ public:
    * `operator[]`.
    *
    * Matrix M is assumed to be a 1D array implementing `operator[]`. The matrix
-   * is indexed row by row. If the input array is indexed columns by colums.
+   * is indexed row by row. If the input array is indexed columns by columns.
    * If LayoutT == vtkMatrixUtilities::Layout::Identity (default), then M indexing is untouched.
    * If LayoutT == vtkMatrixUtilities::Layout::Transpose, then M is read column-wise.
    * If LayoutT == vtkMatrixUtilities::Layout::Diag, then M is considered to be composed
@@ -1534,6 +1539,87 @@ public:
    */
   static int QuadraticRoot(double a, double b, double c, double min, double max, double* u);
 
+  /**
+   * Compute the greatest common divisor (GCD) of two positive integers m and n. If the
+   * computed GCD==1, then the two integers are coprime to one another. This is a simple,
+   * recursive implementation.
+   */
+  static vtkIdType ComputeGCD(vtkIdType m, vtkIdType n) { return (n ? ComputeGCD(n, m % n) : m); }
+
+  /**
+   * Support the convolution operations.
+   */
+  enum class ConvolutionMode
+  {
+    FULL,
+    SAME,
+    VALID
+  };
+
+  /**
+   * Compute the convolution of a sampled 1D signal by a given kernel. There are 3 different modes
+   * available:
+   *
+   * The "full" mode (default), returning the convolution at each point of overlap between
+   * the sample and the kernel. The output size is equal to sampleSize + kernelSize + 1.
+   *
+   * The "same" mode, where the convolution is computed only if the center of the kernel
+   * overlaps with the sample. The output size is equal to the sampleSize.
+   *
+   * The "valid" mode, where the convolution is computed only if the kernel overlaps completely
+   * with the sample. The output size is equal to the sampleSize - kernelSize + 1.
+   *
+   * @note By convention, here the kernel refers to the smallest input signal of the two, but it
+   * doesn't matter if it's passed as the first or the second parameter (the convolution is
+   * commutative).
+   *
+   * @note The function does nothing if iteratorBegin >= iteratorEnd (for each couple of iterators)
+   *
+   * @note The output signal is padded with zeros if its size (endOut - beginOut) is bigger than
+   * the number of generated values. If its size is smaller, the result is truncated from the end.
+   */
+  template <class Iter1, class Iter2, class Iter3>
+  static void Convolve1D(Iter1 beginSample, Iter1 endSample, Iter2 beginKernel, Iter2 endKernel,
+    Iter3 beginOut, Iter3 endOut, ConvolutionMode mode = ConvolutionMode::FULL)
+  {
+    int sampleSize = std::distance(beginSample, endSample);
+    int kernelSize = std::distance(beginKernel, endKernel);
+    int outSize = std::distance(beginOut, endOut);
+
+    if (sampleSize <= 0 || kernelSize <= 0 || outSize <= 0)
+    {
+      return;
+    }
+
+    int begin = 0;
+    int end = outSize;
+
+    switch (mode)
+    {
+      case ConvolutionMode::SAME:
+        begin = static_cast<int>(std::ceil((std::min)(sampleSize, kernelSize) / 2.0)) - 1;
+        end = begin + (std::max)(sampleSize, kernelSize);
+        break;
+      case ConvolutionMode::VALID:
+        begin = (std::min)(sampleSize, kernelSize) - 1;
+        end = begin + std::abs(sampleSize - kernelSize) + 1;
+        break;
+      case ConvolutionMode::FULL:
+      default:
+        break;
+    }
+
+    for (int i = begin; i < end; i++)
+    {
+      Iter3 out = beginOut + i - begin;
+      *out = 0;
+      for (int j = (std::max)(i - sampleSize + 1, 0); j <= (std::min)(i, kernelSize - 1); j++)
+      {
+        *out += *(beginSample + (i - j)) * *(beginKernel + j);
+      }
+    }
+  }
+
 protected:
   vtkMath() = default;
   ~vtkMath() override = default;
@@ -1851,6 +1937,7 @@ inline void vtkMath::TensorFromSymmetricTensor(T tensor[9])
   tensor[2] = tensor[6]; // XZ
   tensor[1] = tensor[3]; // XY
 }
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -1894,6 +1981,7 @@ inline void vtkQuaternionToMatrix3x3(const QuaternionT& quat, MatrixT& A)
 }
 } // anonymous namespace
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 inline void vtkMath::QuaternionToMatrix3x3(const float quat[4], float A[3][3])
 {
@@ -1912,6 +2000,7 @@ inline void vtkMath::QuaternionToMatrix3x3(const QuaternionT& q, MatrixT&& A)
 {
   vtkQuaternionToMatrix3x3(q, A);
 }
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -1968,6 +2057,7 @@ inline void vtkMatrix3x3ToQuaternion(const MatrixT& A, QuaternionT& quat)
 }
 } // anonymous namespace
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 inline void vtkMath::Matrix3x3ToQuaternion(const float A[3][3], float quat[4])
 {
@@ -1986,9 +2076,11 @@ inline void vtkMath::Matrix3x3ToQuaternion(const MatrixT& A, QuaternionT&& q)
 {
   vtkMatrix3x3ToQuaternion(A, q);
 }
+VTK_ABI_NAMESPACE_END
 
 namespace vtk_detail
 {
+VTK_ABI_NAMESPACE_BEGIN
 // Can't specialize templates inside a template class, so we move the impl here.
 template <typename OutT>
 void RoundDoubleToIntegralIfNecessary(double val, OutT* ret)
@@ -2020,8 +2112,10 @@ inline void RoundDoubleToIntegralIfNecessary(double val, float* retVal)
 
   *retVal = static_cast<float>(val);
 }
+VTK_ABI_NAMESPACE_END
 } // end namespace vtk_detail
 
+VTK_ABI_NAMESPACE_BEGIN
 //-----------------------------------------------------------------------------
 #if defined(VTK_HAS_ISINF) || defined(VTK_HAS_STD_ISINF)
 #define VTK_MATH_ISINF_IS_INLINE
@@ -2063,4 +2157,5 @@ inline bool vtkMath::IsFinite(double x)
 }
 #endif
 
+VTK_ABI_NAMESPACE_END
 #endif

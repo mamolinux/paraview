@@ -13,9 +13,6 @@
 
   =========================================================================*/
 
-// Hide VTK_DEPRECATED_IN_9_1_0() warnings for this class.
-#define VTK_DEPRECATION_LEVEL 0
-
 #include "vtkPeriodicTable.h"
 
 #include "vtkAbstractArray.h"
@@ -35,6 +32,7 @@
 #include <string>
 
 // Setup static variables
+VTK_ABI_NAMESPACE_BEGIN
 vtkNew<vtkBlueObeliskData> vtkPeriodicTable::BlueObeliskData;
 
 //------------------------------------------------------------------------------
@@ -223,3 +221,4 @@ vtkColor3f vtkPeriodicTable::GetDefaultRGBTuple(unsigned short atomicNum)
   vtkPeriodicTable::BlueObeliskData->GetDefaultColors()->GetTypedTuple(atomicNum, result.GetData());
   return result;
 }
+VTK_ABI_NAMESPACE_END
