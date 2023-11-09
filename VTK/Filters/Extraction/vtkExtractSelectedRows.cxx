@@ -50,6 +50,7 @@
 #include <map>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractSelectedRows);
 //------------------------------------------------------------------------------
 vtkExtractSelectedRows::vtkExtractSelectedRows()
@@ -187,6 +188,10 @@ int vtkExtractSelectedRows::RequestData(vtkInformation* vtkNotUsed(request),
 
   for (unsigned int i = 0; i < converted->GetNumberOfNodes(); ++i)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkSelectionNode* node = converted->GetNode(i);
     if (node->GetFieldType() == vtkSelectionNode::ROW)
     {
@@ -241,3 +246,4 @@ void vtkExtractSelectedRows::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "AddOriginalRowIdsArray: " << this->AddOriginalRowIdsArray << endl;
 }
+VTK_ABI_NAMESPACE_END

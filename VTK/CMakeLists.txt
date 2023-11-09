@@ -190,12 +190,15 @@ set(vtk_requested_modules)
 set(vtk_rejected_modules)
 if (VTK_WRAP_PYTHON)
   list(APPEND vtk_requested_modules
-    VTK::WrappingPythonCore
-    VTK::PythonInterpreter)
+    VTK::WrappingPythonCore)
   set("_vtk_module_reason_VTK::WrappingPythonCore"
     "via `VTK_WRAP_PYTHON`")
-  set("_vtk_module_reason_VTK::PythonInterpreter"
-    "via `VTK_WRAP_PYTHON`")
+  if (NOT VTK_WHEEL_BUILD)
+    list(APPEND vtk_requested_modules
+      VTK::PythonInterpreter)
+    set("_vtk_module_reason_VTK::PythonInterpreter"
+      "via `VTK_WRAP_PYTHON AND NOT VTK_WHEEL_BUILD`")
+  endif ()
 else ()
   list(APPEND vtk_rejected_modules
     VTK::Python)
@@ -265,7 +268,8 @@ endif ()
 list(APPEND vtk_requested_modules
   # Required for just about everything.
   VTK::CommonCore
-  VTK::CommonDataModel)
+  VTK::CommonDataModel
+)
 set("_vtk_module_reason_VTK::CommonCore"
   "because all VTK builds require VTK::CommonCore")
 set("_vtk_module_reason_VTK::CommonDataModel"
@@ -302,10 +306,10 @@ mark_as_advanced(VTK_TARGET_SPECIFIC_COMPONENTS)
 set(_vtk_module_group_default_StandAlone "WANT")
 set(_vtk_module_group_default_Rendering "WANT")
 
-set(vtk_enable_tests "${VTK_BUILD_TESTING}")
-if (VTK_FORBID_DOWNLOADS)
-  message(STATUS "Module testing disabled due to `VTK_FORBID_DOWNLOADS` being set.")
-  set(vtk_enable_tests "OFF")
+if (VTK_FORBID_DOWNLOADS AND VTK_BUILD_TESTING)
+  message(STATUS
+    "Module testing will fail due to `VTK_FORBID_DOWNLOADS` without a local "
+    "copy of the testing data.")
 endif ()
 
 include(vtkModule)
@@ -371,7 +375,7 @@ vtk_module_scan(
   REQUIRES_MODULES    vtk_required_modules
   UNRECOGNIZED_MODULES vtk_unrecognized_modules
   WANT_BY_DEFAULT     "${VTK_BUILD_ALL_MODULES}"
-  ENABLE_TESTS        "${vtk_enable_tests}")
+  ENABLE_TESTS        "${VTK_BUILD_TESTING}")
 
 if (vtk_required_modules OR vtk_unrecognized_modules)
   message(FATAL_ERROR
@@ -487,11 +491,22 @@ if (VTK_WRAP_PYTHON)
   string(REPLACE ";" "\n" vtk_required_python_modules "${vtk_required_python_modules}")
   file(WRITE "${CMAKE_BINARY_DIR}/requirements.txt"
     "${vtk_required_python_modules}\n")
+  get_property(vtk_web_python_modules GLOBAL
+    PROPERTY  vtk_web_python_modules)
+  if (vtk_web_python_modules)
+    list(REMOVE_DUPLICATES vtk_web_python_modules)
+  endif ()
+  string(REPLACE ";" "\n" vtk_web_python_modules "${vtk_web_python_modules}")
+  file(WRITE "${CMAKE_BINARY_DIR}/requirements_web.txt"
+    "${vtk_web_python_modules}\n")
   get_property(vtk_soabi GLOBAL
     PROPERTY  _vtk_python_soabi)
   cmake_dependent_option(VTK_WINDOWS_PYTHON_DEBUGGABLE "Append `_d` to Python module names" OFF
     "WIN32;VTK_WRAP_PYTHON" OFF)
   mark_as_advanced(VTK_WINDOWS_PYTHON_DEBUGGABLE)
+  cmake_dependent_option(VTK_WINDOWS_PYTHON_DEBUGGABLE_REPLACE_SUFFIX "Replace any other debug suffix for Python module names" OFF
+    "VTK_WINDOWS_PYTHON_DEBUGGABLE" OFF)
+  mark_as_advanced(VTK_WINDOWS_PYTHON_DEBUGGABLE_REPLACE_SUFFIX)
   cmake_dependent_option(VTK_BUILD_PYI_FILES "Build `.pyi` files for VTK's Python modules" OFF
     "VTK_WRAP_PYTHON" OFF)
   mark_as_advanced(VTK_BUILD_PYI_FILES)
@@ -503,6 +518,24 @@ if (VTK_WRAP_PYTHON)
       "@loader_path/.dylibs")
   endif ()
 
+  set(vtk_python_interpreter_args)
+  if (NOT VTK_WHEEL_BUILD)
+    list(APPEND vtk_python_interpreter_args
+      INTERPRETER "$<TARGET_FILE:VTK::vtkpython>")
+  elseif (NOT vtk_python_interpreter_can_import_vtk)
+    if (VTK_PYTHON_VERSION STREQUAL "3" AND
+        Python3_VERSION VERSION_LESS "3.8" AND
+        WIN32)
+      message(AUTHOR_WARNING
+        "Disabling `.pyi` compilation as building it in the wheel does not "
+        "work. Please update to Python 3.8 for `.pyi` support in Windows "
+        "wheels. If the interpreter is known to be able to import `vtkmodules`,
+        please set `vtk_python_interpreter_can_import_vtk` to `ON`.")
+      list(APPEND vtk_python_interpreter_args
+        INTERPRETER "DISABLE")
+    endif ()
+  endif ()
+
   vtk_module_wrap_python(
     MODULES         ${vtk_modules}
     INSTALL_EXPORT  VTKPython
@@ -511,9 +544,11 @@ if (VTK_WRAP_PYTHON)
     MODULE_DESTINATION  "${VTK_PYTHON_SITE_PACKAGES_SUFFIX}"
     CMAKE_DESTINATION   "${vtk_cmake_destination}"
     INSTALL_HEADERS     "${VTK_INSTALL_SDK}"
+    HEADERS_DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/vtk${vtk_version_suffix}/vtkpythonmodules"
     BUILD_PYI_FILES     "${VTK_BUILD_PYI_FILES}"
     SOABI               "${vtk_soabi}"
     USE_DEBUG_SUFFIX    "${VTK_WINDOWS_PYTHON_DEBUGGABLE}"
+    REPLACE_DEBUG_SUFFIX "${VTK_WINDOWS_PYTHON_DEBUGGABLE_REPLACE_SUFFIX}"
     UTILITY_TARGET      "VTK::vtkbuild"
     WRAPPED_MODULES vtk_python_wrapped_modules
     TARGET_SPECIFIC_COMPONENTS "${VTK_TARGET_SPECIFIC_COMPONENTS}"

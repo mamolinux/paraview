@@ -31,6 +31,7 @@
 #include <limits>
 #include <memory>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSmoothPolyDataFilter);
 
 // The following code defines a helper class for performing mesh smoothing
@@ -138,6 +139,9 @@ vtkSmoothPolyDataFilter::vtkSmoothPolyDataFilter()
 }
 
 //------------------------------------------------------------------------------
+vtkSmoothPolyDataFilter::~vtkSmoothPolyDataFilter() = default;
+
+//------------------------------------------------------------------------------
 void vtkSmoothPolyDataFilter::SetSourceData(vtkPolyData* source)
 {
   this->SetInputData(1, source);
@@ -199,7 +203,7 @@ void vtkSPDF_MovePoints(vtkSPDF_InternalParams<T>& params)
     if (iterationNumber && !(iterationNumber % 5))
     {
       params.spdf->UpdateProgress(0.5 + 0.5 * iterationNumber / params.numberOfIterations);
-      if (params.spdf->GetAbortExecute())
+      if (params.spdf->CheckAbort())
       {
         break;
       }
@@ -378,6 +382,10 @@ int vtkSmoothPolyDataFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // now check lines. Only manifold lines can be smoothed------------
   for (inLines = input->GetLines(), inLines->InitTraversal(); inLines->GetNextCell(npts, pts);)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     for (j = 0; j < npts; j++)
     {
       if (Verts[pts[j]].type == VTK_SIMPLE_VERTEX)
@@ -452,6 +460,10 @@ int vtkSmoothPolyDataFilter::RequestData(vtkInformation* vtkNotUsed(request),
 
     for (cellId = 0, polys->InitTraversal(); polys->GetNextCell(npts, pts); cellId++)
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       for (i = 0; i < npts; i++)
       {
         p1 = pts[i];
@@ -554,6 +566,10 @@ int vtkSmoothPolyDataFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // post-process edge vertices to make sure we can smooth them
   for (i = 0; i < numPts; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     if (Verts[i].type == VTK_SIMPLE_VERTEX)
     {
       numSimple++;
@@ -782,3 +798,4 @@ void vtkSmoothPolyDataFilter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
+VTK_ABI_NAMESPACE_END

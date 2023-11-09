@@ -37,6 +37,7 @@
 #include <array>
 #include <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 //------------------------------------------------------------------------------
@@ -881,7 +882,7 @@ int vtkGLTFReader::RequestData(
   // Save current animations
   this->PreviousAnimationSelection->CopySelections(this->AnimationSelection);
 
-  output->ShallowCopy(this->OutputDataSet);
+  output->CompositeShallowCopy(this->OutputDataSet);
   return 1;
 }
 
@@ -1092,3 +1093,4 @@ void vtkGLTFReader::SetApplyDeformationsToGeometry(bool flag)
   }
   this->ApplyDeformationsToGeometry = flag;
 }
+VTK_ABI_NAMESPACE_END

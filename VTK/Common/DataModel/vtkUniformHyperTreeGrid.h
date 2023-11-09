@@ -30,14 +30,15 @@
 #ifndef vtkUniformHyperTreeGrid_h
 #define vtkUniformHyperTreeGrid_h
 
-#include "limits.h" // UINT_MAX
-
-#include <cmath>  // std::round
-#include <memory> // std::shared_ptr
+#include <algorithm> // std::min/std::max
+#include <cmath>     // std::round
+#include <limits>    // std::numeric_limits
+#include <memory>    // std::shared_ptr
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkHyperTreeGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkDoubleArray;
 class vtkHyperTreeGridScales;
 
@@ -211,7 +212,7 @@ protected:
     if (value < (this->Origin[dim] - tol) ||
       value > (this->Origin[dim] + tol + this->GridScale[dim] * maxIdx))
     {
-      return UINT_MAX;
+      return std::numeric_limits<unsigned int>::max();
     }
 
     long idx = std::round((value - this->Origin[dim]) / this->GridScale[dim]);
@@ -241,4 +242,5 @@ private:
   void operator=(const vtkUniformHyperTreeGrid&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

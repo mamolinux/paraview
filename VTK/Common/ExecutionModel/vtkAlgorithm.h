@@ -35,6 +35,7 @@
 #include "vtkCommonExecutionModelModule.h" // For export macro
 #include "vtkObject.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractArray;
 class vtkAlgorithmInternals;
 class vtkAlgorithmOutput;
@@ -243,7 +244,7 @@ public:
 
   ///@{
   /**
-   * Set/Get an internal variable used to comunicate between the algorithm and
+   * Set/Get an internal variable used to communicate between the algorithm and
    * executive. If the executive sees this value is set, it will initialize
    * the output data and pass the ABORTED flag downstream.
    *
@@ -742,7 +743,7 @@ protected:
   ~vtkAlgorithm() override;
 
   // Time stamp to store the last time any filter was aborted.
-  static vtkTimeStamp* LastAbortTime;
+  static vtkTimeStamp LastAbortTime;
 
   // Time stamp to store the last time this filter checked for an
   // abort.
@@ -757,7 +758,7 @@ protected:
 
   /**
    * Checks to see if an upstream filter has been aborted. If an abort
-   * has occured, return true.
+   * has occurred, return true.
    */
   bool CheckUpstreamAbort();
 
@@ -953,4 +954,5 @@ private:
   bool AbortOutput;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

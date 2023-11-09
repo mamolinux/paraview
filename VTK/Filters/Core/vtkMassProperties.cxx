@@ -23,6 +23,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkSmartPointer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMassProperties);
 
 //------------------------------------------------------------------------------
@@ -127,6 +128,10 @@ int vtkMassProperties::RequestData(vtkInformation* vtkNotUsed(request),
 
   for (cellId = 0; cellId < numCells; cellId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     if (input->GetCellType(cellId) != VTK_TRIANGLE)
     {
       vtkWarningMacro(<< "Input data type must be VTK_TRIANGLE not " << input->GetCellType(cellId));
@@ -314,3 +319,4 @@ void vtkMassProperties::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Max Cell Area: " << this->GetMaxCellArea() << "\n";
   os << indent << "Normalized Shape Index: " << this->GetNormalizedShapeIndex() << "\n";
 }
+VTK_ABI_NAMESPACE_END

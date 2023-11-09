@@ -31,7 +31,9 @@ PURPOSE.  See the above copyright notice for more information.
 
 #import <sstream>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCocoaRenderWindow);
+VTK_ABI_NAMESPACE_END
 
 //----------------------------------------------------------------------------
 // This is a private class and an implementation detail, do not use it.
@@ -199,6 +201,7 @@ vtkStandardNewMacro(vtkCocoaRenderWindow);
 
 @end
 
+VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 vtkCocoaRenderWindow::vtkCocoaRenderWindow()
 {
@@ -736,12 +739,12 @@ void vtkCocoaRenderWindow::CreateAWindow()
     }
     else
     {
-      if ((this->Size[0] + this->Size[1]) == 0)
+      if ((this->Size[0] == 0) && (this->Size[1] == 0))
       {
         this->Size[0] = 300;
         this->Size[1] = 300;
       }
-      if ((this->Position[0] + this->Position[1]) == 0)
+      if ((this->Position[0] == 0) && (this->Position[1] == 0))
       {
         this->Position[0] = 50;
         this->Position[1] = 50;
@@ -1637,3 +1640,4 @@ void vtkCocoaRenderWindow::SetConnectContextToNSView(bool connect)
 {
   this->ConnectContextToNSView = connect;
 }
+VTK_ABI_NAMESPACE_END

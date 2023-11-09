@@ -42,6 +42,7 @@
 #include <vector>
 
 // Minimal storage class for STL containers etc.
+VTK_ABI_NAMESPACE_BEGIN
 struct vtkChartParallelCoordinates::Private final
 {
   Private() { this->Plot = vtkSmartPointer<vtkPlotParallelCoordinates>::New(); }
@@ -63,7 +64,7 @@ struct vtkChartParallelCoordinates::Private final
    * simplify the treatment of selection for addition, subtraction, toggle
    */
   std::vector<std::vector<float>> AxesSelections;
-  std::array<float, 2> CurrentSelection = { -1, -1 };
+  std::array<float, 2> CurrentSelection = { { -1, -1 } };
 
   int CurrentAxis = -1;
   int AxisResize = -1;
@@ -916,3 +917,4 @@ void vtkChartParallelCoordinates::UpdateCurrentAxisSelection(int axisId)
   // To support multiple selection, we need to recalculate all the selection
   this->ResetSelection();
 }
+VTK_ABI_NAMESPACE_END

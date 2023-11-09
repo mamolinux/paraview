@@ -36,6 +36,7 @@
 #include <cassert>
 #include <cmath>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCompositeCutter);
 
 #ifdef DEBUGME
@@ -145,6 +146,7 @@ int vtkCompositeCutter::RequestData(
   }
 
   vtkNew<vtkAppendPolyData> append;
+  append->SetContainerAlgorithm(this);
   int numObjects(0);
 
   using Opts = vtk::CompositeDataSetOptions;
@@ -171,3 +173,4 @@ void vtkCompositeCutter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
+VTK_ABI_NAMESPACE_END

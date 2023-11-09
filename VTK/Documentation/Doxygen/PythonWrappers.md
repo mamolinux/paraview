@@ -99,7 +99,7 @@ contain implementations for them.  Also, it can be difficult to even know
 what classes you are using, since many VTK classes make use of other VTK
 classes.  An example of this is `vtkDataSetMapper`, which internally uses
 `vtkPolyDataMapper` to do the rendering.  So even though `vtkDataSetMapper` is
-not a factory class, it needs an OpenGL implmentation for `vtkPolyDataMapper`.
+not a factory class, it needs an OpenGL implementation for `vtkPolyDataMapper`.
 
 The simplest approach is to import all the important implementation modules
 into your program, even if you are not certain that you need them.
@@ -181,7 +181,7 @@ most important of these is `vtkVariant`, which can hold any type of object:
 The wrapping of these classes is fully automatic, but is done in a slightly
 different manner than `vtkObjectBase`-derived classes.  First, these classes
 have no `New()` method, and instead the public C++ constructors are wrapped
-to create an equivalent Python contructor.  Second, the Python object
+to create an equivalent Python constructor.  Second, the Python object
 contains its own copy of the C++ object, rather than containing just a
 pointer to the C++ object.  The vast majority of these classes are lightweight
 containers and numerical types.  For example, `vtkQuaterniond`, `vtkRectf`,
@@ -370,7 +370,7 @@ conversion constructors that are defined for wrapped objects.
 
 Some overloads will be unavailable (not wrapped) either because they are
 unwrappable as per the criteria described above, or because they are shadowed
-by another overload that is always perferable.  A simple example of this is
+by another overload that is always preferable.  A simple example of this is
 any methods that is overloaded on C++ `float` and `double`.  The Python
 `float` type is a perfect match C++ `double`, therefore the `float` overload
 is not wrapped.
@@ -828,7 +828,7 @@ pointer to the C++ object as a mangled string:
 
 The string provides the hexadecimal address of '`this`', followed by '`p`'
 (shorthand for *pointer*), and the type of the pointer.  You can also
-contruct a Python object directly from the C++ address, if the address is
+construct a Python object directly from the C++ address, if the address is
 formatted as described above:
 
     >>> a = vtkFloatArray('_00005653a6a6f700_p_vtkFloatArray')
@@ -869,14 +869,23 @@ use any of the parameter names or `this`.  Even without `this`, any public
 names in the class namespace (including method names) will be resolved.
 See the [Preconditions](#preconditions) section for additional information.
 
-For sized array parameters, such as `func(int x[10])`, the wrappers will
-automatically check the size of the Python sequence that is passed to the
-method.  For bare `T*` pointers (with `T` as a basic integer or float type),
-The wrappers will only check the size if a `VTK_SIZEHINT` is present.
-Also, return values of type `T*` will not return a tuple unless there is
-a size hint for the return value.  They will, instead, return a string
-that provides a mangled pointer of the form '`_hhhhhhhhhhhh_p_void`'
-where '`hhhhhhhhhhhh`' is the hexadecimal address.
+`VTK_SIZEHINT(expr)` is used for methods that return an array as type `T*`,
+where `T` is a numeric data type.  The hint allows the wrappers to convert the
+array to a tuple of the correct size.  Without the size hint, the wrappers
+will return the pointer as a string that provides a mangled memory address
+of the form '`_hhhhhhhhhhhh_p_void`' where '`hhhhhhhhhhhh`' is address
+expressed in hexadecimal.
+
+`VTK_SIZEHINT(parameter_name, expr)` is used to hint parameters of type
+`T*` or `T&*` (with `T` as a numeric data type) so that the wrappers know
+the size of the array that the pointer is pointing to.  The `expr` can be
+any expression that evaluates to an integer, and it can include parameter
+names, public class members and method calls, or the special name `_`
+(underscore) which indicates the method's return value.  In the absence
+of a size hint, the wrappers cannot check that the length of the sequence
+passed from Python matches the size of the array required by the method.
+If the method requires a larger array than it receives, a buffer overrun
+will occur.
 
 The following hints can appear before a parameter declaration:
 * `VTK_FILEPATH` marks a parameter that accepts a pathlib.Path object
@@ -1057,7 +1066,7 @@ will be instances of the override class.  This behavior is global.
     points = vtk.vtkPoints() # returns an instance of CustomPoints
 
 The override can be reversed by setting an override of `None`, but this will
-not impact instantions that have already occurred.
+not impact instantiations that have already occurred.
 
     vtkPoints.override(None)
 

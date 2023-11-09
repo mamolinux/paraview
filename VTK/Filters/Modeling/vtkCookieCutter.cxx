@@ -29,6 +29,7 @@
 #include <set>
 #include <vector>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCookieCutter);
 vtkCxxSetObjectMacro(vtkCookieCutter, Locator, vtkIncrementalPointLocator);
 
@@ -1531,6 +1532,10 @@ int vtkCookieCutter::RequestData(vtkInformation* vtkNotUsed(request),
   const vtkIdType* pts;
   for (loopPolys->InitTraversal(); loopPolys->GetNextCell(npts, pts);)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     vtkIdType cellId = 0;
     vtkIdType numLoopPts = npts;
     loop->Initialize(npts, pts, loopPts);
@@ -1681,3 +1686,4 @@ void vtkCookieCutter::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Locator: (none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

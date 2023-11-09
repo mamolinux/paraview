@@ -39,6 +39,7 @@
 #include "vtkDataArrayRange.h"
 #include "vtkDoubleArray.h"
 #include "vtkEmptyCell.h"
+#include "vtkGarbageCollector.h"
 #include "vtkGenericCell.h"
 #include "vtkHexagonalPrism.h"
 #include "vtkHexahedron.h"
@@ -89,6 +90,7 @@
 #include <algorithm>
 #include <set>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkUnstructuredGrid);
 vtkStandardExtendedNewMacro(vtkUnstructuredGrid);
 
@@ -286,8 +288,9 @@ vtkUnstructuredGrid::vtkUnstructuredGrid()
   this->Information->Set(vtkDataObject::DATA_NUMBER_OF_GHOST_LEVELS(), 0);
 
   this->DistinctCellTypesUpdateMTime = 0;
-
-  this->AllocateExact(1024, 1024);
+  this->DistinctCellTypes = vtkSmartPointer<vtkCellTypes>::New();
+  this->Types = vtkSmartPointer<vtkUnsignedCharArray>::New();
+  this->Connectivity = vtkSmartPointer<vtkCellArray>::New();
 }
 
 //------------------------------------------------------------------------------
@@ -510,19 +513,20 @@ int vtkUnstructuredGrid::GetGhostLevel()
 // Copy the geometric and topological structure of an input unstructured grid.
 void vtkUnstructuredGrid::CopyStructure(vtkDataSet* ds)
 {
-  // If ds is a vtkUnstructuredGrid, do a shallow copy of the cell data.
-  if (vtkUnstructuredGrid* ug = vtkUnstructuredGrid::SafeDownCast(ds))
+  vtkUnstructuredGrid* ug = vtkUnstructuredGrid::SafeDownCast(ds);
+  if (!ug)
   {
-    this->Connectivity = ug->Connectivity;
-    this->Links = ug->Links;
-    this->Types = ug->Types;
-    this->DistinctCellTypes = nullptr;
-    this->DistinctCellTypesUpdateMTime = 0;
-    this->Faces = ug->Faces;
-    this->FaceLocations = ug->FaceLocations;
+    vtkErrorMacro("Input dataset is not a " << this->GetClassName());
+    return;
   }
-
-  this->Superclass::CopyStructure(ds);
+  this->Superclass::CopyStructure(ug);
+  // If ds is a vtkUnstructuredGrid, do a shallow copy of the cell data.
+  this->Connectivity = ug->Connectivity;
+  this->Types = ug->Types;
+  this->DistinctCellTypes = nullptr;
+  this->DistinctCellTypesUpdateMTime = 0;
+  this->Faces = ug->Faces;
+  this->FaceLocations = ug->FaceLocations;
 }
 
 //------------------------------------------------------------------------------
@@ -1164,74 +1168,22 @@ void vtkUnstructuredGrid::GetCell(vtkIdType cellId, vtkGenericCell* cell)
 // Support GetCellBounds()
 namespace
 { // anonymous
-struct ComputeCellBoundsWorker
+struct ComputeCellBoundsVisitor
 {
-  struct Visitor
+  // vtkCellArray::Visit entry point:
+  template <typename CellStateT>
+  void operator()(CellStateT& state, vtkPoints* points, vtkIdType cellId, double bounds[6]) const
   {
-    // vtkCellArray::Visit entry point:
-    template <typename CellStateT, typename PointArrayT>
-    void operator()(
-      CellStateT& state, PointArrayT* ptArray, vtkIdType cellId, double bounds[6]) const
-    {
-      using IdType = typename CellStateT::ValueType;
+    using IdType = typename CellStateT::ValueType;
 
-      const auto ptIds = state.GetCellRange(cellId);
-      if (ptIds.size() == 0)
-      {
-        vtkMath::UninitializeBounds(bounds);
-        return;
-      }
+    const IdType beginOffset = state.GetBeginOffset(cellId);
+    const IdType endOffset = state.GetEndOffset(cellId);
+    const IdType numPts = endOffset - beginOffset;
 
-      const auto points = vtk::DataArrayTupleRange<3>(ptArray);
-
-      // Initialize bounds to first point:
-      {
-        const auto pt = points[ptIds[0]];
-
-        // Explicitly reusing a local will improve performance when virtual
-        // calls are involved in the iterator read:
-        const double x = static_cast<double>(pt[0]);
-        const double y = static_cast<double>(pt[1]);
-        const double z = static_cast<double>(pt[2]);
-
-        bounds[0] = x;
-        bounds[1] = x;
-        bounds[2] = y;
-        bounds[3] = y;
-        bounds[4] = z;
-        bounds[5] = z;
-      }
-
-      // Reduce bounds with the rest of the ids:
-      for (const IdType ptId : ptIds.GetSubRange(1))
-      {
-        const auto pt = points[ptId];
-
-        // Explicitly reusing a local will improve performance when virtual
-        // calls are involved in the iterator read:
-        const double x = static_cast<double>(pt[0]);
-        const double y = static_cast<double>(pt[1]);
-        const double z = static_cast<double>(pt[2]);
-
-        bounds[0] = std::min(bounds[0], x);
-        bounds[1] = std::max(bounds[1], x);
-        bounds[2] = std::min(bounds[2], y);
-        bounds[3] = std::max(bounds[3], y);
-        bounds[4] = std::min(bounds[4], z);
-        bounds[5] = std::max(bounds[5], z);
-      }
-    }
-  };
-
-  // vtkArrayDispatch entry point:
-  template <typename PointArrayT>
-  void operator()(
-    PointArrayT* ptArray, vtkCellArray* conn, vtkIdType cellId, double bounds[6]) const
-  {
-    conn->Visit(Visitor{}, ptArray, cellId, bounds);
+    const auto pointIds = state.GetConnectivity()->GetPointer(beginOffset);
+    vtkBoundingBox::ComputeBounds(points, pointIds, numPts, bounds);
   }
 };
-
 } // anonymous
 
 //------------------------------------------------------------------------------
@@ -1239,16 +1191,7 @@ struct ComputeCellBoundsWorker
 // constructing a cell.
 void vtkUnstructuredGrid::GetCellBounds(vtkIdType cellId, double bounds[6])
 {
-  // Fast path for float/double:
-  using vtkArrayDispatch::Reals;
-  using Dispatcher = vtkArrayDispatch::DispatchByValueType<Reals>;
-  ComputeCellBoundsWorker worker;
-
-  vtkDataArray* ptArray = this->Points->GetData();
-  if (!Dispatcher::Execute(ptArray, worker, this->Connectivity, cellId, bounds))
-  { // fallback for weird types:
-    worker(ptArray, this->Connectivity, cellId, bounds);
-  }
+  this->Connectivity->Visit(ComputeCellBoundsVisitor{}, this->Points, cellId, bounds);
 }
 
 //------------------------------------------------------------------------------
@@ -1553,22 +1496,31 @@ void vtkUnstructuredGrid::SetCells(vtkUnsignedCharArray* cellTypes, vtkCellArray
 //------------------------------------------------------------------------------
 void vtkUnstructuredGrid::BuildLinks()
 {
+  if (!this->Points)
+  {
+    return;
+  }
   // Create appropriate links. Currently, it's either a vtkCellLinks (when
   // the dataset is editable) or vtkStaticCellLinks (when the dataset is
   // not editable).
-  vtkIdType numPts = this->GetNumberOfPoints();
-  if (!this->Editable)
+  if (!this->Links)
   {
-    this->Links = vtkSmartPointer<vtkStaticCellLinks>::New();
+    if (!this->Editable)
+    {
+      this->Links = vtkSmartPointer<vtkStaticCellLinks>::New();
+    }
+    else
+    {
+      this->Links = vtkSmartPointer<vtkCellLinks>::New();
+      static_cast<vtkCellLinks*>(this->Links.Get())->Allocate(this->GetNumberOfPoints());
+    }
+    this->Links->SetDataSet(this);
   }
-  else
+  else if (this->Points->GetMTime() > this->Links->GetMTime())
   {
-    vtkNew<vtkCellLinks> links;
-    links->Allocate(numPts);
-    this->Links = links;
+    this->Links->SetDataSet(this);
   }
-
-  this->Links->BuildLinks(this);
+  this->Links->BuildLinks();
 }
 
 //------------------------------------------------------------------------------
@@ -1914,6 +1866,13 @@ vtkIdType vtkUnstructuredGrid::InsertNextLinkedCell(int type, int npts, const vt
 }
 
 //------------------------------------------------------------------------------
+void vtkUnstructuredGrid::ReportReferences(vtkGarbageCollector* collector)
+{
+  this->Superclass::ReportReferences(collector);
+  vtkGarbageCollectorReport(collector, this->Links, "Links");
+}
+
+//------------------------------------------------------------------------------
 unsigned long vtkUnstructuredGrid::GetActualMemorySize()
 {
   unsigned long size = this->vtkPointSet::GetActualMemorySize();
@@ -1948,13 +1907,18 @@ unsigned long vtkUnstructuredGrid::GetActualMemorySize()
 //------------------------------------------------------------------------------
 void vtkUnstructuredGrid::ShallowCopy(vtkDataObject* dataObject)
 {
-  if (vtkUnstructuredGrid* grid = vtkUnstructuredGrid::SafeDownCast(dataObject))
+  vtkUnstructuredGrid* grid = vtkUnstructuredGrid::SafeDownCast(dataObject);
+  if (this == grid)
+  {
+    return;
+  }
+  this->Superclass::ShallowCopy(dataObject);
+  if (grid)
   {
     // I do not know if this is correct but.
     // ^ I really hope this comment lives for another 20 years.
 
     this->Connectivity = grid->Connectivity;
-    this->Links = grid->Links;
     this->Types = grid->Types;
     this->DistinctCellTypes = nullptr;
     this->DistinctCellTypesUpdateMTime = 0;
@@ -1965,8 +1929,7 @@ void vtkUnstructuredGrid::ShallowCopy(vtkDataObject* dataObject)
   {
     // The source object has vtkUnstructuredGrid topology, but a different
     // cell implementation. Deep copy the cells, and shallow copy the rest:
-    vtkSmartPointer<vtkCellIterator> cellIter =
-      vtkSmartPointer<vtkCellIterator>::Take(ugb->NewCellIterator());
+    auto cellIter = vtkSmartPointer<vtkCellIterator>::Take(ugb->NewCellIterator());
     for (cellIter->InitTraversal(); !cellIter->IsDoneWithTraversal(); cellIter->GoToNextCell())
     {
       this->InsertNextCell(cellIter->GetCellType(), cellIter->GetNumberOfPoints(),
@@ -1974,8 +1937,6 @@ void vtkUnstructuredGrid::ShallowCopy(vtkDataObject* dataObject)
         cellIter->GetFaces()->GetPointer(1));
     }
   }
-
-  this->Superclass::ShallowCopy(dataObject);
 }
 
 //------------------------------------------------------------------------------
@@ -1984,8 +1945,13 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
   auto mkhold = vtkMemkindRAII(this->GetIsInMemkind());
   vtkUnstructuredGrid* grid = vtkUnstructuredGrid::SafeDownCast(dataObject);
 
-  if (grid != nullptr)
+  if (grid)
   {
+    // Skip the unstructured grid base implementation, as it uses a less
+    // efficient method of copying cell data.
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    this->vtkUnstructuredGridBase::Superclass::DeepCopy(grid);
+
     if (grid->Connectivity)
     {
       this->Connectivity = vtkSmartPointer<vtkCellArray>::New();
@@ -1995,7 +1961,6 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
     {
       this->Connectivity = nullptr;
     }
-
     if (grid->Types)
     {
       this->Types = vtkSmartPointer<vtkUnsignedCharArray>::New();
@@ -2005,7 +1970,6 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
     {
       this->Types = nullptr;
     }
-
     if (grid->DistinctCellTypes)
     {
       this->DistinctCellTypes = vtkSmartPointer<vtkCellTypes>::New();
@@ -2015,7 +1979,6 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
     {
       this->DistinctCellTypes = nullptr;
     }
-
     if (grid->Faces)
     {
       this->Faces = vtkSmartPointer<vtkIdTypeArray>::New();
@@ -2025,7 +1988,6 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
     {
       this->Faces = nullptr;
     }
-
     if (grid->FaceLocations)
     {
       this->FaceLocations = vtkSmartPointer<vtkIdTypeArray>::New();
@@ -2035,22 +1997,20 @@ void vtkUnstructuredGrid::DeepCopy(vtkDataObject* dataObject)
     {
       this->FaceLocations = nullptr;
     }
-
-    // Skip the unstructured grid base implementation, as it uses a less
-    // efficient method of copying cell data.
-    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-    this->vtkUnstructuredGridBase::Superclass::DeepCopy(grid);
+    if (grid->Links)
+    {
+      this->Links = vtkSmartPointer<vtkAbstractCellLinks>::Take(grid->Links->NewInstance());
+      this->Links->DeepCopy(grid->Links);
+    }
+    else
+    {
+      this->Links = nullptr;
+    }
   }
   else
   {
     // Use the vtkUnstructuredGridBase deep copy implementation.
     this->Superclass::DeepCopy(dataObject);
-  }
-
-  // Finally Build Links if we need to
-  if (grid && grid->Links)
-  {
-    this->BuildLinks();
   }
 }
 
@@ -2324,7 +2284,7 @@ void vtkUnstructuredGrid::GetIdsOfCellsOfType(int type, vtkIdTypeArray* array)
 //------------------------------------------------------------------------------
 void vtkUnstructuredGrid::RemoveGhostCells()
 {
-  if (!this->CellData->GetGhostArray())
+  if (!this->GetNumberOfCells() || !this->CellData->GetGhostArray())
   {
     return;
   }
@@ -2497,3 +2457,4 @@ vtkUnstructuredGrid* vtkUnstructuredGrid::GetData(vtkInformationVector* v, int i
 {
   return vtkUnstructuredGrid::GetData(v->GetInformationObject(i));
 }
+VTK_ABI_NAMESPACE_END

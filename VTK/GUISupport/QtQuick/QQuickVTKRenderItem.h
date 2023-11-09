@@ -16,7 +16,7 @@
  * @class QQuickVTKRenderItem
  * @brief [QQuickItem] subclass to render a VTK scene in a QtQuick/QML application.
  *
- * QQuickVTKRenderItem extends [QQuickItem] so that a VTK visualization pipeline can be rendererd
+ * QQuickVTKRenderItem extends [QQuickItem] so that a VTK visualization pipeline can be rendered
  * within the rect of the item.
  *
  * This item is exported to the QML layer via the QQmlVTKPlugin under the module VTK. It is
@@ -140,10 +140,13 @@
 
 #include "vtkGUISupportQtQuickModule.h" // for export macro
 
-// Forward declarations
+// Qt Forward declarations
 class QHoverEvent;
 class QKeyEvent;
 class QMouseEvent;
+
+VTK_ABI_NAMESPACE_BEGIN
+// VTK Forward declarations
 class QQuickVTKInteractiveWidget;
 class vtkImageData;
 
@@ -260,4 +263,5 @@ private:
   void operator=(const QQuickVTKRenderItem) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // QQuickVTKRenderItem_h

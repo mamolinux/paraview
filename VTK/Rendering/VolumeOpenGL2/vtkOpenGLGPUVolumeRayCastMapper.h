@@ -67,6 +67,7 @@
 #include "vtkShader.h"                       // For methods
 #include "vtkSmartPointer.h"                 // For smartptr
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkGenericOpenGLResourceFreeCallback;
 class vtkImplicitFunction;
 class vtkOpenGLCamera;
@@ -137,7 +138,7 @@ public:
 
   /**
    * Set a fixed number of partitions in which to split the volume
-   * during rendring. This will force by-block rendering without
+   * during rendering. This will force by-block rendering without
    * trying to compute an optimum number of partitions.
    */
   void SetPartitions(unsigned short x, unsigned short y, unsigned short z);
@@ -304,4 +305,5 @@ private:
   void operator=(const vtkOpenGLGPUVolumeRayCastMapper&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif // vtkOpenGLGPUVolumeRayCastMapper_h

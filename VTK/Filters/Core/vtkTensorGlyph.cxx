@@ -28,6 +28,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkTransform.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTensorGlyph);
 
 //------------------------------------------------------------------------------
@@ -258,6 +259,10 @@ int vtkTensorGlyph::RequestData(vtkInformation* vtkNotUsed(request),
 
   for (inPtId = 0; inPtId < numPts; inPtId++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     ptIncr = numDirs * inPtId * numSourcePts;
 
     // Translation is postponed
@@ -561,3 +566,4 @@ void vtkTensorGlyph::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Symmetric: " << (this->Symmetric ? "On\n" : "Off\n");
   os << indent << "Length: " << this->Length << "\n";
 }
+VTK_ABI_NAMESPACE_END

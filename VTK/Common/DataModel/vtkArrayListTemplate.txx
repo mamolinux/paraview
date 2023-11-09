@@ -22,6 +22,7 @@
 
 //----------------------------------------------------------------------------
 // Sort of a little object factory (in conjunction w/ vtkTemplateMacro())
+VTK_ABI_NAMESPACE_BEGIN
 template <typename T>
 void CreateArrayPair(ArrayList* list, T* inData, T* outData, vtkIdType numTuples, int numComp,
   vtkAbstractArray* outArray, T nullValue)
@@ -116,10 +117,8 @@ inline void ArrayList::AddArrays(vtkIdType numOutPts, vtkDataSetAttributes* inPD
   int iType, oType;
   void *iD, *oD;
   int iNumComp, oNumComp;
-  int i;
 
-  for (i = outPD->RequiredArrays.BeginIndex(); !outPD->RequiredArrays.End();
-       i = outPD->RequiredArrays.NextIndex())
+  for (auto& i : outPD->RequiredArrays)
   {
     iArray = inPD->Data[i];
     oArray = outPD->Data[outPD->TargetIndices[i]];
@@ -199,4 +198,5 @@ inline void ArrayList::AddSelfInterpolatingArrays(
   }     // for each candidate array
 }
 
+VTK_ABI_NAMESPACE_END
 #endif

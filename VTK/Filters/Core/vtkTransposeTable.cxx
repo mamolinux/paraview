@@ -43,6 +43,7 @@
 
 ///////////////////////////////////////////////////////////////////////////////
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkTransposeTableInternal
 {
 public:
@@ -165,6 +166,10 @@ bool vtkTransposeTableInternal::TransposeTable(vtkTable* inTable, vtkTable* outT
   }
   for (int c = idColOffset; c < this->InTable->GetNumberOfColumns(); c++)
   {
+    if (this->Parent->CheckAbort())
+    {
+      break;
+    }
     vtkAbstractArray* column = this->InTable->GetColumn(c);
     if (!column)
     {
@@ -223,6 +228,10 @@ bool vtkTransposeTableInternal::TransposeTable(vtkTable* inTable, vtkTable* outT
   firstCol = this->InTable->GetColumn(0);
   for (int r = 0; r < firstCol->GetNumberOfComponents() * firstCol->GetNumberOfTuples(); r++)
   {
+    if (this->Parent->CheckAbort())
+    {
+      break;
+    }
     vtkAbstractArray* destColumn = this->OutTable->GetColumn(r);
     if (this->Parent->GetUseIdColumn())
     {
@@ -231,7 +240,7 @@ bool vtkTransposeTableInternal::TransposeTable(vtkTable* inTable, vtkTable* outT
     else
     {
       // Set the column name to the (padded) row id.
-      // We padd ids with 0 to avoid downstream dictionary sort issues.
+      // We pad ids with 0 to avoid downstream dictionary sort issues.
       std::stringstream ss2;
       ss2 << std::setw(maxBLen) << std::setfill('0');
       ss2 << r;
@@ -296,3 +305,4 @@ int vtkTransposeTable::RequestData(
   vtkTransposeTableInternal intern(this);
   return intern.TransposeTable(inTable, outTable) ? 1 : 0;
 }
+VTK_ABI_NAMESPACE_END

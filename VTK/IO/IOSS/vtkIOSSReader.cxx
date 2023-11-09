@@ -87,6 +87,7 @@
 #include <string>
 #include <utility>
 
+VTK_ABI_NAMESPACE_BEGIN
 struct DatabaseParitionInfo
 {
   int ProcessCount = 0;
@@ -1343,20 +1344,20 @@ Ioss::Region* vtkIOSSReader::vtkInternals::GetRegion(const std::string& dbasenam
       {
         switch (properties.get(name).get_type())
         {
-          case vtkioss_Ioss::Property::BasicType::POINTER:
+          case Ioss::Property::BasicType::POINTER:
             vtkLog(TRACE, << name << " : " << properties.get(name).get_pointer());
             break;
-          case vtkioss_Ioss::Property::BasicType::INTEGER:
+          case Ioss::Property::BasicType::INTEGER:
             vtkLog(TRACE, << name << " : " << std::to_string(properties.get(name).get_int()));
             break;
-          case vtkioss_Ioss::Property::BasicType::INVALID:
+          case Ioss::Property::BasicType::INVALID:
             vtkLog(TRACE, << name << " : "
                           << "invalid type");
             break;
-          case vtkioss_Ioss::Property::BasicType::REAL:
+          case Ioss::Property::BasicType::REAL:
             vtkLog(TRACE, << name << " : " << std::to_string(properties.get(name).get_real()));
             break;
-          case vtkioss_Ioss::Property::BasicType::STRING:
+          case Ioss::Property::BasicType::STRING:
             vtkLog(TRACE, << name << " : " << properties.get(name).get_string());
             break;
           default:
@@ -2119,6 +2120,17 @@ bool vtkIOSSReader::vtkInternals::GetFields(vtkDataSetAttributes* dsa,
       {
         dsa->SetGlobalIds(vtkDataArray::SafeDownCast(array));
       }
+      else if (fieldname == vtkDataSetAttributes::GhostArrayName())
+      {
+        // Handle vtkGhostType attribute specially. Convert it to the expected vtkUnsignedCharArray.
+        vtkNew<vtkUnsignedCharArray> ghostArray;
+        ghostArray->SetName(vtkDataSetAttributes::GhostArrayName());
+        ghostArray->SetNumberOfComponents(1);
+        ghostArray->SetNumberOfTuples(array->GetNumberOfTuples());
+
+        ghostArray->CopyComponent(0, vtkDataArray::SafeDownCast(array), 0);
+        dsa->AddArray(ghostArray);
+      }
       else
       {
         dsa->AddArray(array);
@@ -2687,6 +2699,8 @@ int vtkIOSSReader::ReadMesh(
           "Error reading entity block (or set) named '%s' from '%s'; skipping. Details: %s",
           blockname.c_str(), internals.GetRawFileName(handle).c_str(), e.what());
       }
+      // Note: Consider using the inner ReleaseHandles (and not the outer) for debugging purposes
+      // internals.ReleaseHandles();
     }
   }
   internals.ReleaseHandles();
@@ -3070,3 +3084,4 @@ void vtkIOSSReader::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "NodeSetFieldSelection: " << endl;
   this->GetNodeSetFieldSelection()->PrintSelf(os, indent.GetNextIndent());
 }
+VTK_ABI_NAMESPACE_END

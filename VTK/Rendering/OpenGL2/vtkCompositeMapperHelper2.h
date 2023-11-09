@@ -16,8 +16,12 @@
 #define vtkCompositeMapperHelper2_h
 
 #include "vtkOpenGLPolyDataMapper.h"
-#include "vtkRenderingOpenGL2Module.h" // for export macro
 
+#include "vtkColor.h"                  // class uses vtkColor
+#include "vtkRenderingOpenGL2Module.h" // for export macro
+#include "vtk_glew.h"                  // for OpenGL enums
+
+VTK_ABI_NAMESPACE_BEGIN
 class vtkPolyData;
 class vtkCompositePolyDataMapper2;
 
@@ -172,4 +176,5 @@ private:
   void operator=(const vtkCompositeMapperHelper2&) = delete;
 };
 
+VTK_ABI_NAMESPACE_END
 #endif

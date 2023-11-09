@@ -29,6 +29,7 @@
 #include "vtkCellData.h"
 #include "vtkStringArray.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOBJReader);
 
 //------------------------------------------------------------------------------
@@ -974,7 +975,7 @@ int vtkOBJReader::RequestData(vtkInformation* vtkNotUsed(request),
               }
             }
             // copy the normal for this point across (if there is one)
-            if (n_normal_pts > 0)
+            if (n_normal_pts > 0 && normals->GetNumberOfTuples() > 0)
             {
               new_normals->InsertNextTuple(normals->GetTuple(normal_pts[pointi]));
             }
@@ -1070,3 +1071,4 @@ void vtkOBJReader::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Comment: " << (this->Comment ? this->Comment : "(none)") << "\n";
 }
+VTK_ABI_NAMESPACE_END

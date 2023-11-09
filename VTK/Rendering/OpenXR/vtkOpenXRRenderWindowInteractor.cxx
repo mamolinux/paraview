@@ -24,6 +24,7 @@
 #include <vtksys/FStream.hxx>
 #include <vtksys/SystemTools.hxx>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenXRRenderWindowInteractor);
 
 //------------------------------------------------------------------------------
@@ -131,9 +132,11 @@ void vtkOpenXRRenderWindowInteractor::ProcessXrEvents()
           }
           case XR_SESSION_STATE_STOPPING:
             vtkDebugMacro(<< "OpenXR event [XR_SESSION_STATE_STOPPING]");
+            VTK_FALLTHROUGH;
           case XR_SESSION_STATE_LOSS_PENDING:
             // Session was lost, so start over and poll for new systemId.
             vtkDebugMacro(<< "OpenXR event [XR_SESSION_STATE_LOSS_PENDING]");
+            VTK_FALLTHROUGH;
           case XR_SESSION_STATE_EXITING:
           {
             // Do not attempt to restart, because user closed this session.
@@ -142,6 +145,8 @@ void vtkOpenXRRenderWindowInteractor::ProcessXrEvents()
             this->Done = true;
             break;
           }
+          default:
+            break;
         }
         break;
       }
@@ -197,8 +202,12 @@ void vtkOpenXRRenderWindowInteractor::ProcessXrEvents()
       }
       default:
       {
-        vtkWarningMacro(<< "Unhandled event type "
-                        << vtkOpenXRUtilities::GetStructureTypeAsString(eventData.type));
+        // Give a chance to the manager to handle connection events
+        if (!xrManager.GetConnectionStrategy()->HandleXrEvent(eventData))
+        {
+          vtkWarningMacro(<< "Unhandled event type "
+                          << vtkOpenXRUtilities::GetStructureTypeAsString(eventData.type));
+        }
         break;
       }
     }
@@ -288,7 +297,7 @@ void vtkOpenXRRenderWindowInteractor::PollXrActions()
 }
 
 //------------------------------------------------------------------------------
-XrPosef* vtkOpenXRRenderWindowInteractor::GetHandPose(const uint32_t hand)
+XrPosef* vtkOpenXRRenderWindowInteractor::GetHandPose(uint32_t hand)
 {
   if (this->MapActionStruct_Name.count("handpose") == 0)
   {
@@ -481,7 +490,8 @@ void vtkOpenXRRenderWindowInteractor::Initialize()
   // Create an entry for pose actions that are used to retrieve
   // Orientation and locations of trackers
   this->AddAction("handpose", vtkCommand::Move3DEvent);
-  // this->AddAction("handposehandgrip", vtkCommand::Move3DEvent);
+  // Prevent unbound action warning
+  this->AddAction("handposegrip", [](vtkEventData*) {});
 
   std::string fullpath =
     vtksys::SystemTools::CollapseFullPath(this->ActionManifestFileName.c_str());
@@ -836,3 +846,4 @@ bool vtkOpenXRRenderWindowInteractor::ApplyVibration(const std::string& actionNa
   return vtkOpenXRManager::GetInstance().ApplyVibration(
     actionData->ActionStruct, hand, amplitude, duration, frequency);
 }
+VTK_ABI_NAMESPACE_END

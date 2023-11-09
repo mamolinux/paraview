@@ -28,6 +28,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkConvertToPolyhedra);
 
 //------------------------------------------------------------------------------
@@ -79,6 +80,10 @@ int vtkConvertToPolyhedra::RequestData(vtkInformation* vtkNotUsed(request),
   vtkIdType outCellId;
   for (vtkIdType cellId = 0; cellId < numCells; ++cellId)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     // Grab the input cell.
     input->GetCell(cellId, cell);
 
@@ -125,3 +130,4 @@ void vtkConvertToPolyhedra::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Output All Cells: " << (this->OutputAllCells ? "true\n" : "false\n");
 }
+VTK_ABI_NAMESPACE_END

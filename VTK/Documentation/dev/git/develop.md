@@ -291,20 +291,22 @@ expertise. A merge request without a developer tagged has very low chance
 to be merged in a reasonable timeframe.
 
  * @mwestphal: Qt, filters, data Model, widgets, parallel, anything else.
- * @charles.gueunet: filters, data model, SMP, events, pipeline.
+ * @charles.gueunet: filters, data model, SMP, events, pipeline, computational geometry, distributed algorithms.
  * @kmorel: General VTK Expertise, VTK-m accelerators.
  * @demarle: Ray tracing.
  * @will.schroeder: algorithms, computational geometry, filters, SPH, SMP, widgets,  point cloud, spatial locators.
  * @sujin.philip: VTK-m Accelerators, SMP, DIY.
- * @robertmaynard: build-system, VTK-m accelerators, filters, data model, IO.
  * @yohann.bearzi: filters, data model, HTG, computational geometry, algorithms.
- * @ken-martin: OpenGL, polygonal and volume rendering, OpenVR, Vulkan, native windows, WebAssembly.
- * @sebastien.jourdain: web, WebAssembly, Python, Java
+ * @sebastien.jourdain: web, WebAssembly, Python, Java.
  * @allisonvacanti: VTK-m, vtkDataArray, vtkArrayDispatch, vtk::Range, data model, text rendering.
  * @sankhesh: volume rendering, Qt, OpenGL, widgets, vtkImageData, DICOM, VR.
  * @ben.boeckel: CMake, module system, third-parties.
  * @cory.quammen: readers, filters, data modeling, general usage, documentation.
- * @seanm: macOS, Cocoa, cppcheck, clang
+ * @seanm: macOS, Cocoa, cppcheck, clang.
+ * @spiros.tsalikis: filters, SMP, computational geometry.
+ * @tiffany.chhim: filters, algorithms, VR.
+ * @thomas.galland: readers, filters, selection, VR.
+ * @julien.fausty: computational geometry, high-order, simulation methods.
 
 If you would like to be included in this list, juste create a merge request.
 
@@ -316,10 +318,10 @@ account or discuss your choices with the reviewers until an agreement
 is reached. At this point, please `resolve` the discussion by clicking
 on the dedicated button.
 
-When all discussion have been adressed, the reviewers will either do
+When all discussion have been addressed, the reviewers will either do
 another pass of comment or acknowledge their approval in some form.
 
-Please be swift to adress or discuss comments, it will increase
+Please be swift to address or discuss comments, it will increase
 the speed at which your changes will be merged.
 
 ### Comments Formatting ###
@@ -346,9 +348,13 @@ The *leading* line of a comment may optionally be exactly one of the
 following votes followed by nothing but whitespace before the end
 of the line:
 
-*   `-1` or :-1: (`:-1:`) means "The change is not ready for integration."
-*   `+1` or :+1: (`:+1:`) means "The change is ready for integration."
-*   `+2` means "I have tested the change and verified it works."
+* `-1` or `:-1:` indicates "the change is not ready for integration".
+* `+1` or `:+1:` indicates "I like the change".
+  This adds an `Acked-by:` trailer to the merge commit message.
+* `+2` indicates "the change is ready for integration".
+  This adds a `Reviewed-by:` trailer to the merge commit message.
+* `+3` indicates "I have tested the change and verified it works".
+  This adds a `Tested-by:` trailer to the merge commit message.
 
 #### Middle Lines ####
 
@@ -530,8 +536,8 @@ and push it back to GitLab for another review as follows:
 Merge a Topic
 -------------
 
-After a topic has been reviewed and approved in a GitLab Merge Request,
-authorized developers may add a comment with a single
+Once review has concluded that the MR topic is ready for integration
+(at least one `+2`), authorized developers may add a comment with a single
 [*trailing* line](#trailing-lines):
 
     Do: merge

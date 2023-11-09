@@ -102,15 +102,7 @@ struct DeepCopyWorker
   void operator()(
     vtkSOADataArrayTemplate<ValueType>* src, vtkSOADataArrayTemplate<ValueType>* dst) const
   {
-    vtkIdType numTuples = src->GetNumberOfTuples();
-    for (int comp = 0; comp < src->GetNumberOfComponents(); ++comp)
-    {
-      ValueType* srcBegin = src->GetComponentArrayPointer(comp);
-      ValueType* srcEnd = srcBegin + numTuples;
-      ValueType* dstBegin = dst->GetComponentArrayPointer(comp);
-
-      std::copy(srcBegin, srcEnd, dstBegin);
-    }
+    dst->CopyData(src);
   }
 
 #ifdef VTK_USE_SCALED_SOA_ARRAYS
@@ -131,6 +123,7 @@ struct DeepCopyWorker
     dst->SetScale(src->GetScale());
   }
 #endif
+
 // Undo warning suppression.
 #if defined(__clang__) && defined(__has_warning)
 #if __has_warning("-Wunused-template")
@@ -441,6 +434,8 @@ bool hasValidKey(InfoType info, KeyType key, ComponentKeyType ckey, double range
 }
 
 } // end anon namespace
+
+VTK_ABI_NAMESPACE_BEGIN
 
 vtkInformationKeyRestrictedMacro(vtkDataArray, COMPONENT_RANGE, DoubleVector, 2);
 vtkInformationKeyRestrictedMacro(vtkDataArray, L2_NORM_RANGE, DoubleVector, 2);
@@ -1488,6 +1483,7 @@ void vtkDataArray::Fill(double value)
     this->FillComponent(i, value);
   }
 }
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -1520,6 +1516,7 @@ struct CopyComponentWorker
 };
 }
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 void vtkDataArray::CopyComponent(int dstComponent, vtkDataArray* src, int srcComponent)
 {
@@ -1760,6 +1757,7 @@ void vtkDataArray::Modified()
   }
   this->Superclass::Modified();
 }
+VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -1864,6 +1862,7 @@ struct FiniteVectorRangeDispatchWrapper
 
 } // end anon namespace
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 bool vtkDataArray::ComputeScalarRange(double* ranges)
 {
@@ -2078,3 +2077,4 @@ void vtkDataArray::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "LookupTable: (none)\n";
   }
 }
+VTK_ABI_NAMESPACE_END

@@ -43,6 +43,7 @@
 
 namespace vtkIOSSUtilities
 {
+VTK_ABI_NAMESPACE_BEGIN
 
 //----------------------------------------------------------------------------
 class Cache::CacheInternals
@@ -298,9 +299,13 @@ int GetCellType(const Ioss::ElementTopology* topology)
 {
   switch (topology->shape())
   {
+    case Ioss::ElementShape::SPHERE:
+      return VTK_VERTEX;
+
     case Ioss::ElementShape::POINT:
       return VTK_POLY_VERTEX;
 
+    case Ioss::ElementShape::SPRING:
     case Ioss::ElementShape::LINE:
       switch (topology->number_nodes())
       {
@@ -1043,4 +1048,5 @@ void GetEntityAndFieldNames<Ioss::SideSet>(const Ioss::Region* region,
   }
 }
 
+VTK_ABI_NAMESPACE_END
 } // end of namespace.

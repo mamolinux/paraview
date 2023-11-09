@@ -32,6 +32,7 @@
 
 #include <map>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkConnectivityFilter);
 
 // Construct with default extraction mode to extract largest regions.
@@ -245,6 +246,10 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
     {
       if (cellId && !(cellId % 5000))
       {
+        if (this->CheckAbort())
+        {
+          break;
+        }
         this->UpdateProgress(0.1 + 0.8 * cellId / numCells);
       }
 
@@ -274,6 +279,10 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
     {
       for (i = 0; i < this->Seeds->GetNumberOfIds(); i++)
       {
+        if (this->CheckAbort())
+        {
+          break;
+        }
         pt = this->Seeds->GetId(i);
         if (pt >= 0)
         {
@@ -289,6 +298,10 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
     {
       for (i = 0; i < this->Seeds->GetNumberOfIds(); i++)
       {
+        if (this->CheckAbort())
+        {
+          break;
+        }
         cellId = this->Seeds->GetId(i);
         if (cellId >= 0)
         {
@@ -302,6 +315,10 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
       vtkIdType minId = 0;
       for (minDist2 = VTK_DOUBLE_MAX, i = 0; i < numPts; i++)
       {
+        if (this->CheckAbort())
+        {
+          break;
+        }
         input->GetPoint(i, x);
         dist2 = vtkMath::Distance2BetweenPoints(x, this->ClosestPoint);
         if (dist2 < minDist2)
@@ -313,6 +330,10 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
       input->GetPointCells(minId, this->CellIds);
       for (j = 0; j < this->CellIds->GetNumberOfIds(); j++)
       {
+        if (this->CheckAbort())
+        {
+          break;
+        }
         this->Wave->InsertNextId(this->CellIds->GetId(j));
       }
     }
@@ -503,6 +524,7 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
     outScalars->Resize(output->GetNumberOfPoints());
   }
 
+#ifndef NDEBUG
   int num = this->GetNumberOfExtractedRegions();
   int count = 0;
 
@@ -510,6 +532,7 @@ int vtkConnectivityFilter::RequestData(vtkInformation* vtkNotUsed(request),
   {
     count += this->RegionSizes->GetValue(ii);
   }
+#endif
   vtkDebugMacro(<< "Total # of cells accounted for: " << count);
   vtkDebugMacro(<< "Extracted " << output->GetNumberOfCells() << " cells");
 
@@ -526,6 +549,10 @@ void vtkConnectivityFilter::TraverseAndMark(vtkDataSet* input)
 
   while ((numIds = this->Wave->GetNumberOfIds()) > 0)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     for (i = 0; i < numIds; i++)
     {
       cellId = this->Wave->GetId(i);
@@ -756,3 +783,4 @@ void vtkConnectivityFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Scalar Range: (" << range[0] << ", " << range[1] << ")\n";
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
+VTK_ABI_NAMESPACE_END

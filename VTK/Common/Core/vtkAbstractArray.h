@@ -69,6 +69,7 @@
 #include "vtkObject.h"
 #include "vtkVariant.h" // for variant arguments
 
+VTK_ABI_NAMESPACE_BEGIN
 class vtkArrayIterator;
 class vtkDataArray;
 class vtkIdList;
@@ -659,6 +660,7 @@ public:
     TypedDataArray,
     MappedDataArray,
     ScaleSoADataArrayTemplate,
+    ImplicitArray,
 
     DataArrayTemplate = AoSDataArrayTemplate //! Legacy
   };
@@ -758,6 +760,8 @@ ArrayT* vtkArrayDownCast(vtkAbstractArray* array)
   return vtkArrayDownCast_impl<ArrayT>()(array);
 }
 
+VTK_ABI_NAMESPACE_END
+
 ///@{
 /**
  * This macro is used to tell vtkArrayDownCast to use FastDownCast instead of
@@ -788,5 +792,4 @@ ArrayT* vtkArrayDownCast(vtkAbstractArray* array)
     }                                                                                              \
   }
 ///@}
-
 #endif

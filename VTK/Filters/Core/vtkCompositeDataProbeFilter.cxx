@@ -33,6 +33,7 @@
 #include "vtkPointData.h"
 #include "vtkSmartPointer.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCompositeDataProbeFilter);
 //------------------------------------------------------------------------------
 vtkCompositeDataProbeFilter::vtkCompositeDataProbeFilter()
@@ -104,6 +105,7 @@ int vtkCompositeDataProbeFilter::RequestData(
   if (sourceHTG)
   {
     vtkNew<vtkHyperTreeGridProbeFilter> htgProbe;
+    htgProbe->SetContainerAlgorithm(this);
     htgProbe->SetPassCellArrays(this->GetPassCellArrays());
     htgProbe->SetPassPointArrays(this->GetPassPointArrays());
     htgProbe->SetPassFieldArrays(this->GetPassFieldArrays());
@@ -131,6 +133,10 @@ int vtkCompositeDataProbeFilter::RequestData(
     int idx = 0;
     for (iter->InitReverseTraversal(); !iter->IsDoneWithTraversal(); iter->GoToNextItem())
     {
+      if (this->CheckAbort())
+      {
+        break;
+      }
       sourceDS = vtkDataSet::SafeDownCast(iter->GetCurrentDataObject());
       sourceHTG = vtkHyperTreeGrid::SafeDownCast(iter->GetCurrentDataObject());
       if (!sourceDS && !sourceHTG)
@@ -143,6 +149,7 @@ int vtkCompositeDataProbeFilter::RequestData(
       if (sourceHTG)
       {
         vtkNew<vtkHyperTreeGridProbeFilter> htgProbe;
+        htgProbe->SetContainerAlgorithm(this);
         htgProbe->SetPassCellArrays(this->GetPassCellArrays());
         htgProbe->SetPassPointArrays(this->GetPassPointArrays());
         htgProbe->SetPassFieldArrays(this->GetPassFieldArrays());
@@ -352,3 +359,4 @@ void vtkCompositeDataProbeFilter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << "PassPartialArrays: " << this->PassPartialArrays << endl;
 }
+VTK_ABI_NAMESPACE_END

@@ -26,6 +26,7 @@
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageDataToExplicitStructuredGrid);
 
 //------------------------------------------------------------------------------
@@ -79,6 +80,10 @@ int vtkImageDataToExplicitStructuredGrid::RequestData(
   points->SetNumberOfPoints(nbPoints);
   for (vtkIdType i = 0; i < nbPoints; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     double p[3];
     input->GetPoint(i, p);
     points->SetPoint(i, p);
@@ -90,6 +95,10 @@ int vtkImageDataToExplicitStructuredGrid::RequestData(
   vtkNew<vtkIdList> ptIds;
   for (vtkIdType i = 0; i < nbCells; i++)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     input->GetCellPoints(i, ptIds.Get());
     assert(ptIds->GetNumberOfIds() == 8);
     // Change point order: voxels and hexahedron don't have same connectivity.
@@ -121,3 +130,4 @@ int vtkImageDataToExplicitStructuredGrid::FillInputPortInformation(
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkImageData");
   return 1;
 }
+VTK_ABI_NAMESPACE_END

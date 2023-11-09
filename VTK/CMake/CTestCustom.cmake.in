@@ -133,6 +133,9 @@ if (NOT cdash_show_third_party_warnings)
     # Suppress ThirdParty source code from displaying warnings.
     "[Tt]hird[Pp]arty"
 
+    # Suppress MetaIO warnings.
+    "MetaIO/vtkmetaio"
+
     # clang will often give multiline warnings from macro expansions,
     # where the first part has "warning:" and subsequent parts have "note:"
     # and those will sometimes expand into systems headers. When this occurs
@@ -183,7 +186,7 @@ if (NOT cdash_show_third_party_warnings)
     # vtkm uses deprecated TBB headers
     "TBB Warning: tbb/task.h is deprecated"
 
-    # vtkm related warnings, someone working on vtkm shoudl fix these and once fixed
+    # vtkm related warnings, someone working on vtkm should fix these and once fixed
     # remove these suppressions
     "struct VTKM_DEPRECATED"
     "vtkm::filter"

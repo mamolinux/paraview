@@ -54,11 +54,15 @@
 #include <memory>
 #include <mutex>
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGeometryFilter);
 vtkCxxSetObjectMacro(vtkGeometryFilter, Locator, vtkIncrementalPointLocator);
 
 static constexpr unsigned char MASKED_CELL_VALUE = vtkDataSetAttributes::HIDDENCELL |
   vtkDataSetAttributes::DUPLICATECELL | vtkDataSetAttributes::REFINEDCELL;
+
+static constexpr unsigned char MASKED_CELL_VALUE_NOT_VISIBLE =
+  vtkDataSetAttributes::HIDDENCELL | vtkDataSetAttributes::REFINEDCELL;
 
 static constexpr unsigned char MASKED_POINT_VALUE = vtkDataSetAttributes::HIDDENPOINT;
 
@@ -850,7 +854,6 @@ struct LocalDataType
   using TFaceMemoryPool = FaceMemoryPool<TInputIdType>;
   // Later on (in Reduce()), a thread id is assigned to the thread.
   int ThreadId;
-  bool BaseThread;
 
   // If point merging is specified, then a non-null point map is provided.
   TInputIdType* PointMap;
@@ -1359,7 +1362,6 @@ struct ExtractCellBoundaries
   {
     // Make sure cells have been built
     auto& localData = this->LocalData.Local();
-    localData.BaseThread = false;
     localData.SetPointMap(this->PointMap);
     localData.SetExcludedFaces(this->ExcFaces);
     localData.Verts.SetPointsGhost(this->PointGhost);
@@ -1435,29 +1437,29 @@ template <typename TInputIdType>
 struct ExtractUG : public ExtractCellBoundaries<TInputIdType>
 {
   // The unstructured grid to process
-  vtkUnstructuredGridBase* GridBase;
-  vtkUnstructuredGrid* Grid;
+  vtkUnstructuredGridBase* Grid;
   using TFaceHashMap = FaceHashMap<TInputIdType>;
   std::shared_ptr<TFaceHashMap> FaceMap;
   bool RemoveGhostInterfaces;
 
   vtkIdType NumberOfCells;
+  const unsigned char MASKED_CELL;
 
-  ExtractUG(vtkGeometryFilter* self, vtkUnstructuredGridBase* gridBase, const char* cellVis,
+  ExtractUG(vtkGeometryFilter* self, vtkUnstructuredGridBase* grid, const char* cellVis,
     const unsigned char* cellGhost, const unsigned char* pointGhost,
     vtkExcludedFaces<TInputIdType>* exc, ThreadOutputType<TInputIdType>* t)
     : ExtractCellBoundaries<TInputIdType>(self, cellVis, cellGhost, pointGhost, exc, t)
-    , GridBase(gridBase)
+    , Grid(grid)
     , RemoveGhostInterfaces(self->GetRemoveGhostInterfaces())
-    , NumberOfCells(gridBase->GetNumberOfCells())
+    , NumberOfCells(grid->GetNumberOfCells())
+    , MASKED_CELL(
+        self->GetRemoveGhostInterfaces() ? MASKED_CELL_VALUE : MASKED_CELL_VALUE_NOT_VISIBLE)
   {
     if (self->GetMerging())
     {
-      this->CreatePointMap(gridBase->GetNumberOfPoints());
+      this->CreatePointMap(grid->GetNumberOfPoints());
     }
-    this->FaceMap =
-      std::make_shared<TFaceHashMap>(static_cast<size_t>(gridBase->GetNumberOfPoints()));
-    this->Grid = vtkUnstructuredGrid::SafeDownCast(this->GridBase);
+    this->FaceMap = std::make_shared<TFaceHashMap>(static_cast<size_t>(grid->GetNumberOfPoints()));
   }
 
   // Initialize thread data
@@ -1472,60 +1474,53 @@ struct ExtractUG : public ExtractCellBoundaries<TInputIdType>
     auto faceMap = this->FaceMap.get();
     auto& localData = this->LocalData.Local();
     auto& cellPointIds = localData.CellPointIds;
-    if (beginCellId == 0)
-    {
-      localData.BaseThread = true;
-    }
 
     vtkIdType npts;
     const vtkIdType* pts;
     unsigned char type;
     bool isGhost;
-    if (this->Grid)
+    bool isFirst = vtkSMPTools::GetSingleThread();
+    for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
-      const auto& cellTypes =
-        vtk::DataArrayValueRange<1>(this->Grid->GetCellTypesArray(), beginCellId, endCellId);
-      auto cellTypesItr = cellTypes.begin();
-      for (vtkIdType cellId = beginCellId; cellId < endCellId && !this->Self->GetAbortExecute();
-           ++cellId, ++cellTypesItr)
+      // -------------------------------------Ghost explanation-------------------------------------
+      // Note for both cell dimension cases: MASKED_CELL is computed based on RemoveGhostInterfaces.
+      //
+      // For 0d-1d-2d cells, we have 2 cases:
+      // 1) When RemoveGhostInterfaces is on, we want to remove all types of ghosts.
+      // Since isGhost is always true for every type of ghost, and dim < 3, they will be skipped.
+      // 2) When RemoveGhostInterfaces is off, we want to keep only the duplicate ghosts.
+      // Since isGhost will be false for duplicates, the duplicates cells will be kept
+      // the rest will be skipped.
+      //
+      // For 3d cells, we have 2 cases:
+      // 1) When RemoveGhostInterfaces is on, we want to remove all types of ghosts.
+      // Since isGhost is always true for every type of ghost, these cells will be processed
+      // and their faces will be removed in the PopulateCellArrays step of the FaceHashMap.
+      // 2) When RemoveGhostInterfaces is off, we want to keep only the duplicate ghosts.
+      // Since isGhost is always false for duplicates, the duplicate cells will be kept and the
+      // the rest will be skipped.
+      if (isFirst)
       {
-        isGhost = this->CellGhosts && this->CellGhosts[cellId] & MASKED_CELL_VALUE;
-        type = *cellTypesItr;
-        if (isGhost && (vtkCellTypes::GetDimension(type) < 3 || !this->RemoveGhostInterfaces))
-        {
-          continue;
-        }
-        // If the cell is visible process it
-        if (!this->CellVis || this->CellVis[cellId])
-        {
-          this->Grid->GetCellPoints(cellId, npts, pts, cellPointIds);
-          ExtractCellGeometry(this->Grid, cellId, type, npts, pts, &localData, faceMap, isGhost);
-        } // if cell visible
-      }   // for all cells in this batch
-    }
-    else
-    {
-      for (vtkIdType cellId = beginCellId; cellId < endCellId && !this->Self->GetAbortExecute();
-           ++cellId)
+        this->Self->CheckAbort();
+      }
+      if (this->Self->GetAbortOutput())
       {
-        isGhost = this->CellGhosts && this->CellGhosts[cellId] & MASKED_CELL_VALUE;
-        type = static_cast<unsigned char>(this->GridBase->GetCellType(cellId));
-        if (isGhost && (vtkCellTypes::GetDimension(type) < 3 || !this->RemoveGhostInterfaces))
-        {
-          continue;
-        }
-        // If the cell is visible process it
-        if (!this->CellVis || this->CellVis[cellId])
-        {
-          this->GridBase->GetCellPoints(cellId, cellPointIds);
-          npts = cellPointIds->GetNumberOfIds();
-          pts = cellPointIds->GetPointer(0);
-          ExtractCellGeometry(
-            this->GridBase, cellId, type, npts, pts, &localData, faceMap, isGhost);
-        } // if cell visible
-      }   // for all cells in this batch
-    }
-    if (localData.BaseThread)
+        break;
+      }
+      type = static_cast<unsigned char>(this->Grid->GetCellType(cellId));
+      isGhost = this->CellGhosts && this->CellGhosts[cellId] & this->MASKED_CELL;
+      if (isGhost && (vtkCellTypes::GetDimension(type) < 3 || !this->RemoveGhostInterfaces))
+      {
+        continue;
+      }
+      // If the cell is visible process it
+      if (!this->CellVis || this->CellVis[cellId])
+      {
+        this->Grid->GetCellPoints(cellId, npts, pts, cellPointIds);
+        ExtractCellGeometry(this->Grid, cellId, type, npts, pts, &localData, faceMap, isGhost);
+      } // if cell visible
+    }   // for all cells in this batch
+    if (isFirst)
     {
       this->Self->UpdateProgress(static_cast<double>(0.8 * endCellId / this->NumberOfCells));
     }
@@ -1585,10 +1580,11 @@ struct ExtractStructured : public ExtractCellBoundaries<TInputIdType>
     this->Dims[2] = this->Extent[5] - this->Extent[4] + 1;
     if (merging)
     {
-      this->CreatePointMap(this->Dims[0] * this->Dims[1] * this->Dims[2]);
+      this->CreatePointMap(ds->GetNumberOfPoints());
     }
     this->ForceSimpleVisibilityCheck = extractFaces != nullptr;
-    this->AllCellsVisible = !((this->Input->HasAnyGhostCells() || this->Input->HasAnyBlankCells()));
+    this->AllCellsVisible = !this->Input->GetCellData()->HasAnyGhostBitSet(
+      self->GetRemoveGhostInterfaces() ? MASKED_CELL_VALUE : MASKED_CELL_VALUE_NOT_VISIBLE);
   }
 
   // Initialize thread data
@@ -1689,9 +1685,17 @@ struct ExtractStructured : public ExtractCellBoundaries<TInputIdType>
     int ijk[3];
     ijk[axis] = this->MinFace ? extent[axis2] : extent[axis2 + 1] - 1;
     const int faceWidth_1 = dims[iAxis] - 1;
-    for (vtkIdType faceCellId = faceBeginCellId;
-         faceCellId < faceEndCellId && !this->Self->GetAbortExecute(); ++faceCellId)
+    bool isFirst = vtkSMPTools::GetSingleThread();
+    for (vtkIdType faceCellId = faceBeginCellId; faceCellId < faceEndCellId; ++faceCellId)
     {
+      if (isFirst)
+      {
+        this->Self->CheckAbort();
+      }
+      if (this->Self->GetAbortOutput())
+      {
+        break;
+      }
       ijk[iAxis] = extent[iAxis2] + static_cast<int>(faceCellId % faceWidth_1);
       ijk[jAxis] = extent[jAxis2] + static_cast<int>(faceCellId / faceWidth_1);
       cellId = static_cast<TInputIdType>(vtkStructuredData::ComputeCellIdForExtent(extent, ijk));
@@ -1739,9 +1743,17 @@ struct ExtractStructured : public ExtractCellBoundaries<TInputIdType>
     bool minFace;
     int ijk[3];
     const int faceWidth_1 = dims[iAxis] - 1;
-    for (vtkIdType faceCellId = faceBeginCellId;
-         faceCellId < faceEndCellId && !this->Self->GetAbortExecute(); ++faceCellId)
+    bool isFirst = vtkSMPTools::GetSingleThread();
+    for (vtkIdType faceCellId = faceBeginCellId; faceCellId < faceEndCellId; ++faceCellId)
     {
+      if (isFirst)
+      {
+        this->Self->CheckAbort();
+      }
+      if (this->Self->GetAbortOutput())
+      {
+        break;
+      }
       ijk[iAxis] = extent[iAxis2] + static_cast<int>(faceCellId % faceWidth_1);
       ijk[jAxis] = extent[jAxis2] + static_cast<int>(faceCellId / faceWidth_1);
       minFace = true;
@@ -1796,15 +1808,11 @@ struct ExtractStructured : public ExtractCellBoundaries<TInputIdType>
 
   void operator()(vtkIdType faceBeginCellId, vtkIdType faceEndCellId)
   {
-    auto& localData = this->LocalData.Local();
-    if (faceBeginCellId == 0)
-    {
-      localData.BaseThread = true;
-    }
+    bool isFirst = vtkSMPTools::GetSingleThread();
     if (this->AllCellsVisible || this->ForceSimpleVisibilityCheck)
     {
       this->FaceOperator(faceBeginCellId, faceEndCellId);
-      if (localData.BaseThread)
+      if (isFirst)
       {
         this->Self->UpdateProgress(static_cast<double>(0.05 * (this->CurrentAxis + !this->MinFace) +
           (0.05 * faceEndCellId / this->NumberOfFaces)));
@@ -1813,7 +1821,7 @@ struct ExtractStructured : public ExtractCellBoundaries<TInputIdType>
     else
     {
       this->ShrinkingFacesOperator(faceBeginCellId, faceEndCellId);
-      if (localData.BaseThread)
+      if (isFirst)
       {
         this->Self->UpdateProgress(static_cast<double>(
           0.1 * this->CurrentAxis + (0.1 * faceEndCellId / this->NumberOfFaces)));
@@ -1890,6 +1898,7 @@ struct ExtractDS : public ExtractCellBoundaries<TInputIdType>
   // The unstructured grid to process
   vtkDataSet* DataSet;
   vtkIdType NumberOfCells;
+  const unsigned char MASKED_CELL;
 
   ExtractDS(vtkGeometryFilter* self, vtkDataSet* ds, const char* cellVis,
     const unsigned char* cellGhost, const unsigned char* pointGhost,
@@ -1897,6 +1906,8 @@ struct ExtractDS : public ExtractCellBoundaries<TInputIdType>
     : ExtractCellBoundaries<TInputIdType>(self, cellVis, cellGhost, pointGhost, exc, t)
     , DataSet(ds)
     , NumberOfCells(ds->GetNumberOfCells())
+    , MASKED_CELL(
+        self->GetRemoveGhostInterfaces() ? MASKED_CELL_VALUE : MASKED_CELL_VALUE_NOT_VISIBLE)
   {
     // Point merging is always required since points are not explicitly
     // represented and cannot be passed through to the output.
@@ -1912,16 +1923,20 @@ struct ExtractDS : public ExtractCellBoundaries<TInputIdType>
   void operator()(vtkIdType beginCellId, vtkIdType endCellId)
   {
     auto& localData = this->LocalData.Local();
-    if (beginCellId == 0)
-    {
-      localData.BaseThread = true;
-    }
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
-    for (vtkIdType cellId = beginCellId; cellId < endCellId && !this->Self->GetAbortExecute();
-         ++cellId)
+    for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
+      if (isFirst)
+      {
+        this->Self->CheckAbort();
+      }
+      if (this->Self->GetAbortOutput())
+      {
+        break;
+      }
       // Handle ghost cells here.  Another option was used cellVis array.
-      if (this->CellGhosts && this->CellGhosts[cellId] & MASKED_CELL_VALUE)
+      if (this->CellGhosts && this->CellGhosts[cellId] & this->MASKED_CELL)
       { // Do not create surfaces in outer ghost cells.
         continue;
       }
@@ -1933,7 +1948,7 @@ struct ExtractDS : public ExtractCellBoundaries<TInputIdType>
       } // if cell visible
 
     } // for all cells in this batch
-    if (localData.BaseThread)
+    if (isFirst)
     {
       this->Self->UpdateProgress(static_cast<double>(0.8 * endCellId / this->NumberOfCells));
     }
@@ -2009,12 +2024,15 @@ struct GenerateExpPoints
   TOP* OutPts;
   TInputIdType* PointMap;
   ArrayList* PtArrays;
+  vtkGeometryFilter* Filter;
 
-  GenerateExpPoints(TIP* inPts, TOP* outPts, TInputIdType* ptMap, ArrayList* ptArrays)
+  GenerateExpPoints(
+    TIP* inPts, TOP* outPts, TInputIdType* ptMap, ArrayList* ptArrays, vtkGeometryFilter* filter)
     : InPts(inPts)
     , OutPts(outPts)
     , PointMap(ptMap)
     , PtArrays(ptArrays)
+    , Filter(filter)
   {
   }
 
@@ -2023,9 +2041,18 @@ struct GenerateExpPoints
     const auto inPts = vtk::DataArrayTupleRange<3>(this->InPts);
     auto outPts = vtk::DataArrayTupleRange<3>(this->OutPts);
     vtkIdType mapId;
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ++ptId)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       if ((mapId = this->PointMap[ptId]) >= 0)
       {
         auto xIn = inPts[ptId];
@@ -2047,12 +2074,15 @@ struct GenerateImpPoints
   TOP* OutPts;
   TInputIdType* PointMap;
   ArrayList* PtArrays;
+  vtkGeometryFilter* Filter;
 
-  GenerateImpPoints(vtkDataSet* inPts, TOP* outPts, TInputIdType* ptMap, ArrayList* ptArrays)
+  GenerateImpPoints(vtkDataSet* inPts, TOP* outPts, TInputIdType* ptMap, ArrayList* ptArrays,
+    vtkGeometryFilter* filter)
     : InPts(inPts)
     , OutPts(outPts)
     , PointMap(ptMap)
     , PtArrays(ptArrays)
+    , Filter(filter)
   {
   }
 
@@ -2061,9 +2091,18 @@ struct GenerateImpPoints
     auto outPts = vtk::DataArrayTupleRange<3>(this->OutPts);
     double xIn[3];
     vtkIdType mapId;
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ++ptId)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       if ((mapId = this->PointMap[ptId]) >= 0)
       {
         this->InPts->GetPoint(ptId, xIn);
@@ -2082,9 +2121,11 @@ template <typename TInputIdType>
 struct GeneratePtsWorker
 {
   vtkIdType NumOutputPoints;
+  vtkGeometryFilter* Filter;
 
-  GeneratePtsWorker()
+  GeneratePtsWorker(vtkGeometryFilter* filter)
     : NumOutputPoints(0)
+    , Filter(filter)
   {
   }
 
@@ -2111,6 +2152,12 @@ struct GeneratePtsWorker
 template <typename TInputIdType>
 struct ExpPtsWorker : public GeneratePtsWorker<TInputIdType>
 {
+
+  ExpPtsWorker(vtkGeometryFilter* filter)
+    : GeneratePtsWorker<TInputIdType>(filter)
+  {
+  }
+
   template <typename TIP, typename TOP>
   void operator()(TIP* inPts, TOP* outPts, vtkIdType numInputPts, vtkPointData* inPD,
     vtkPointData* outPD, ExtractCellBoundaries<TInputIdType>* extract)
@@ -2124,7 +2171,7 @@ struct ExpPtsWorker : public GeneratePtsWorker<TInputIdType>
     ptArrays.AddArrays(this->NumOutputPoints, inPD, outPD, 0.0, false);
 
     outPts->SetNumberOfTuples(this->NumOutputPoints);
-    GenerateExpPoints<TIP, TOP, TInputIdType> genPts(inPts, outPts, ptMap, &ptArrays);
+    GenerateExpPoints<TIP, TOP, TInputIdType> genPts(inPts, outPts, ptMap, &ptArrays, this->Filter);
     vtkSMPTools::For(0, numInputPts, genPts);
   }
 };
@@ -2133,6 +2180,12 @@ struct ExpPtsWorker : public GeneratePtsWorker<TInputIdType>
 template <typename TInputIdType>
 struct ImpPtsWorker : public GeneratePtsWorker<TInputIdType>
 {
+
+  ImpPtsWorker(vtkGeometryFilter* filter)
+    : GeneratePtsWorker<TInputIdType>(filter)
+  {
+  }
+
   template <typename TOP>
   void operator()(TOP* outPts, vtkDataSet* inPts, vtkIdType numInputPts, vtkPointData* inPD,
     vtkPointData* outPD, ExtractCellBoundaries<TInputIdType>* extract)
@@ -2146,7 +2199,7 @@ struct ImpPtsWorker : public GeneratePtsWorker<TInputIdType>
     ptArrays.AddArrays(this->NumOutputPoints, inPD, outPD, 0.0, false);
 
     outPts->SetNumberOfTuples(this->NumOutputPoints);
-    GenerateImpPoints<TOP, TInputIdType> genPts(inPts, outPts, ptMap, &ptArrays);
+    GenerateImpPoints<TOP, TInputIdType> genPts(inPts, outPts, ptMap, &ptArrays, this->Filter);
     vtkSMPTools::For(0, numInputPts, genPts);
   }
 };
@@ -2176,10 +2229,12 @@ struct CompositeCells
   vtkCellArray* Strips; // output triangle strips
   TOutputIdType* StripsConnPtr;
   TOutputIdType* StripsOffsetPtr;
+  vtkGeometryFilter* Filter;
 
   CompositeCells(TInputIdType* ptMap, ArrayList* cellArrays,
     ExtractCellBoundaries<TInputIdType>* extract, ThreadOutputType<TInputIdType>* threads,
-    vtkCellArray* verts, vtkCellArray* lines, vtkCellArray* polys, vtkCellArray* strips)
+    vtkCellArray* verts, vtkCellArray* lines, vtkCellArray* polys, vtkCellArray* strips,
+    vtkGeometryFilter* filter)
     : PointMap(ptMap)
     , CellArrays(cellArrays)
     , Extractor(extract)
@@ -2196,6 +2251,7 @@ struct CompositeCells
     , Strips(strips)
     , StripsConnPtr(nullptr)
     , StripsOffsetPtr(nullptr)
+    , Filter(filter)
   {
     // Allocate data for the output cell arrays: connectivity and
     // offsets are required to construct a cell array.
@@ -2282,8 +2338,17 @@ struct CompositeCells
   {
     auto* extract = this->Extractor;
 
+    bool isFirst = vtkSMPTools::GetSingleThread();
     for (; thread < threadEnd; ++thread)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       auto tItr = (*this->Threads)[thread];
 
       if (this->VertsConnPtr)
@@ -2318,14 +2383,16 @@ struct CompositeCellIds
   ::CompositeCells<TInputIdType, TOutputIdType>* CompositeCells;
   ThreadOutputType<TInputIdType>* Threads;
   vtkIdType* OrigIds;
+  vtkGeometryFilter* Filter;
 
   CompositeCellIds(ExtractCellBoundaries<TInputIdType>* extract,
     ::CompositeCells<TInputIdType, TOutputIdType>* compositeCells,
-    ThreadOutputType<TInputIdType>* threads, vtkIdType* origIds)
+    ThreadOutputType<TInputIdType>* threads, vtkIdType* origIds, vtkGeometryFilter* filter)
     : Extractor(extract)
     , CompositeCells(compositeCells)
     , Threads(threads)
     , OrigIds(origIds)
+    , Filter(filter)
   {
   }
 
@@ -2344,9 +2411,18 @@ struct CompositeCellIds
   {
     auto* extract = this->Extractor;
     auto* compositeCells = this->CompositeCells;
+    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; thread < threadEnd; ++thread)
     {
+      if (isFirst)
+      {
+        this->Filter->CheckAbort();
+      }
+      if (this->Filter->GetAbortOutput())
+      {
+        break;
+      }
       auto tItr = (*this->Threads)[thread];
 
       if (compositeCells->VertsConnPtr)
@@ -2481,18 +2557,22 @@ int ExecutePolyData(vtkGeometryFilter* self, vtkDataSet* dataSetInput, vtkPolyDa
   outputCD->CopyAllocate(cd, numCells, numCells / 2);
   input->BuildCells(); // needed for GetCellPoints()
 
+  const unsigned char MASKED_CELL =
+    self->GetRemoveGhostInterfaces() ? MASKED_CELL_VALUE : MASKED_CELL_VALUE_NOT_VISIBLE;
   vtkIdType progressInterval = numCells / 20 + 1;
-  for (cellId = 0; cellId < numCells; cellId++)
+  bool abort = false;
+  for (cellId = 0; cellId < numCells && !abort; cellId++)
   {
     // Progress and abort method support
     if (!(cellId % progressInterval))
     {
       vtkDebugWithObjectMacro(self, << "Process cell #" << cellId);
       self->UpdateProgress(static_cast<double>(cellId) / numCells);
+      abort = self->CheckAbort();
     }
 
     // Handle ghost cells here.  Another option was used cellVis array.
-    if (cellGhosts && cellGhosts[cellId] & MASKED_CELL_VALUE)
+    if (cellGhosts && cellGhosts[cellId] & MASKED_CELL)
     { // Do not create surfaces in outer ghost cells.
       continue;
     }
@@ -2599,9 +2679,7 @@ namespace
 //------------------------------------------------------------------------------
 struct CharacterizeGrid
 {
-  vtkUnstructuredGridBase* GridBase;
-  vtkUnstructuredGrid* Grid;
-  unsigned char* Types;
+  vtkUnstructuredGridBase* Grid;
 
   using CellTypesInformation = vtkGeometryFilterHelper::CellTypesInformation;
   using CellType = vtkGeometryFilterHelper::CellType;
@@ -2610,14 +2688,9 @@ struct CharacterizeGrid
   CellTypesInformation CellTypesInfo;
   unsigned char IsLinear;
 
-  CharacterizeGrid(vtkUnstructuredGridBase* gridBase)
-    : GridBase(gridBase)
+  CharacterizeGrid(vtkUnstructuredGridBase* grid)
+    : Grid(grid)
   {
-    this->Grid = vtkUnstructuredGrid::SafeDownCast(this->GridBase);
-    if (this->Grid)
-    {
-      this->Types = this->Grid->GetCellTypesArray()->GetPointer(0);
-    }
   }
 
   void Initialize()
@@ -2682,23 +2755,13 @@ struct CharacterizeGrid
     }
   }
 
-  void operator()(vtkIdType cellId, vtkIdType endCellId)
+  void operator()(vtkIdType beginCellId, vtkIdType endCellId)
   {
     CellTypesInformation& cellTypesInfo = this->TLCellTypesInfo.Local();
-    if (this->Grid)
+    for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
-      for (; cellId < endCellId; ++cellId)
-      {
-        CharacterizeGrid::AssignCellTypeInfo(this->Types[cellId], cellTypesInfo);
-      }
-    }
-    else
-    {
-      for (; cellId < endCellId; ++cellId)
-      {
-        CharacterizeGrid::AssignCellTypeInfo(
-          static_cast<unsigned char>(this->GridBase->GetCellType(cellId)), cellTypesInfo);
-      }
+      CharacterizeGrid::AssignCellTypeInfo(
+        static_cast<unsigned char>(this->Grid->GetCellType(cellId)), cellTypesInfo);
     }
   }
 
@@ -2750,7 +2813,7 @@ void PassPointIds(const char* name, vtkIdType numInputPts, vtkIdType numOutputPt
 template <typename TInputIdType, typename TOutputIdType>
 void PassCellIds(const char* name, ExtractCellBoundaries<TInputIdType>* extract,
   CompositeCells<TInputIdType, TOutputIdType>* compositeCells,
-  ThreadOutputType<TInputIdType>* threads, vtkCellData* outCD)
+  ThreadOutputType<TInputIdType>* threads, vtkCellData* outCD, vtkGeometryFilter* filter)
 {
   vtkIdType numOutputCells = extract->NumCells;
   vtkNew<vtkIdTypeArray> origCellIds;
@@ -2761,7 +2824,8 @@ void PassCellIds(const char* name, ExtractCellBoundaries<TInputIdType>* extract,
   vtkIdType* origIds = origCellIds->GetPointer(0);
 
   // Now populate the original cell ids
-  CompositeCellIds<TInputIdType, TOutputIdType> compIds(extract, compositeCells, threads, origIds);
+  CompositeCellIds<TInputIdType, TOutputIdType> compIds(
+    extract, compositeCells, threads, origIds, filter);
   vtkSMPTools::For(0, static_cast<vtkIdType>(threads->size()), compIds);
 }
 
@@ -2826,7 +2890,6 @@ int ExecuteUnstructuredGrid(vtkGeometryFilter* self, vtkDataSet* dataSetInput, v
     return 0;
   }
   vtkUnstructuredGrid* uGrid = vtkUnstructuredGrid::SafeDownCast(uGridBase);
-  bool isUnstructuredGrid = (uGrid != nullptr);
 
   // If no info, then compute information about the unstructured grid.
   // Depending on the outcome, we may process the data ourselves, or send over
@@ -2946,16 +3009,7 @@ int ExecuteUnstructuredGrid(vtkGeometryFilter* self, vtkDataSet* dataSetInput, v
     double x[3];
     for (cellId = 0; cellId < numCells; ++cellId)
     {
-      if (isUnstructuredGrid)
-      {
-        uGrid->GetCellPoints(cellId, npts, pts, pointIdList);
-      }
-      else
-      {
-        uGridBase->GetCellPoints(cellId, pointIdList);
-        npts = pointIdList->GetNumberOfIds();
-        pts = pointIdList->GetPointer(0);
-      }
+      uGridBase->GetCellPoints(cellId, npts, pts, pointIdList);
       cellVis[cellId] = 1;
       if (cellClipping && (cellId < cellMinimum || cellId > cellMaximum))
       {
@@ -3038,7 +3092,7 @@ int ExecuteUnstructuredGrid(vtkGeometryFilter* self, vtkDataSet* dataSetInput, v
   {
     using vtkArrayDispatch::Reals;
     using ExpPtsDispatch = vtkArrayDispatch::Dispatch2ByValueType<Reals, Reals>;
-    ExpPtsWorker<TInputIdType> compWorker;
+    ExpPtsWorker<TInputIdType> compWorker(self);
     if (!ExpPtsDispatch::Execute(
           inPts->GetData(), outPts->GetData(), compWorker, numInputPts, inPD, outPD, extract))
     { // Fallback to slowpath for other point types
@@ -3070,14 +3124,14 @@ int ExecuteUnstructuredGrid(vtkGeometryFilter* self, vtkDataSet* dataSetInput, v
   {
     using TOutputIdType = vtkTypeInt64;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, extract, &threads, verts, lines, polys, strips);
+      ptMap, &cellArrays, extract, &threads, verts, lines, polys, strips, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), extract, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), extract, &compCells, &threads, outCD, self);
     }
   }
   else
@@ -3085,14 +3139,14 @@ int ExecuteUnstructuredGrid(vtkGeometryFilter* self, vtkDataSet* dataSetInput, v
   {
     using TOutputIdType = vtkTypeInt32;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, extract, &threads, verts, lines, polys, strips);
+      ptMap, &cellArrays, extract, &threads, verts, lines, polys, strips, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), extract, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), extract, &compCells, &threads, outCD, self);
     }
   }
   self->UpdateProgress(1.0);
@@ -3240,7 +3294,7 @@ int ExecuteStructured(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* o
   {
     using vtkArrayDispatch::Reals;
     using ExpPtsDispatch = vtkArrayDispatch::Dispatch2ByValueType<Reals, Reals>;
-    ExpPtsWorker<TInputIdType> compWorker;
+    ExpPtsWorker<TInputIdType> compWorker(self);
     if (!ExpPtsDispatch::Execute(
           inPts->GetData(), outPts->GetData(), compWorker, numInputPts, inPD, outPD, extStr))
     { // Fallback to slowpath for other point types
@@ -3254,7 +3308,7 @@ int ExecuteStructured(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* o
     // the geometry (i.e., points) now.
     using vtkArrayDispatch::Reals;
     using ImpPtsDispatch = vtkArrayDispatch::DispatchByValueType<Reals>;
-    ImpPtsWorker<TInputIdType> compWorker;
+    ImpPtsWorker<TInputIdType> compWorker(self);
     if (!ImpPtsDispatch::Execute(
           outPts->GetData(), compWorker, input, numInputPts, inPD, outPD, extStr))
     { // Fallback to slowpath for other point types
@@ -3287,14 +3341,14 @@ int ExecuteStructured(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* o
   {
     using TOutputIdType = vtkTypeInt64;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, extStr, &threads, nullptr, nullptr, polys, nullptr);
+      ptMap, &cellArrays, extStr, &threads, nullptr, nullptr, polys, nullptr, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), extStr, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), extStr, &compCells, &threads, outCD, self);
     }
   }
   else
@@ -3302,14 +3356,14 @@ int ExecuteStructured(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* o
   {
     using TOutputIdType = vtkTypeInt32;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, extStr, &threads, nullptr, nullptr, polys, nullptr);
+      ptMap, &cellArrays, extStr, &threads, nullptr, nullptr, polys, nullptr, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), extStr, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), extStr, &compCells, &threads, outCD, self);
     }
   }
   self->UpdateProgress(1.0);
@@ -3568,7 +3622,7 @@ int ExecuteDataSet(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* outp
   // Generate the new points
   using vtkArrayDispatch::Reals;
   using ImpPtsDispatch = vtkArrayDispatch::DispatchByValueType<Reals>;
-  ImpPtsWorker<TInputIdType> compWorker;
+  ImpPtsWorker<TInputIdType> compWorker(self);
   if (!ImpPtsDispatch::Execute(
         outPts->GetData(), compWorker, input, numInputPts, inPD, outPD, &extract))
   { // Fallback to slowpath for other point types
@@ -3600,14 +3654,14 @@ int ExecuteDataSet(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* outp
   {
     using TOutputIdType = vtkTypeInt64;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, &extract, &threads, verts, lines, polys, strips);
+      ptMap, &cellArrays, &extract, &threads, verts, lines, polys, strips, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), &extract, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), &extract, &compCells, &threads, outCD, self);
     }
   }
   else
@@ -3615,14 +3669,14 @@ int ExecuteDataSet(vtkGeometryFilter* self, vtkDataSet* input, vtkPolyData* outp
   {
     using TOutputIdType = vtkTypeInt32;
     CompositeCells<TInputIdType, TOutputIdType> compCells(
-      ptMap, &cellArrays, &extract, &threads, verts, lines, polys, strips);
+      ptMap, &cellArrays, &extract, &threads, verts, lines, polys, strips, self);
     vtkSMPTools::For(0, static_cast<vtkIdType>(threads.size()), compCells);
 
     // Generate originating cell ids if requested.
     if (self->GetPassThroughCellIds())
     {
       PassCellIds<TInputIdType, TOutputIdType>(
-        self->GetOriginalCellIdsName(), &extract, &compCells, &threads, outCD);
+        self->GetOriginalCellIdsName(), &extract, &compCells, &threads, outCD, self);
     }
   }
   self->UpdateProgress(1.0);
@@ -3714,3 +3768,4 @@ int vtkGeometryFilter::RequestUpdateExtent(vtkInformation* vtkNotUsed(request),
 
   return 1;
 }
+VTK_ABI_NAMESPACE_END

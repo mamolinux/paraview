@@ -30,6 +30,7 @@
 
 #include "PyVTKObject.h"
 #include "PyVTKMethodDescriptor.h"
+#include "vtkABINamespace.h"
 #include "vtkDataArray.h"
 #include "vtkObjectBase.h"
 #include "vtkPythonCommand.h"
@@ -41,6 +42,7 @@
 // This will be set to the python type struct for vtkObjectBase
 static PyTypeObject* PyVTKObject_Type = nullptr;
 
+VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 PyVTKClass::PyVTKClass(
   PyTypeObject* typeobj, PyMethodDef* methods, const char* classname, vtknewfunc constructor)
@@ -50,6 +52,7 @@ PyVTKClass::PyVTKClass(
   this->vtk_name = classname;
   this->vtk_new = constructor;
 }
+VTK_ABI_NAMESPACE_END
 
 //------------------------------------------------------------------------------
 // Create a Python "override" method
@@ -564,7 +567,7 @@ PyBufferProcs PyVTKObject_AsBuffer = {
 };
 
 //------------------------------------------------------------------------------
-PyObject* PyVTKObject_FromPointer(PyTypeObject* pytype, PyObject* pydict, vtkObjectBase* ptr)
+PyObject* PyVTKObject_FromPointer(PyTypeObject* pytype, PyObject* ghostdict, vtkObjectBase* ptr)
 {
   // This will be set if we create a new C++ object
   bool created = false;
@@ -667,7 +670,8 @@ PyObject* PyVTKObject_FromPointer(PyTypeObject* pytype, PyObject* pydict, vtkObj
     pytype = cls->py_type;
   }
 
-  // Create a new dict unless one was provided
+  // Create a new dict unless object is being resurrected from a ghost
+  PyObject* pydict = ghostdict;
   if (pydict)
   {
     Py_INCREF(pydict);
@@ -697,6 +701,18 @@ PyObject* PyVTKObject_FromPointer(PyTypeObject* pytype, PyObject* pydict, vtkObj
   if (created)
   {
     ptr->Delete();
+  }
+  else if (ghostdict == nullptr && pytype->tp_init != nullptr)
+  {
+    // Call __init__(self)
+    PyObject* arglist = Py_BuildValue("()");
+    int res = pytype->tp_init((PyObject*)self, arglist, nullptr);
+    Py_DECREF(arglist);
+    if (res < 0)
+    {
+      Py_DECREF(self);
+      self = nullptr;
+    }
   }
 
   return (PyObject*)self;

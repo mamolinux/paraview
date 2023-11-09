@@ -34,6 +34,7 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnstructuredGrid.h"
 
+VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMultiThreshold);
 
 // Prevent lots of error messages on the inner loop of the filter by keeping track of how many we
@@ -534,7 +535,7 @@ int vtkMultiThreshold::RequestData(
   // II. C. Keep a generic cell handy for when we need to copy the input to the output
   vtkGenericCell* cell = vtkGenericCell::New();
 
-  // III. Loop over each cell, copying it to output meshes as required. The stategy here is:
+  // III. Loop over each cell, copying it to output meshes as required. The strategy here is:
   //      For each cell C_i in the mesh,
   //         setStates <- setStatesInit
   //         unresolvedOutputs <- unresolvedOutputsInit
@@ -555,6 +556,10 @@ int vtkMultiThreshold::RequestData(
   // For each cell in the mesh:
   for (inCell = 0; inCell < in->GetNumberOfCells(); ++inCell)
   {
+    if (this->CheckAbort())
+    {
+      break;
+    }
     in->GetCell(inCell, cell);
     unresolvedOutputs.clear();
     for (i = 0; i < this->NumberOfOutputs; ++i)
@@ -788,3 +793,4 @@ void vtkMultiThreshold::PrintGraph(ostream& os)
   }
   os << "}" << endl;
 }
+VTK_ABI_NAMESPACE_END
