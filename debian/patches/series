@@ -6,4 +6,3 @@ fix.patch
 ffmpeg.patch
 vector-header.patch
 # reproducible.patch
-g++13.patch
