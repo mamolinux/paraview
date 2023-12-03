@@ -4,7 +4,6 @@ paraview (5.11.2+dfsg-1) UNRELEASED; urgency=medium
   * New upstream release
     - upstream source tarball prepared manually to include submodules
       (copy of VTK source). See debian/README.source
-    - applies debian patch g++13.patch
   * Add support for Adios2 (PARAVIEW_ENABLE_ADIOS2=ON)
     - 64-bit architectures only
     - Build-Depends: libadios2-mpi-c++11-dev
