@@ -1,4 +1,4 @@
-paraview (5.11.2+dfsg-1) UNRELEASED; urgency=medium
+paraview (5.11.2+dfsg-1) unstable; urgency=medium
 
   * Team upload.
   * New upstream release
@@ -13,7 +13,7 @@ paraview (5.11.2+dfsg-1) UNRELEASED; urgency=medium
   * Enable GmshIO plugin for reading gmsh files. Closes: #1054159.
     - Build-Depends: libgmsh-dev
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 03 Dec 2023 13:42:42 +0100
+ -- Drew Parsons <dparsons@debian.org>  Sun, 03 Dec 2023 23:45:45 +0100
 
 paraview (5.11.0+dfsg-2) unstable; urgency=medium
 
