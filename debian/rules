@@ -1,6 +1,8 @@
 #! /usr/bin/make -f
 #export DH_VERBOSE=1
 
+include /usr/share/dpkg/architecture.mk
+
 DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
 
@@ -36,7 +38,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_WEB=ON \
 	-DPARAVIEW_BUILD_SHARED_LIBS=ON \
 	-DVTK_SOURCE_DIR=$(CURDIR)/VTK \
-	-DHDF5_ROOT=/usr/lib/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)/hdf5/openmpi \
+	-DHDF5_ROOT=/usr/lib/$(DEB_HOST_MULTIARCH)/hdf5/openmpi \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4py=ON  \
 	-DPARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX="lib/python3/dist-packages" \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
@@ -62,7 +64,13 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_GDAL=ON \
 	-DPARAVIEW_ENABLE_XDMF3=ON \
 	-DPARAVIEW_ENABLE_MOTIONFX=ON \
-	-DDEB_HOST_MULTIARCH=$(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
+	-DDEB_HOST_MULTIARCH=$(DEB_HOST_MULTIARCH)
+
+# Adios2 is only available on 64-bit systems
+ifneq ($(DEB_HOST_ARCH_BITS),32)
+extra_flags += -DPARAVIEW_ENABLE_ADIOS2=ON \
+    -DCMAKE_PREFIX_PATH="$(CMAKE_PREFIX_PATH);/usr/lib/$(DEB_HOST_MULTIARCH)/cmake/adios2/mpi"
+endif
 
 override_dh_auto_clean:
 	dh_auto_clean

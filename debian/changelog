@@ -1,3 +1,13 @@
+paraview (5.11.0+dfsg-3) UNRELEASED; urgency=medium
+
+  * Team upload.
+  * Add support for Adios2 (PARAVIEW_ENABLE_ADIOS2=ON)
+    - 64-bit architectures only
+    - Build-Depends: libadios2-mpi-c++11-dev
+    - point the cmake search path at the mpi variant of Adios2
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 03 Dec 2023 13:42:42 +0100
+
 paraview (5.11.0+dfsg-2) unstable; urgency=medium
 
   * Drop build-dep on libnetcdf-cxx-legacy-dev: Closes: #1037814
