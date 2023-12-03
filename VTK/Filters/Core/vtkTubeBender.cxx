@@ -20,7 +20,6 @@
 
 //----------------------------------------------------------------------------
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 void initRotateAboutLineWXYZQuaternion(
@@ -85,18 +84,12 @@ int vtkTubeBender::RequestData(vtkInformation* vtkNotUsed(request),
   // Traverse all new cells to insert new points into the paths
   vtkIdType linePoints = 0;
   const vtkIdType* linePointIds = nullptr;
-  bool abort = false;
-  for (iLines->InitTraversal(); iLines->GetNextCell(linePoints, linePointIds) && !abort;)
+  for (iLines->InitTraversal(); iLines->GetNextCell(linePoints, linePointIds);)
   {
     // Process each point in each line cell
     vtkNew<vtkPolyLine> oLine;
     for (vtkIdType lpIndex = 0; lpIndex < linePoints; lpIndex++)
     {
-      if (this->CheckAbort())
-      {
-        abort = true;
-        break;
-      }
       if (lpIndex == 0 || lpIndex == linePoints - 1)
       {
         // The first and last points in each line should be preserved
@@ -242,4 +235,3 @@ void vtkTubeBender::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Radius: " << this->Radius << "\n";
 }
-VTK_ABI_NAMESPACE_END

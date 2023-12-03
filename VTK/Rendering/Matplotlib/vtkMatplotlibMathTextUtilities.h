@@ -49,16 +49,15 @@
 #include "vtkMathTextUtilities.h"
 #include "vtkRenderingMatplotlibModule.h" // For export macro
 
-#include <vector> // for std::vector
+#include <cstdint> // for std::uint64_t
+#include <vector>  // for std::vector
 
 struct _object;
 typedef struct _object PyObject;
-
-VTK_ABI_NAMESPACE_BEGIN
+class vtkSmartPyObject;
 class vtkImageData;
 class vtkPath;
 class vtkPythonInterpreter;
-class vtkSmartPyObject;
 class vtkTextProperty;
 struct TextColors;
 
@@ -253,5 +252,4 @@ private:
   bool DrawInteriorLines(vtkImageData* image, int bbox[4], vtkTextProperty* tprop);
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

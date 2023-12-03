@@ -110,7 +110,7 @@ if (WIN32 AND (NOT CMAKE_CROSSCOMPILING OR DEFINED CMAKE_CROSSCOMPILING_EMULATOR
   set_target_properties(vtkTestOpenGLVersion
     PROPERTIES
       WIN32_EXECUTABLE TRUE)
-  target_link_libraries(vtkTestOpenGLVersion PRIVATE opengl32 VTK::CommonCore)
+  target_link_libraries(vtkTestOpenGLVersion PRIVATE opengl32)
   list(APPEND headers vtkTestOpenGLVersion.h)
 endif ()
 
@@ -248,9 +248,7 @@ elseif (WIN32)
       OVERRIDE vtkWin32OpenGLRenderWindow)
     set(has_vtkRenderWindow_override 1)
   endif ()
-  list(APPEND classes
-    vtkWin32OpenGLRenderWindow
-    vtkWin32OpenGLDXRenderWindow)
+  list(APPEND classes vtkWin32OpenGLRenderWindow)
 elseif (VTK_USE_COCOA)
   # Add some custom overrides
   if (NOT VTK_DEFAULT_RENDER_WINDOW_HEADLESS)
@@ -371,10 +369,6 @@ if (VTK_USE_X)
   )
 elseif (VTK_USE_COCOA)
   vtk_module_link(VTK::RenderingOpenGL2 PUBLIC "-framework Cocoa")
-elseif (WIN32)
-  # vtkWin32OpenGLDXRenderWindow requires D3D.
-  vtk_module_find_package(PACKAGE DirectX)
-  vtk_module_link(VTK::RenderingOpenGL2 PRIVATE DirectX::d3d11 DirectX::dxgi)
 endif ()
 
 if (ANDROID)
@@ -406,4 +400,3 @@ if (NOT ANDROID AND
     TARGETS vtkProbeOpenGLVersion
     MODULES VTK::RenderingOpenGL2)
 endif ()
-vtk_add_test_mangling(VTK::RenderingOpenGL2)

@@ -38,7 +38,6 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkObject.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkInformationQuadratureSchemeDefinitionVectorKey;
 class vtkInformationStringKey;
 class vtkXMLDataElement;
@@ -168,5 +167,4 @@ private:
   double* QuadratureWeights;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

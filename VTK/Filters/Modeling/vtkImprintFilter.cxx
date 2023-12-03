@@ -15,7 +15,6 @@
 #include "vtkImprintFilter.h"
 
 #include "vtkArrayDispatch.h"
-#include "vtkAtomicMutex.h"
 #include "vtkBoundingBox.h"
 #include "vtkCellArray.h"
 #include "vtkCellArrayIterator.h"
@@ -40,10 +39,8 @@
 
 #include <map>
 #include <memory>
-#include <mutex>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImprintFilter);
 
 //------------------------------------------------------------------------------
@@ -884,11 +881,10 @@ struct BoundsCull
   // The attribute manager facilitates the copying and interpolation of
   // point and cell attribute data.
   vtkAttributeManager* AttributeManager;
-  vtkImprintFilter* Filter;
 
   BoundsCull(vtkPolyData* target, vtkPolyData* imprint, vtkStaticCellLocator* impLoc,
     int outputType, double tol, vtkPolyData* candidateOutput, vtkPolyData* output,
-    vtkCellMapType* cellMap, vtkAttributeManager* attrMgr, vtkImprintFilter* filter)
+    vtkCellMapType* cellMap, vtkAttributeManager* attrMgr)
     : Target(target)
     , Imprint(imprint)
     , OutputType(outputType)
@@ -898,7 +894,6 @@ struct BoundsCull
     , ImprintLocator(impLoc)
     , CellMap(cellMap)
     , AttributeManager(attrMgr)
-    , Filter(filter)
   {
     vtkIdType numCells = target->GetNumberOfCells();
     this->CellMarks.resize(numCells);
@@ -920,19 +915,10 @@ struct BoundsCull
     vtkNew<vtkIdList> cells;
     vtkPolyData* target = this->Target;
     vtkStaticCellLocator* impLocator = this->ImprintLocator;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     // Loop over target cells and mark those that should be kept.
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       int cellType = target->GetCellType(cellId);
       if (cellType == VTK_TRIANGLE || cellType == VTK_QUAD || cellType == VTK_POLYGON)
       {
@@ -1007,11 +993,7 @@ struct vtkTargetPointClassifier
   double ProjTol;
   double MergeTol;
 
-  // Keep track of the classification of points. Because of potential simultaneous
-  // accesses to point classifications, need to mutex.
-  std::vector<vtkAtomicMutex> PtLocks;
   std::vector<char> PtClassification;
-
   // Scratch object for classifying points in parallel
   vtkSMPThreadLocal<vtkSmartPointer<vtkGenericCell>> Cell;
   vtkSMPThreadLocal<vtkSmartPointer<vtkCellArrayIterator>> CellIterator;
@@ -1026,8 +1008,8 @@ struct vtkTargetPointClassifier
     this->CandidatePoints = target->GetPoints();
     this->CandidateCells = target->GetPolys();
     vtkIdType numPts = target->GetNumberOfPoints();
-    this->PtLocks.resize(numPts);
-    this->PtClassification.resize(numPts, PointClassification::Unknown);
+    this->PtClassification.insert(
+      this->PtClassification.begin(), numPts, PointClassification::Unknown);
   }
 
   // Set the classification of a target point. It retains the most specialized
@@ -1065,17 +1047,14 @@ struct vtkTargetPointClassifier
     double x[3], closest[3], dist2;
     int subId, inside;
 
-    // Loop over cells, and classify the cell's points with an expensive
-    // geometric query only if necessary. Note that this is why
-    // PtLocks<vtkAtomicMutex> is used since a point may occasionally be
-    // simultaneously accessed.
+    // Loop over cells, and just classify points with an expensive geometric
+    // query if necessary.
     for (; cellId < endCellId; cellId++)
     {
       targetIter->GetCellAtId(cellId, npts, pts);
       for (auto i = 0; i < npts; ++i)
       {
         vtkIdType pId = pts[i];
-        std::lock_guard<vtkAtomicMutex> pointLockGuard(this->PtLocks[pId]);
         if (this->PtClassification[pId] == PointClassification::Unknown)
         {
           this->CandidatePoints->GetPoint(pId, x);
@@ -1234,11 +1213,9 @@ struct ProjPoints
   vtkTargetPointClassifier* PtClassifier;
   vtkSMPThreadLocal<vtkSmartPointer<vtkGenericCell>> Cell;
   vtkSMPThreadLocal<vtkSmartPointer<vtkCellArrayIterator>> CellIterator;
-  vtkImprintFilter* Filter;
 
   ProjPoints(vtkPolyData* target, vtkStaticCellLocator* targetLoc, DataT* impPts,
-    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc,
-    vtkImprintFilter* filter)
+    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc)
     : Target(target)
     , CellLocator(targetLoc)
     , ImprintPts(impPts)
@@ -1246,7 +1223,6 @@ struct ProjPoints
     , ProjTol(projTol)
     , MergeTol(mergeTol)
     , PtClassifier(tpc)
-    , Filter(filter)
   {
     this->TargetPts = target->GetPoints();
     this->TargetCells = target->GetPolys();
@@ -1276,18 +1252,9 @@ struct ProjPoints
     const vtkIdType* pts;
     vtkNew<vtkIdList> edgeNeis;
     vtkTargetPointClassifier* tpc = this->PtClassifier;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ptId++)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       vtkPointInfo& pt = (*this->ImprintArray)[ptId];
 
       if (pt.Classification == PointClassification::Exclude)
@@ -1379,11 +1346,10 @@ struct ProjPointsWorker
 {
   template <typename DataT>
   void operator()(DataT* impPts, vtkPolyData* candidateOutput, vtkStaticCellLocator* targetLoc,
-    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc,
-    vtkImprintFilter* filter)
+    vtkPointList* pList, double projTol, double mergeTol, vtkTargetPointClassifier* tpc)
   {
     vtkIdType numPts = impPts->GetNumberOfTuples();
-    ProjPoints<DataT> pp(candidateOutput, targetLoc, impPts, pList, projTol, mergeTol, tpc, filter);
+    ProjPoints<DataT> pp(candidateOutput, targetLoc, impPts, pList, projTol, mergeTol, tpc);
     vtkSMPTools::For(0, numPts, pp); // currently a non-thread-safe operation
   }
 };
@@ -1428,15 +1394,13 @@ struct ProduceProjectedPoints
   vtkPolyData* CandidateOutput;
   vtkCandidateList* CandidateList;
   vtkIdType CurrentPtId; // used to assign VTK ids to the target points
-  vtkImprintFilter* Filter;
 
   ProduceProjectedPoints(vtkPoints* outPts, vtkPointList* pList, vtkPolyData* candidateOutput,
-    vtkCandidateList* candidateList, vtkImprintFilter* filter)
+    vtkCandidateList* candidateList)
     : OutPts(outPts)
     , PointList(pList)
     , CandidateOutput(candidateOutput)
     , CandidateList(candidateList)
-    , Filter(filter)
   {
   }
 
@@ -1457,11 +1421,6 @@ struct ProduceProjectedPoints
     // Traverse all these projected points, updating information in the candidate cells
     for (auto ptId = 0; ptId < numImprintPts; ++ptId)
     {
-      this->Filter->CheckAbort();
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       vtkPointInfo& pt = (*pList)[ptId];
       if (pt.Classification <= PointClassification::Outside)
       {
@@ -1539,12 +1498,11 @@ struct ProduceIntersectionPoints
 
   // Keep track of output points and cells
   vtkSMPThreadLocal<vtkLocalIntData> LocalIntData;
-  vtkImprintFilter* Filter;
 
   ProduceIntersectionPoints(bool bedgeInsert, vtkPoints* outPts, vtkPolyData* imprint,
     vtkPointList* pList, vtkPolyData* candidateOutput, vtkStaticCellLocator* loc,
     vtkCandidateList* candidateList, vtkIdType offset, double projTol, double mergeTol,
-    vtkTargetPointClassifier* tpc, vtkImprintFilter* filter)
+    vtkTargetPointClassifier* tpc)
     : BoundaryEdgeInsertion(bedgeInsert)
     , OutPts(outPts)
     , Imprint(imprint)
@@ -1556,7 +1514,6 @@ struct ProduceIntersectionPoints
     , ProjTol(projTol)
     , MergeTol(mergeTol)
     , PtClassifier(tpc)
-    , Filter(filter)
   {
     this->ImprintCells = this->Imprint->GetPolys();
     this->TargetCells = this->CandidateOutput->GetPolys();
@@ -1692,8 +1649,8 @@ struct ProduceIntersectionPoints
     // the intersection point. This is because the imprint end point may
     // have already been added during point projection, and the intersection
     // point (within tolerance) is the same as the end point.
-    if (vtkMath::Distance2BetweenPoints(xInt, x0) <= this->MergeTol2 ||
-      vtkMath::Distance2BetweenPoints(xInt, x1) <= this->MergeTol2)
+    if (vtkMath::Distance2BetweenPoints(xInt, x0) <= this->ProjTol2 ||
+      vtkMath::Distance2BetweenPoints(xInt, x1) <= this->ProjTol2)
     {
       // Evaluate whether this intersection point should actually be
       // added.
@@ -1966,7 +1923,6 @@ struct ProduceIntersectionPoints
     // Keep track of intersections along the imprint edge
     vtkEdgeFragmentList& newEdges = this->LocalIntData.Local().NewEdges;
     vtkEdgeIntersectionList edgeIntList;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     // Loop over all imprint cells in this batch of cells and intersect the
     // appropriate cell's edges with the candidate target cells. To avoid
@@ -1975,14 +1931,6 @@ struct ProduceIntersectionPoints
     // cellId; or the imprint edge is a boundary edge.
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       imprintIter->GetCellAtId(cellId, iNPts, iPts);
       for (auto i = 0; i < iNPts; ++i)
       {
@@ -2202,7 +2150,6 @@ struct Triangulate
   bool TriangulateOutput;
   vtkAttributeManager* AttributeManager;
   vtkSmartPointer<vtkSignedCharArray> CellLabels; // for cell labeling
-  vtkImprintFilter* Filter;
 
   // Used for thread-based triangulation
   vtkSMPThreadLocal<vtkSmartPointer<vtkPolygon>> Polygon;
@@ -2211,7 +2158,7 @@ struct Triangulate
   Triangulate(vtkPoints* outPts, vtkPointList* pl, vtkPolyData* candidates, vtkCandidateList* ca,
     vtkPolyData* output, vtkIdType offset, int outputType, int debugOption, vtkCellMapType* cellMap,
     vtkIdType debugCellId, vtkPolyData* debugOutput, vtkPointClassifier* pc, bool triOutput,
-    vtkAttributeManager* attrMgr, vtkImprintFilter* filter)
+    vtkAttributeManager* attrMgr)
     : OutPts(outPts)
     , PointList(pl)
     , Candidates(candidates)
@@ -2226,7 +2173,6 @@ struct Triangulate
     , PtClassifier(pc)
     , TriangulateOutput(triOutput)
     , AttributeManager(attrMgr)
-    , Filter(filter)
   {
     // On entry into this method, all current cells are marked outside the
     // imprinted region. During triangulation, newly added cells will be
@@ -2567,7 +2513,6 @@ struct Triangulate
     vtkTriEdgeList triEdgeList(this->OutPts);
     double normal[3];
     vtkCellMapType& cellMap = *(this->CellMap);
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     // The cellId below is the candidate target cell id, not the target cell id,
     // so a mapping from candidate cell id to target cell id may be needed if
@@ -2575,14 +2520,6 @@ struct Triangulate
     // the target cell id, not the candidate cell id).
     for (; cellId < endCellId; cellId++)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Only cells requiring triangulation are processed.
       vtkCandidateInfo*& cInfo = (*this->CandidateList)[cellId];
       if (cInfo != nullptr)
@@ -2914,7 +2851,7 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // depending on the output, some of the target cells may be sent to the
   // filter output.
   BoundsCull bc(target, imprint, impLocator, this->OutputType, this->Tolerance, candidateOutput,
-    output, cellMapPtr, &attrMgr, this);
+    output, cellMapPtr, &attrMgr);
   vtkSMPTools::For(0, numTargetCells, bc);
 
   // The desired output type may just be the target candidate cells.
@@ -2981,10 +2918,10 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   using ProjPointsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
   ProjPointsWorker ppWorker;
   if (!ProjPointsDispatch::Execute(imprintPts->GetData(), ppWorker, candidateOutput,
-        candidateCellLocator, &pList, this->Tolerance, mergeTol, &tpc, this))
+        candidateCellLocator, &pList, this->Tolerance, mergeTol, &tpc))
   {
     ppWorker(imprintPts->GetData(), candidateOutput, candidateCellLocator, &pList, this->Tolerance,
-      mergeTol, &tpc, this);
+      mergeTol, &tpc);
   }
 
   // If the desired output is a projection of the imprint onto the target,
@@ -3000,14 +2937,14 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // target cells for later tessellation. Also number the points (i.e., give
   // them VTK point ids) which is inherently a serial process. Finally, begin
   // building the lookup dictionary for the imprint points.
-  ProduceProjectedPoints ppp(outPts, &pList, candidateOutput, &candidateList, this);
+  ProduceProjectedPoints ppp(outPts, &pList, candidateOutput, &candidateList);
   ppp();
 
   // Now produce edge intersection points and edge fragments. This an
   // intersection of the imprint edges against the target edges.
   ProduceIntersectionPoints pip(this->BoundaryEdgeInsertion, outPts, imprint, &pList,
     candidateOutput, candidateCellLocator, &candidateList, numTargetPts, this->Tolerance, mergeTol,
-    &tpc, this);
+    &tpc);
   vtkSMPTools::For(0, numImprintCells, pip);
 
   if (this->OutputType == IMPRINTED_CELLS)
@@ -3029,7 +2966,7 @@ int vtkImprintFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // candidate array.
   Triangulate tri(outPts, &pList, candidateOutput, &candidateList, output, numTargetPts,
     this->OutputType, this->DebugOutputType, cellMapPtr, this->DebugCellId, out2, &pc,
-    this->TriangulateOutput, &attrMgr, this);
+    this->TriangulateOutput, &attrMgr);
   vtkSMPTools::For(0, numCandidateCells, tri);
 
   // Finally produce output point data if requested. This is a combined operation
@@ -3095,4 +3032,3 @@ void vtkImprintFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Debug Output Type: " << this->DebugOutputType << "\n";
   os << indent << "Debug Cell Id: " << this->DebugCellId << "\n";
 }
-VTK_ABI_NAMESPACE_END

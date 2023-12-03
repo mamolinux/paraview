@@ -32,7 +32,6 @@
 #include <cfloat>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkContourLoopExtraction);
 
 //------------------------------------------------------------------------------
@@ -424,10 +423,6 @@ int vtkContourLoopExtraction::RequestData(vtkInformation* vtkNotUsed(request),
   double range[2];
   for (lineId = 0, newLines->InitTraversal(); newLines->GetNextCell(npts, pts); ++lineId)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     if (!visited[lineId])
     {
       visited[lineId] = 1;
@@ -531,4 +526,3 @@ void vtkContourLoopExtraction::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Clean Points: " << (this->CleanPoints ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

@@ -26,7 +26,6 @@
 #include "vtkStructuredPoints.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeFilter);
 
 class vtkFieldNode
@@ -481,10 +480,6 @@ int vtkMergeFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkIdType num;
   for (it.Begin(); !it.End(); it.Next())
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     pd = it.Get()->Ptr->GetPointData();
     cd = it.Get()->Ptr->GetCellData();
     name = it.Get()->GetName();
@@ -549,4 +544,3 @@ void vtkMergeFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

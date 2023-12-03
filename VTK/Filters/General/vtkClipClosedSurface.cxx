@@ -43,7 +43,6 @@
 #include <utility>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkClipClosedSurface);
 
 vtkCxxSetObjectMacro(vtkClipClosedSurface, ClippingPlanes, vtkPlaneCollection);
@@ -529,7 +528,7 @@ int vtkClipClosedSurface::RequestData(vtkInformation* vtkNotUsed(request),
   for (int planeId = 0; planes && (plane = planes->GetNextPlane(iter)); planeId++)
   {
     this->UpdateProgress((planeId + 1.0) / (numPlanes + 1.0));
-    if (this->CheckAbort())
+    if (this->GetAbortExecute())
     {
       break;
     }
@@ -1296,8 +1295,8 @@ void vtkClipClosedSurface::TriangulateContours(vtkPolyData* data, vtkIdType firs
   }
 
   double nnormal[3] = { -normal[0], -normal[1], -normal[2] };
-  int rval = vtkContourTriangulator::TriangulateContours(
-    data, firstLine, numLines, outputPolys, nnormal, this);
+  int rval =
+    vtkContourTriangulator::TriangulateContours(data, firstLine, numLines, outputPolys, nnormal);
 
   if (rval == 0 && this->TriangulationErrorDisplay)
   {
@@ -1311,4 +1310,3 @@ int vtkClipClosedSurface::TriangulatePolygon(
 {
   return vtkContourTriangulator::TriangulatePolygon(polygon, points, triangles);
 }
-VTK_ABI_NAMESPACE_END

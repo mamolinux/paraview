@@ -49,7 +49,6 @@
 #include "vtkDataSetAlgorithm.h"
 #include "vtkFiltersGeneralModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkUnsignedCharArray;
 
 class VTKFILTERSGENERAL_EXPORT vtkGradientFilter : public vtkDataSetAlgorithm
@@ -328,5 +327,4 @@ private:
   void operator=(const vtkGradientFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif //_vtkGradientFilter_h

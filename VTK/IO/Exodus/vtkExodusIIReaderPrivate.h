@@ -15,7 +15,6 @@
 
 #include "vtkIOExodusModule.h" // For export macro
 #include "vtk_exodusII.h"      // for exodus APIs
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkExodusIIReaderParser;
 class vtkIdTypeArray;
@@ -357,7 +356,7 @@ public:
     vtkStdString TypeName;
     // number of boundaries per entry
     // The index is the dimensionality of the entry. 0=node, 1=edge, 2=face
-    int BdsPerEntry[3];
+    int64_t BdsPerEntry[3];
     vtkIdType AttributesPerEntry;
     std::vector<vtkStdString> AttributeNames;
     std::vector<int> AttributeStatus;
@@ -863,5 +862,4 @@ private:
   void operator=(const vtkExodusIIReaderPrivate&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkExodusIIReaderPrivate_h

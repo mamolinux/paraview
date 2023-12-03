@@ -28,7 +28,6 @@
 #include <cassert>
 #include <set>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkExtractBlock::vtkSet : public std::set<unsigned int>
 {
 };
@@ -115,7 +114,7 @@ int vtkExtractBlock::RequestData(vtkInformation* vtkNotUsed(request),
   if (this->Indices->find(0) != this->Indices->end())
   {
     // trivial case.
-    output->CompositeShallowCopy(input);
+    output->ShallowCopy(input);
     return 1;
   }
 
@@ -135,10 +134,6 @@ int vtkExtractBlock::RequestData(vtkInformation* vtkNotUsed(request),
   for (iter->InitTraversal(); !iter->IsDoneWithTraversal() && !activeIndices.empty();
        iter->GoToNextItem())
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     if (activeIndices.find(iter->GetCurrentFlatIndex()) != activeIndices.end())
     {
       activeIndices.erase(iter->GetCurrentFlatIndex());
@@ -236,7 +231,7 @@ bool vtkExtractBlock::Prune(vtkMultiBlockDataSet* mblock)
       vtkMultiBlockDataSet::SafeDownCast(mblock->GetBlock(0));
     if (block0)
     {
-      mblock->CompositeShallowCopy(block0);
+      mblock->ShallowCopy(block0);
     }
   }
   return (oindex == 0);
@@ -256,4 +251,3 @@ void vtkExtractBlock::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "PruneOutput: " << this->PruneOutput << endl;
   os << indent << "MaintainStructure: " << this->MaintainStructure << endl;
 }
-VTK_ABI_NAMESPACE_END

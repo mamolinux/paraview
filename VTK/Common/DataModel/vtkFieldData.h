@@ -32,7 +32,7 @@
  * exchange, or you can do it by grabbing the arrays and manipulating them
  * directly. The former is simpler but performs type conversion, which is bad
  * if your data has non-castable types like (void) pointers, or you lose
- * information as a result of the cast. The more efficient method means
+ * information as a result of the cast. The, more efficient method means
  * managing each array in the field.  Using this method you can create
  * faster, more efficient algorithms that do not lose information.
  *
@@ -52,9 +52,8 @@
 #include <tuple>  // For CachedGhostRangeType
 #include <vector> // For list indices
 
-VTK_ABI_NAMESPACE_BEGIN
-class vtkIdList;
 class vtkDoubleArray;
+class vtkIdList;
 class vtkUnsignedCharArray;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkFieldData : public vtkObject
@@ -86,7 +85,7 @@ public:
   void CopyStructure(vtkFieldData*);
 
   /**
-   * AllocateArrays actually sets the number of
+   * AllocateOfArrays actually sets the number of
    * vtkAbstractArray pointers in the vtkFieldData object, not the
    * number of used pointers (arrays). Adding more arrays will
    * cause the object to dynamically adjust the number of pointers
@@ -99,7 +98,7 @@ public:
   /**
    * Get the number of arrays of data available.
    * This does not include nullptr array pointers therefore after
-   * fd->AllocateArray(n); nArrays = GetNumberOfArrays();
+   * fd->AllocateArray(n); nArrays = GetNumberOfArrays()
    * nArrays is not necessarily equal to n.
    */
   int GetNumberOfArrays() { return this->NumberOfActiveArrays; }
@@ -107,8 +106,7 @@ public:
   /**
    * Add an array to the array list. If an array with the same name
    * already exists - then the added array will replace it.
-   * Return the index of the added array. If the given array is nullptr,
-   * does nothing and returns -1.
+   * Return the index of the added array.
    */
   int AddArray(vtkAbstractArray* array);
 
@@ -119,13 +117,9 @@ public:
 
   ///@{
   /**
-   * Remove an array (with the given name) from the list of arrays.
+   * Remove an array (with the given name or index) from the list of arrays.
    */
   virtual void RemoveArray(const char* name);
-
-  /**
-   * Remove an array (with the given index) from the list of arrays.
-   */
   virtual void RemoveArray(int index);
   ///@}
 
@@ -204,6 +198,7 @@ public:
   {
     int i;
     vtkAbstractArray* array = this->GetAbstractArray(name, i);
+    // assert( i == -1);
     return array ? 1 : 0;
   }
   ///@}
@@ -231,10 +226,10 @@ public:
    * Turn on/off the copying of the field specified by name.
    * During the copying/passing, the following rules are followed for each
    * array:
-   * 1. If the copy flag for an array is set (on or off), it is applied.
+   * 1. If the copy flag for an array is set (on or off), it is applied
    * This overrides rule 2.
    * 2. If CopyAllOn is set, copy the array.
-   * If CopyAllOff is set, do not copy the array.
+   * If CopyAllOff is set, do not copy the array
    */
   void CopyFieldOn(const char* name) { this->CopyFieldOnOff(name, 1); }
   void CopyFieldOff(const char* name) { this->CopyFieldOnOff(name, 0); }
@@ -243,10 +238,10 @@ public:
    * Turn on copying of all data.
    * During the copying/passing, the following rules are followed for each
    * array:
-   * 1. If the copy flag for an array is set (on or off), it is applied.
+   * 1. If the copy flag for an array is set (on or off), it is applied
    * This overrides rule 2.
    * 2. If CopyAllOn is set, copy the array.
-   * If CopyAllOff is set, do not copy the array.
+   * If CopyAllOff is set, do not copy the array
    */
   virtual void CopyAllOn(int unused = 0);
 
@@ -254,10 +249,10 @@ public:
    * Turn off copying of all data.
    * During the copying/passing, the following rules are followed for each
    * array:
-   * 1. If the copy flag for an array is set (on or off), it is applied.
+   * 1. If the copy flag for an array is set (on or off), it is applied
    * This overrides rule 2.
    * 2. If CopyAllOn is set, copy the array.
-   * If CopyAllOff is set, do not copy the array.
+   * If CopyAllOff is set, do not copy the array
    */
   virtual void CopyAllOff(int unused = 0);
 
@@ -559,5 +554,4 @@ public:
   };
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

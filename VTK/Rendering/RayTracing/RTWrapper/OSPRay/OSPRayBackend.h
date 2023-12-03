@@ -13,7 +13,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
 
   OSPFrameBufferFormat convert(RTWFrameBufferFormat format)
   {
@@ -361,5 +360,4 @@ VTK_ABI_NAMESPACE_BEGIN
       return 0;
     }
   };
-VTK_ABI_NAMESPACE_END
 }

@@ -37,4 +37,3 @@ vtk_module_add_module(VTK::WebGLExporter
   CLASSES ${classes}
   SOURCES ${sources}
   PRIVATE_HEADERS ${private_headers})
-vtk_add_test_mangling(VTK::WebGLExporter)

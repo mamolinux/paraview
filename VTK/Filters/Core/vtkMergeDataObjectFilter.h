@@ -44,7 +44,6 @@
 #include "vtkDataSetAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkMergeDataObjectFilter : public vtkDataSetAlgorithm
 {
 public:
@@ -89,5 +88,4 @@ private:
   void operator=(const vtkMergeDataObjectFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

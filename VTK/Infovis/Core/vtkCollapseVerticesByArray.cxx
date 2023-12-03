@@ -36,7 +36,6 @@
 #include <string> // Using STL.
 #include <vector> // Using STL.
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCollapseVerticesByArray);
 
 //------------------------------------------------------------------------------
@@ -388,7 +387,7 @@ vtkGraph* vtkCollapseVerticesByArray::Create(vtkGraph* inGraph)
   }
 
   // Now itereate over all the edges in the graph.
-  // Result vary depending on whether the input graph is
+  // Result vary dependeing on whether the input graph is
   // directed or not.
   vtkEdgeListIteratorRefPtr elItr(vtkEdgeListIteratorRefPtr::New());
   inGraph->GetEdges(elItr);
@@ -517,4 +516,3 @@ void vtkCollapseVerticesByArray::FindEdge(
     }
   }
 }
-VTK_ABI_NAMESPACE_END

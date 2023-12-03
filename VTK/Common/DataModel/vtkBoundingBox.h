@@ -31,7 +31,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkSystemIncludes.h"
 #include <atomic> // For threaded bounding box computation
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkPoints;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkBoundingBox
@@ -79,28 +78,14 @@ public:
    * Compute the bounding box from an array of vtkPoints. It uses a fast
    * (i.e., threaded) path when possible. The second signature (with point
    * uses) only considers points with ptUses[i] != 0 in the bounds
-   * calculation. The third signature uses point ids.
-   * The non-static ComputeBounds() methods update the current bounds of an instance of this class.
+   * calculation. The non-static ComputeBounds() methods update the current
+   * bounds of an instance of this class.
    */
   static void ComputeBounds(vtkPoints* pts, double bounds[6]);
   static void ComputeBounds(vtkPoints* pts, const unsigned char* ptUses, double bounds[6]);
   static void ComputeBounds(
     vtkPoints* pts, const std::atomic<unsigned char>* ptUses, double bounds[6]);
-  static void ComputeBounds(
-    vtkPoints* pts, const long long* ptIds, long long numPointIds, double bounds[6]);
-  static void ComputeBounds(vtkPoints* pts, const long* ptIds, long numPointIds, double bounds[6]);
-  static void ComputeBounds(vtkPoints* pts, const int* ptIds, int numPointIds, double bounds[6]);
-  void ComputeBounds(vtkPoints* pts)
-  {
-    double bds[6];
-    vtkBoundingBox::ComputeBounds(pts, bds);
-    this->MinPnt[0] = bds[0];
-    this->MinPnt[1] = bds[2];
-    this->MinPnt[2] = bds[4];
-    this->MaxPnt[0] = bds[1];
-    this->MaxPnt[1] = bds[3];
-    this->MaxPnt[2] = bds[5];
-  }
+  void ComputeBounds(vtkPoints* pts) { this->ComputeBounds(pts, (unsigned char*)nullptr); }
   void ComputeBounds(vtkPoints* pts, unsigned char* ptUses)
   {
     double bds[6];
@@ -582,6 +567,5 @@ inline void vtkBoundingBox::GetCorner(int corner, double p[3]) const
   p[2] = pts[iz][2];
 }
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkBoundingBox.h

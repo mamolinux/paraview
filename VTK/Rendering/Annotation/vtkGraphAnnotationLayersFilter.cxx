@@ -34,7 +34,6 @@
 #include "vtkStringArray.h"
 #include "vtkUnsignedCharArray.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGraphAnnotationLayersFilter);
 
 //------------------------------------------------------------------------------
@@ -288,4 +287,3 @@ void vtkGraphAnnotationLayersFilter::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)" << endl;
   }
 }
-VTK_ABI_NAMESPACE_END

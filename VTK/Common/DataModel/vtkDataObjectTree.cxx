@@ -21,12 +21,10 @@
 #include "vtkInformationIntegerKey.h"
 #include "vtkInformationStringKey.h"
 #include "vtkInformationVector.h"
-#include "vtkLegacy.h"
 #include "vtkMultiPieceDataSet.h"
 #include "vtkObjectFactory.h"
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkDataObjectTree::vtkDataObjectTree()
 {
   this->Internals = new vtkDataObjectTreeInternals;
@@ -471,7 +469,7 @@ int vtkDataObjectTree::HasMetaData(vtkCompositeDataIterator* compositeIter)
 }
 
 //------------------------------------------------------------------------------
-void vtkDataObjectTree::CompositeShallowCopy(vtkCompositeDataSet* src)
+void vtkDataObjectTree::ShallowCopy(vtkDataObject* src)
 {
   if (src == this)
   {
@@ -479,7 +477,7 @@ void vtkDataObjectTree::CompositeShallowCopy(vtkCompositeDataSet* src)
   }
 
   this->Internals->Children.clear();
-  this->Superclass::CompositeShallowCopy(src);
+  this->Superclass::ShallowCopy(src);
 
   vtkDataObjectTree* from = vtkDataObjectTree::SafeDownCast(src);
   if (from)
@@ -491,11 +489,10 @@ void vtkDataObjectTree::CompositeShallowCopy(vtkCompositeDataSet* src)
       vtkDataObject* child = from->GetChild(cc);
       if (child)
       {
-        vtkDataObjectTree* childTree = vtkDataObjectTree::SafeDownCast(child);
-        if (childTree)
+        if (child->IsA("vtkDataObjectTree"))
         {
-          vtkDataObjectTree* clone = childTree->NewInstance();
-          clone->CompositeShallowCopy(childTree);
+          vtkDataObject* clone = child->NewInstance();
+          clone->ShallowCopy(child);
           this->SetChild(cc, clone);
           clone->FastDelete();
         }
@@ -507,7 +504,7 @@ void vtkDataObjectTree::CompositeShallowCopy(vtkCompositeDataSet* src)
       if (from->HasChildMetaData(cc))
       {
         vtkInformation* toInfo = this->GetChildMetaData(cc);
-        toInfo->Copy(from->GetChildMetaData(cc), 0);
+        toInfo->Copy(from->GetChildMetaData(cc), /*deep=*/0);
       }
     }
   }
@@ -551,7 +548,7 @@ void vtkDataObjectTree::DeepCopy(vtkDataObject* src)
 }
 
 //------------------------------------------------------------------------------
-void vtkDataObjectTree::ShallowCopy(vtkDataObject* src)
+void vtkDataObjectTree::RecursiveShallowCopy(vtkDataObject* src)
 {
   if (src == this)
   {
@@ -584,13 +581,6 @@ void vtkDataObjectTree::ShallowCopy(vtkDataObject* src)
     }
   }
   this->Modified();
-}
-
-//------------------------------------------------------------------------------
-void vtkDataObjectTree::RecursiveShallowCopy(vtkDataObject* src)
-{
-  VTK_LEGACY_REPLACED_BODY(RecursiveShallowCopy, "VTK 9.3", ShallowCopy);
-  this->ShallowCopy(src);
 }
 
 //------------------------------------------------------------------------------
@@ -673,4 +663,3 @@ void vtkDataObjectTree::PrintSelf(ostream& os, vtkIndent indent)
     }
   }
 }
-VTK_ABI_NAMESPACE_END

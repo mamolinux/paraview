@@ -14,24 +14,12 @@ if (TARGET VTK::catalyst-vtk)
     PROPERTY vtk_catalyst_directory)
 endif ()
 
-string(REPLACE "VTK::" "" vtk_all_components "${vtk_modules}")
-# Components that are not modules.
-set(_vtk_non_module_components
-  WrapHierarchy
 
-  vtkpython
-  pvtkpython
-  WrapPython
-  WrapPythonInit
-
-  vtkjava
-  ParseJava
-  WrapJava)
-foreach (_vtk_non_module_component IN LISTS _vtk_non_module_components)
-  if (TARGET "VTK::${_vtk_non_module_component}")
-    list(APPEND vtk_all_components
-      "${_vtk_non_module_component}")
-  endif ()
+set(vtk_all_components)
+foreach (vtk_module IN LISTS vtk_modules)
+  string(REPLACE "VTK::" "" vtk_component "${vtk_module}")
+  list(APPEND vtk_all_components
+    "${vtk_component}")
 endforeach ()
 
 if (TARGET "VTK::vtkm")
@@ -92,7 +80,6 @@ configure_file(
 
 set(vtk_cmake_module_files
   Finddouble-conversion.cmake
-  FindDirectX.cmake
   FindEigen3.cmake
   FindEXPAT.cmake
   FindExprTk.cmake
@@ -117,7 +104,6 @@ set(vtk_cmake_module_files
   FindOpenSlide.cmake
   FindOpenVR.cmake
   FindOpenXR.cmake
-  FindOpenXRRemoting.cmake
   FindOSMesa.cmake
   FindPEGTL.cmake
   FindSDL2.cmake
@@ -125,8 +111,6 @@ set(vtk_cmake_module_files
   FindTHEORA.cmake
   Findutf8cpp.cmake
   FindCGNS.cmake
-  FindzSpace.cmake
-  FindzSpaceCompat.cmake
 
   vtkCMakeBackports.cmake
   vtkDetectLibraryType.cmake

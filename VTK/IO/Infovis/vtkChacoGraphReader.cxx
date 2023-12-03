@@ -61,7 +61,6 @@
 // myself.
 // This function is also defined in Infovis/vtkDelimitedTextReader.cxx,
 // so it would be nice to put this in a common file.
-VTK_ABI_NAMESPACE_BEGIN
 static int my_getline(std::istream& stream, std::string& output, char delim = '\n');
 
 vtkStandardNewMacro(vtkChacoGraphReader);
@@ -224,4 +223,3 @@ static int my_getline(std::istream& in, std::string& out, char delimiter)
 
   return numCharactersRead;
 }
-VTK_ABI_NAMESPACE_END

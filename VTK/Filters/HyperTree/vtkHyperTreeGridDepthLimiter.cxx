@@ -22,7 +22,6 @@
 #include "vtkInformation.h"
 #include "vtkObjectFactory.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridDepthLimiter);
 
 //------------------------------------------------------------------------------
@@ -129,10 +128,6 @@ int vtkHyperTreeGridDepthLimiter::ProcessTrees(vtkHyperTreeGrid* input, vtkDataO
   vtkNew<vtkHyperTreeGridNonOrientedCursor> outCursor;
   while (it.GetNextTree(inIndex))
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     // Initialize new grid cursor at root of current input tree
     input->InitializeNonOrientedCursor(inCursor, inIndex);
 
@@ -186,10 +181,6 @@ void vtkHyperTreeGridDepthLimiter::RecursivelyProcessTree(
     int numChildren = inCursor->GetNumberOfChildren();
     for (int child = 0; child < numChildren; ++child)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       inCursor->ToChild(child);
       // Descend into child in output grid as well
       outCursor->ToChild(child);
@@ -201,4 +192,3 @@ void vtkHyperTreeGridDepthLimiter::RecursivelyProcessTree(
     }
   }
 }
-VTK_ABI_NAMESPACE_END

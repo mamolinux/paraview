@@ -57,7 +57,6 @@
 
 typedef std::map<vtkPolyData*, vtkCompositeMapperHelperData*>::iterator dataIter;
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCompositeLICHelper : public vtkCompositeMapperHelper2
 {
 public:
@@ -122,15 +121,11 @@ void vtkCompositeLICHelper::ReplaceShaderValues(
     "in vec3 tcoordVCVSOutput;\n"
     "//VTK::TCoord::Dec");
 
-  // We need to create the uniform normalMatrix here as it will not be done in the superclass
-  // if the data does not contains normals or if drawing spheres / tubes is enabled.
-  if (this->VBOs->GetNumberOfComponents("normalMC") != 3 ||
-    this->DrawingSpheres(*this->LastBoundBO, actor) ||
-    this->DrawingTubes(*this->LastBoundBO, actor))
+  // No need to create uniform normalMatrix as it will be done in superclass
+  // if the data contains normals
+  if (this->VBOs->GetNumberOfComponents("normalMC") != 3)
   {
-    vtkShaderProgram::Substitute(FSSource, "//VTK::Normal::Dec",
-      "//VTK::Normal::Dec\n"
-      "uniform mat3 normalMatrix;");
+    vtkShaderProgram::Substitute(FSSource, "//VTK::TCoord::Dec", "uniform mat3 normalMatrix;");
   }
 
   if (this->PrimitiveInfo[this->LastBoundBO].LastLightComplexity > 0)
@@ -317,4 +312,3 @@ void vtkCompositeSurfaceLICMapper::Render(vtkRenderer* ren, vtkActor* actor)
 
   ostate->PopFramebufferBindings();
 }
-VTK_ABI_NAMESPACE_END

@@ -30,7 +30,6 @@
 
 #include "PyVTKObject.h"
 #include "PyVTKMethodDescriptor.h"
-#include "vtkABINamespace.h"
 #include "vtkDataArray.h"
 #include "vtkObjectBase.h"
 #include "vtkPythonCommand.h"
@@ -42,7 +41,6 @@
 // This will be set to the python type struct for vtkObjectBase
 static PyTypeObject* PyVTKObject_Type = nullptr;
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 PyVTKClass::PyVTKClass(
   PyTypeObject* typeobj, PyMethodDef* methods, const char* classname, vtknewfunc constructor)
@@ -52,7 +50,6 @@ PyVTKClass::PyVTKClass(
   this->vtk_name = classname;
   this->vtk_new = constructor;
 }
-VTK_ABI_NAMESPACE_END
 
 //------------------------------------------------------------------------------
 // Create a Python "override" method

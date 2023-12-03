@@ -42,7 +42,6 @@ typedef std::map<std::string, vtkIdType> StringCounts;
 typedef std::map<vtkIdType, double> Entropies;
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 template <typename TypeSpec, typename vtkType>
 class BivariateContingenciesAndInformationFunctor : public vtkStatisticsAlgorithm::AssessFunctor
 {
@@ -1728,4 +1727,3 @@ void vtkContingencyStatistics::SelectAssessFunctor(vtkTable* outData, vtkMultiBl
       "Incorrect CDF for column pair:" << varNameX << "," << varNameY << "). Ignoring it.");
   }
 }
-VTK_ABI_NAMESPACE_END

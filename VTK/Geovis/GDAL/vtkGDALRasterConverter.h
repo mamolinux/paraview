@@ -28,11 +28,8 @@
 #include "vtkGeovisGDALModule.h" // For export macro
 #include "vtkObject.h"
 
-// GDAL Forward declarations
+// Forward declarations
 class GDALDataset;
-
-VTK_ABI_NAMESPACE_BEGIN
-// VTK Forward declarations
 class vtkImageData;
 class vtkUniformGrid;
 
@@ -127,5 +124,4 @@ private:
   void operator=(const vtkGDALRasterConverter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkGDALRasterConverter_h

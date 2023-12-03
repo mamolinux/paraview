@@ -22,7 +22,6 @@
 #include "vtkPoints.h"
 #include "vtkPolyData.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHedgeHog);
 
 vtkHedgeHog::vtkHedgeHog()
@@ -115,7 +114,7 @@ int vtkHedgeHog::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(ptId % 10000)) // abort/progress
     {
       this->UpdateProgress(static_cast<double>(ptId) / numPts);
-      if (this->CheckAbort())
+      if (this->GetAbortExecute())
       {
         break;
       }
@@ -173,4 +172,3 @@ void vtkHedgeHog::PrintSelf(ostream& os, vtkIndent indent)
      << (this->VectorMode == VTK_USE_VECTOR ? "Orient by vector\n" : "Orient by normal\n");
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

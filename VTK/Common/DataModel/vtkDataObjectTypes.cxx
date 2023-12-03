@@ -56,7 +56,6 @@ PURPOSE.  See the above copyright notice for more information.
 
 #include <map>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDataObjectTypes);
 
 // This list should contain the data object class names in
@@ -177,7 +176,7 @@ vtkDataObject* vtkDataObjectTypes::NewDataObject(int type)
     case VTK_DATA_SET:
       return nullptr;
     case VTK_POINT_SET:
-      return nullptr;
+      return vtkPointSet::New();
     case VTK_UNIFORM_GRID:
       return vtkUniformGrid::New();
     case VTK_COMPOSITE_DATA_SET:
@@ -424,4 +423,3 @@ int vtkDataObjectTypes::GetCommonBaseTypeId(int typeA, int typeB)
   }
   return baseType;
 }
-VTK_ABI_NAMESPACE_END

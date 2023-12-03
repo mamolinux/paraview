@@ -13,4 +13,3 @@ vtk_module_add_module(VTK::IOPostgreSQL
 vtk_module_link(VTK::IOPostgreSQL
   PRIVATE
     PostgreSQL::PostgreSQL)
-vtk_add_test_mangling(VTK::IOPostgreSQL)

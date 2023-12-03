@@ -40,7 +40,6 @@
 
 #include "vtkSmartPointer.h" // Required for smart pointer internal ivars.
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkFastSplatter;
 class vtkImageData;
 class vtkFloatArray;
@@ -210,5 +209,4 @@ private:
   void operator=(const vtkCommunity2DLayoutStrategy&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

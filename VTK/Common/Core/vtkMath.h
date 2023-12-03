@@ -48,8 +48,9 @@
 
 #include "vtkMathConfigure.h" // For <cmath> and VTK_HAS_ISNAN etc.
 
-#include <algorithm> // for std::clamp
-#include <cassert>   // assert() in inline implementations.
+#include <algorithm>   // for std::clamp
+#include <cassert>     // assert() in inline implementations.
+#include <type_traits> // for type_traits
 
 #ifndef DBL_MIN
 #define VTK_DBL_MIN 2.2250738585072014e-308
@@ -71,24 +72,19 @@
 #endif // DBL_EPSILON
 #endif // VTK_DBL_EPSILON
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkPoints;
 class vtkMathInternal;
 class vtkMinimalStandardRandomSequence;
 class vtkBoxMuellerRandomSequence;
-VTK_ABI_NAMESPACE_END
 
 namespace vtk_detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 // forward declaration
 template <typename OutT>
 void RoundDoubleToIntegralIfNecessary(double val, OutT* ret);
-VTK_ABI_NAMESPACE_END
 } // end namespace vtk_detail
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkMath : public vtkObject
 {
 public:
@@ -354,6 +350,20 @@ public:
   }
 
   /**
+   * Addition of two 3-vectors (double version). Result is stored in c according to c = a + b.
+   *
+   * Each parameter needs to implement `operator[]`
+   */
+  template <class VectorT1, class VectorT2, class VectorT3>
+  static void Add(VectorT1&& a, VectorT2&& b, VectorT3& c)
+  {
+    for (int i = 0; i < 3; ++i)
+    {
+      c[i] = a[i] + b[i];
+    }
+  }
+
+  /**
    * Subtraction of two 3-vectors (float version). Result is stored in c according to c = a - b.
    */
   static void Subtract(const float a[3], const float b[3], float c[3])
@@ -503,6 +513,14 @@ public:
       }
     }
   }
+
+  /**
+   * Cross product of two 3-vectors. Result (a x b) is stored in c.
+   *
+   * Input vectors need to implement operator[]
+   */
+  template <class VectorT1, class VectorT2, class VectorT3>
+  static void Cross(VectorT1&& a, VectorT2&& b, VectorT3& c);
 
   /**
    * Cross product of two 3-vectors. Result (a x b) is stored in c.
@@ -1539,16 +1557,6 @@ public:
    */
   static int QuadraticRoot(double a, double b, double c, double min, double max, double* u);
 
-  /**
-   * Compute the greatest common divisor (GCD) of two positive integers m and n. If the
-   * computed GCD==1, then the two integers are coprime to one another. This is a simple,
-   * recursive implementation.
-   */
-  static vtkIdType ComputeGCD(vtkIdType m, vtkIdType n) { return (n ? ComputeGCD(n, m % n) : m); }
-
-  /**
-   * Support the convolution operations.
-   */
   enum class ConvolutionMode
   {
     FULL,
@@ -1807,6 +1815,15 @@ inline ReturnTypeT vtkMath::Distance2BetweenPoints(const TupleRangeT1& p1, const
 }
 
 //----------------------------------------------------------------------------
+template <class VectorT1, class VectorT2, class VectorT3>
+void vtkMath::Cross(VectorT1&& a, VectorT2&& b, VectorT3& c)
+{
+  c[0] = a[1] * b[2] - a[2] * b[1];
+  c[1] = a[2] * b[0] - a[0] * b[2];
+  c[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+//----------------------------------------------------------------------------
 // Cross product of two 3-vectors. Result (a x b) is stored in c[3].
 inline void vtkMath::Cross(const float a[3], const float b[3], float c[3])
 {
@@ -1937,7 +1954,6 @@ inline void vtkMath::TensorFromSymmetricTensor(T tensor[9])
   tensor[2] = tensor[6]; // XZ
   tensor[1] = tensor[3]; // XY
 }
-VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -1981,7 +1997,6 @@ inline void vtkQuaternionToMatrix3x3(const QuaternionT& quat, MatrixT& A)
 }
 } // anonymous namespace
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 inline void vtkMath::QuaternionToMatrix3x3(const float quat[4], float A[3][3])
 {
@@ -2000,7 +2015,6 @@ inline void vtkMath::QuaternionToMatrix3x3(const QuaternionT& q, MatrixT&& A)
 {
   vtkQuaternionToMatrix3x3(q, A);
 }
-VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -2057,7 +2071,6 @@ inline void vtkMatrix3x3ToQuaternion(const MatrixT& A, QuaternionT& quat)
 }
 } // anonymous namespace
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 inline void vtkMath::Matrix3x3ToQuaternion(const float A[3][3], float quat[4])
 {
@@ -2076,11 +2089,9 @@ inline void vtkMath::Matrix3x3ToQuaternion(const MatrixT& A, QuaternionT&& q)
 {
   vtkMatrix3x3ToQuaternion(A, q);
 }
-VTK_ABI_NAMESPACE_END
 
 namespace vtk_detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 // Can't specialize templates inside a template class, so we move the impl here.
 template <typename OutT>
 void RoundDoubleToIntegralIfNecessary(double val, OutT* ret)
@@ -2112,10 +2123,8 @@ inline void RoundDoubleToIntegralIfNecessary(double val, float* retVal)
 
   *retVal = static_cast<float>(val);
 }
-VTK_ABI_NAMESPACE_END
 } // end namespace vtk_detail
 
-VTK_ABI_NAMESPACE_BEGIN
 //-----------------------------------------------------------------------------
 #if defined(VTK_HAS_ISINF) || defined(VTK_HAS_STD_ISINF)
 #define VTK_MATH_ISINF_IS_INLINE
@@ -2157,5 +2166,4 @@ inline bool vtkMath::IsFinite(double x)
 }
 #endif
 
-VTK_ABI_NAMESPACE_END
 #endif

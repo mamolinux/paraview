@@ -42,7 +42,7 @@ VTKM_CONT ComputeMoments::ComputeMoments()
 VTKM_CONT vtkm::cont::DataSet ComputeMoments::DoExecute(const vtkm::cont::DataSet& input)
 {
   const auto& field = this->GetFieldFromDataSet(input);
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorBadValue("Active field for ComputeMoments must be a point field.");
   }

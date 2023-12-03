@@ -20,15 +20,15 @@ VTKM_CONT bool DoMapField(vtkm::cont::DataSet& result,
                           const vtkm::cont::ArrayHandle<vtkm::Id>& CellFieldMap,
                           const vtkm::cont::ArrayHandle<vtkm::Id>& PointFieldMap)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     return vtkm::filter::MapFieldPermutation(field, PointFieldMap, result);
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     return vtkm::filter::MapFieldPermutation(field, CellFieldMap, result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;

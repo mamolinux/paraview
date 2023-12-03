@@ -28,7 +28,6 @@
 
 #include <map>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDecimatePolylineFilter);
 
 //------------------------------------------------------------------------------
@@ -184,10 +183,6 @@ int vtkDecimatePolylineFilter::RequestData(vtkInformation* vtkNotUsed(request),
   for (lineIter->GoToFirstCell(); !lineIter->IsDoneWithTraversal();
        lineIter->GoToNextCell(), firstVertexIndex += polylineSize)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     lineIter->GetCurrentCell(polylineSize, polyLineVerts);
 
     // construct a polyline as a doubly linked list
@@ -297,4 +292,3 @@ void vtkDecimatePolylineFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Maximum Error: " << this->MaximumError << "\n";
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

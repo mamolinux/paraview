@@ -26,7 +26,6 @@
 #include "vtkPolyData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkProbePolyhedron);
 
 //------------------------------------------------------------------------------
@@ -125,7 +124,7 @@ int vtkProbePolyhedron::RequestData(vtkInformation* vtkNotUsed(request),
 
   // Interpolate the point data (if requested)
   double x[3];
-  bool abort = false;
+  int abort = 0;
   vtkIdType idx = 0, progressInterval = (numInputCells + numInputPts) / 10 + 1;
   if (this->ProbePointData)
   {
@@ -135,7 +134,7 @@ int vtkProbePolyhedron::RequestData(vtkInformation* vtkNotUsed(request),
       {
         vtkDebugMacro(<< "Processing #" << idx);
         this->UpdateProgress(static_cast<double>(idx) / (numInputCells + numInputPts));
-        abort = this->CheckAbort();
+        abort = this->GetAbortExecute();
       }
 
       input->GetPoint(ptId, x);
@@ -160,7 +159,7 @@ int vtkProbePolyhedron::RequestData(vtkInformation* vtkNotUsed(request),
       {
         vtkDebugMacro(<< "Processing #" << idx);
         this->UpdateProgress(static_cast<double>(idx) / (numInputCells + numInputPts));
-        abort = this->CheckAbort();
+        abort = this->GetAbortExecute();
       }
 
       cell = input->GetCell(cellId);
@@ -253,4 +252,3 @@ void vtkProbePolyhedron::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Probe Cell Data: " << (this->ProbeCellData ? "true" : "false") << "\n";
 }
-VTK_ABI_NAMESPACE_END

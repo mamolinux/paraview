@@ -26,7 +26,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkSMPTools.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeVectorComponents);
 
 //------------------------------------------------------------------------------
@@ -65,16 +64,14 @@ class MergeVectorComponentsFunctor
   ArrayTypeY* ArrayY;
   ArrayTypeZ* ArrayZ;
   vtkDoubleArray* Vector;
-  vtkMergeVectorComponents* Filter;
 
 public:
-  MergeVectorComponentsFunctor(ArrayTypeX* arrayX, ArrayTypeY* arrayY, ArrayTypeZ* arrayZ,
-    vtkDataArray* vector, vtkMergeVectorComponents* filter)
+  MergeVectorComponentsFunctor(
+    ArrayTypeX* arrayX, ArrayTypeY* arrayY, ArrayTypeZ* arrayZ, vtkDataArray* vector)
     : ArrayX(arrayX)
     , ArrayY(arrayY)
     , ArrayZ(arrayZ)
     , Vector(vtkDoubleArray::FastDownCast(vector))
-    , Filter(filter)
   {
   }
 
@@ -85,18 +82,9 @@ public:
     auto inY = vtk::DataArrayValueRange<1>(this->ArrayY, begin, end).begin();
     auto inZ = vtk::DataArrayValueRange<1>(this->ArrayZ, begin, end).begin();
     auto outVector = vtk::DataArrayTupleRange<3>(this->Vector, begin, end);
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (auto tuple : outVector)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       tuple[0] = *inX++;
       tuple[1] = *inY++;
       tuple[2] = *inZ++;
@@ -107,11 +95,10 @@ public:
 struct MergeVectorComponentsWorker
 {
   template <typename ArrayTypeX, typename ArrayTypeY, typename ArrayTypeZ>
-  void operator()(ArrayTypeX* arrayX, ArrayTypeY* arrayY, ArrayTypeZ* arrayZ, vtkDataArray* vector,
-    vtkMergeVectorComponents* filter)
+  void operator()(ArrayTypeX* arrayX, ArrayTypeY* arrayY, ArrayTypeZ* arrayZ, vtkDataArray* vector)
   {
     MergeVectorComponentsFunctor<ArrayTypeX, ArrayTypeY, ArrayTypeZ> functor(
-      arrayX, arrayY, arrayZ, vector, filter);
+      arrayX, arrayY, arrayZ, vector);
     vtkSMPTools::For(0, vector->GetNumberOfTuples(), functor);
   }
 };
@@ -177,9 +164,9 @@ int vtkMergeVectorComponents::RequestData(vtkInformation* vtkNotUsed(request),
   vectorFD->SetName(outVectorName.c_str());
 
   using Dispatcher = vtkArrayDispatch::Dispatch3SameValueType;
-  if (!Dispatcher::Execute(xFD, yFD, zFD, MergeVectorComponentsWorker{}, vectorFD, this))
+  if (!Dispatcher::Execute(xFD, yFD, zFD, MergeVectorComponentsWorker{}, vectorFD))
   {
-    MergeVectorComponentsWorker{}(xFD, yFD, zFD, vectorFD, this);
+    MergeVectorComponentsWorker{}(xFD, yFD, zFD, vectorFD);
   }
 
   // add array and copy field data of same type
@@ -222,4 +209,3 @@ void vtkMergeVectorComponents::PrintSelf(ostream& os, vtkIndent indent)
      << endl;
   os << indent << "AttributeType: " << this->AttributeType << endl;
 }
-VTK_ABI_NAMESPACE_END

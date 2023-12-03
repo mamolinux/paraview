@@ -30,14 +30,13 @@
 #include <numeric>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPartitionBalancer);
 vtkCxxSetObjectMacro(vtkPartitionBalancer, Controller, vtkMultiProcessController);
 
 namespace
 {
 //------------------------------------------------------------------------------
-void CompositeShallowCopy(vtkPartitionedDataSet* inputPDS, vtkPartitionedDataSet* outputPDS,
+void ShallowCopy(vtkPartitionedDataSet* inputPDS, vtkPartitionedDataSet* outputPDS,
   int numberOfNonNullPartitionsInInput, int offset = 0)
 {
   for (int outPartitionId = 0, inPartitionId = 0; outPartitionId < numberOfNonNullPartitionsInInput;
@@ -87,7 +86,7 @@ int vtkPartitionBalancer::RequestData(
 
   if (!this->Controller)
   {
-    outputPDS->CompositeShallowCopy(inputPDS);
+    outputPDS->ShallowCopy(inputPDS);
     outputPDS->RemoveNullPartitions();
     return 1;
   }
@@ -103,14 +102,14 @@ int vtkPartitionBalancer::RequestData(
     const int offset = std::accumulate(recvBuf.begin(), recvBuf.begin() + localProcessId, 0);
 
     outputPDS->SetNumberOfPartitions(numberOfPartitions);
-    ::CompositeShallowCopy(inputPDS, outputPDS, numberOfNonNullPartitionsInInput, offset);
+    ShallowCopy(inputPDS, outputPDS, numberOfNonNullPartitionsInInput, offset);
   }
   else if (this->Mode == vtkPartitionBalancer::Squash)
   {
     const int numberOfPartitions = *std::max_element(recvBuf.begin(), recvBuf.end());
 
     outputPDS->SetNumberOfPartitions(numberOfPartitions);
-    ::CompositeShallowCopy(inputPDS, outputPDS, numberOfNonNullPartitionsInInput);
+    ShallowCopy(inputPDS, outputPDS, numberOfNonNullPartitionsInInput);
   }
   else
   {
@@ -139,4 +138,3 @@ void vtkPartitionBalancer::PrintSelf(ostream& os, vtkIndent indent)
       break;
   }
 }
-VTK_ABI_NAMESPACE_END

@@ -19,7 +19,6 @@
 #include "vtkRenderer.h"
 #include "vtkTexture.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTexturedActor2D);
 
 vtkCxxSetObjectMacro(vtkTexturedActor2D, Texture, vtkTexture);
@@ -147,4 +146,3 @@ void vtkTexturedActor2D::PrintSelf(ostream& os, vtkIndent indent)
     this->Texture->PrintSelf(os, indent.GetNextIndent());
   }
 }
-VTK_ABI_NAMESPACE_END

@@ -33,7 +33,6 @@
 
 typedef vtkOpenXRManager::Action_t Action_t;
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGOPENXR_EXPORT vtkOpenXRRenderWindowInteractor : public vtkVRRenderWindowInteractor
 {
 public:
@@ -52,7 +51,7 @@ public:
    * and the hand \p hand or return nullptr if "handpose"
    * does not exist in the map.
    */
-  XrPosef* GetHandPose(uint32_t hand);
+  XrPosef* GetHandPose(const uint32_t hand);
 
   ///@{
   /**
@@ -132,6 +131,5 @@ private:
   void operator=(const vtkOpenXRRenderWindowInteractor&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkOpenXRRenderWindowInteractor.h

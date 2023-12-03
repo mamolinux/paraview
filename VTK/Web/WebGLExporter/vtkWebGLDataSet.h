@@ -26,7 +26,6 @@
 #include "vtkWebGLObject.h" // Needed for the enum
 #include <string>           // needed for md5
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKWEBGLEXPORTER_EXPORT vtkWebGLDataSet : public vtkObject
 {
 public:
@@ -76,5 +75,4 @@ private:
   void operator=(const vtkWebGLDataSet&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

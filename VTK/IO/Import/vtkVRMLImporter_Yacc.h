@@ -37,7 +37,6 @@
 //
 
 // used to hold the VRML DEF names and assoc vtkObjects
-VTK_ABI_NAMESPACE_BEGIN
 class vtkVRMLUseStruct {
 public:
   vtkVRMLUseStruct( char *n, vtkObject *o) { defName = n; defObject = o; }
@@ -165,6 +164,7 @@ public:
     vtkFloatArray   *vec2f;
     vtkIdTypeArray  *mfint32;
     int             sfint;
+    float           vec4f[4];
   } YYSTYPE;
 
 
@@ -605,7 +605,6 @@ const VrmlNodeType* vtkVRMLYaccData::find(const char *_name)
 
 #define YYDEBUG 1
 
-VTK_ABI_NAMESPACE_END
 #include <stdlib.h>
 
 
@@ -889,7 +888,6 @@ static const short yycheck[] = {    66,
 // file was imported; in the real world, I think alloca was very
 // rarely called here.
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkVRMLYaccData::FakeAlloca
 {
 public:
@@ -1380,7 +1378,7 @@ int vtkVRMLYaccData::yyparse(vtkVRMLImporter* self)
   { //free(yyvsp[0].string); ;
   break;}
   }
-  /* the action file gets copied in place of this dollarsign */
+  /* the action file gets copied in in place of this dollarsign */
 
 
   yyvsp -= yylen;
@@ -1696,8 +1694,6 @@ void vtkVRMLYaccData::expect(int type)
 {
   expectToken = type;
 }
-
-VTK_ABI_NAMESPACE_END
 
 // End of Auto-generated Parser Code
 // Begin of Auto-generated Lexer Code
@@ -4088,9 +4084,7 @@ static const short int yy_rule_linenum[49] =
 #ifdef __cplusplus
 //extern "C"
 #endif
-VTK_ABI_NAMESPACE_BEGIN
 int vtkVRMLYaccData::yywrap() { BEGIN INITIAL; return 1; }
-VTK_ABI_NAMESPACE_END
 
 /* Normal state:  parsing nodes.  The initial start state is used */
 /* only to recognize the VRML header. */
@@ -4194,7 +4188,6 @@ YY_MALLOC_DECL
 #endif
 
 
-VTK_ABI_NAMESPACE_BEGIN
 int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
 {
   yy_state_type yy_current_state;
@@ -4491,8 +4484,8 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
         {
           // .. add to array...
           float num[2];
-          num[0] = atof(strtok(yytext, " "));
-          num[1] = atof(strtok(nullptr, " "));
+          num[0] = atof(strtok(yytext, " \t"));
+          num[1] = atof(strtok(nullptr, " \t"));
           // equivalent to: sscanf(yytext, "%f %f", &num[0], &num[1]);
           yylval.vec2f->InsertNextTuple(num);
         }
@@ -4508,9 +4501,9 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
           {   BEGIN NODE; expectToken = 0;
           float num[3];
           yylval.vec3f = self->PointsNew();
-          num[0] = atof(strtok(yytext, " "));
-          num[1] = atof(strtok(nullptr, " "));
-          num[2] = atof(strtok(nullptr, " "));
+          num[0] = atof(strtok(yytext, " \t"));
+          num[1] = atof(strtok(nullptr, " \t"));
+          num[2] = atof(strtok(nullptr, " \t"));
           //sscanf(yytext, "%f %f %f", &num[0], &num[1], &num[2]);
           yylval.vec3f->InsertPoint(0, num);
           return SFVEC3F; }
@@ -4518,9 +4511,9 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
         YY_USER_ACTION
         { if (parsing_mf) { /*  .. add to array... */
           float num[3];
-          num[0] = atof(strtok(yytext, " "));
-          num[1] = atof(strtok(nullptr, " "));
-          num[2] = atof(strtok(nullptr, " "));
+          num[0] = atof(strtok(yytext, " \t"));
+          num[1] = atof(strtok(nullptr, " \t"));
+          num[2] = atof(strtok(nullptr, " \t"));
           //sscanf(yytext, "%f %f %f", &num[0], &num[1], &num[2]);
           yylval.vec3f->InsertNextPoint(num);
           //return MFVEC3F;
@@ -4533,7 +4526,12 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
         YY_BREAK
       case 31:
             YY_USER_ACTION
-          { BEGIN NODE; expectToken = 0; return SFROTATION; }
+          { BEGIN NODE; expectToken = 0;
+            yylval.vec4f[0] = atof(strtok(yytext, " \t"));
+            yylval.vec4f[1] = atof(strtok(nullptr, " \t"));
+            yylval.vec4f[2] = atof(strtok(nullptr, " \t"));
+            yylval.vec4f[3] = atof(strtok(nullptr, " \t"));
+            return SFROTATION; }
       case 32:
         YY_USER_ACTION
         { if (parsing_mf) ; /* .. add to array... */
@@ -4547,9 +4545,9 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
           { BEGIN NODE; expectToken = 0;
           float num[3];
           yylval.vec3f = self->PointsNew();
-          num[0] = atof(strtok(yytext, " "));
-          num[1] = atof(strtok(nullptr, " "));
-          num[2] = atof(strtok(nullptr, " "));
+          num[0] = atof(strtok(yytext, " \t"));
+          num[1] = atof(strtok(nullptr, " \t"));
+          num[2] = atof(strtok(nullptr, " \t"));
           //sscanf(yytext, "%f %f %f", &num[0], &num[1], &num[2]);
           yylval.vec3f->InsertPoint(0, num);
           return SFCOLOR; }
@@ -4557,9 +4555,9 @@ int vtkVRMLYaccData::yylex ( vtkVRMLImporter* self )
         YY_USER_ACTION
         { if (parsing_mf) { /*  .. add to array... */
           float num[3];
-          num[0] = atof(strtok(yytext, " "));
-          num[1] = atof(strtok(nullptr, " "));
-          num[2] = atof(strtok(nullptr, " "));
+          num[0] = atof(strtok(yytext, " \t"));
+          num[1] = atof(strtok(nullptr, " \t"));
+          num[2] = atof(strtok(nullptr, " \t"));
           yylval.vec3f->InsertNextPoint(num);
           }
           else {
@@ -5195,6 +5193,5 @@ void vtkVRMLYaccData::defyyInput(char *buf, int &result, int max_size,
 }
 
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkVRMLImporter_Yacc.h

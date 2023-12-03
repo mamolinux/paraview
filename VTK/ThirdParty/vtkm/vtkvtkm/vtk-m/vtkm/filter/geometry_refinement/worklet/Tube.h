@@ -18,7 +18,6 @@
 #include <vtkm/cont/DataSet.h>
 #include <vtkm/cont/UnknownCellSet.h>
 #include <vtkm/worklet/DispatcherMapTopology.h>
-#include <vtkm/worklet/ScatterCounting.h>
 #include <vtkm/worklet/WorkletMapField.h>
 #include <vtkm/worklet/WorkletMapTopology.h>
 
@@ -48,8 +47,7 @@ public:
                                   FieldOut ptsPerPolyline,
                                   FieldOut ptsPerTube,
                                   FieldOut numTubeConnIds,
-                                  FieldOut linesPerPolyline,
-                                  FieldOut validCell);
+                                  FieldOut linesPerPolyline);
     using ExecutionSignature = void(CellShape shapeType,
                                     PointCount numPoints,
                                     PointIndices ptIndices,
@@ -58,8 +56,7 @@ public:
                                     _4 ptsPerPolyline,
                                     _5 ptsPerTube,
                                     _6 numTubeConnIds,
-                                    _7 linesPerPolyline,
-                                    _8 validCell);
+                                    _7 linesPerPolyline);
     using InputDomain = _1;
 
     template <typename CellShapeTag, typename PointIndexType, typename InPointsType>
@@ -71,14 +68,11 @@ public:
                               vtkm::Id& ptsPerPolyline,
                               vtkm::Id& ptsPerTube,
                               vtkm::Id& numTubeConnIds,
-                              vtkm::Id& linesPerPolyline,
-                              vtkm::Id& validCell) const
+                              vtkm::Id& linesPerPolyline) const
     {
       // We only support polylines that contain 2 or more points.
       vtkm::IdComponent numNonCoincidentPoints = 1;
       vtkm::Vec3f p = inPts.Get(ptIndices[0]);
-
-      validCell = 0;
       for (int i = 1; i < numPoints; ++i)
       {
         vtkm::Vec3f pNext = inPts.Get(ptIndices[i]);
@@ -86,7 +80,6 @@ public:
         {
           numNonCoincidentPoints++;
           p = pNext;
-          validCell = 1;
         }
       }
 
@@ -108,7 +101,6 @@ public:
       }
       else
       {
-        validCell = 0;
         ptsPerPolyline = 0;
         nonIncidentPtsPerPolyline = 0;
         ptsPerTube = 0;
@@ -146,12 +138,7 @@ public:
                                     _3 polylineOffset,
                                     _4 outNormals);
     using InputDomain = _1;
-    using ScatterType = vtkm::worklet::ScatterCounting;
-    VTKM_CONT
-    static ScatterType MakeScatter(const vtkm::cont::ArrayHandle<vtkm::Id>& validCell)
-    {
-      return ScatterType(validCell);
-    }
+
 
     template <typename InPointsType, typename PointIndexType>
     VTKM_EXEC vtkm::IdComponent FindValidSegment(const InPointsType& inPts,
@@ -164,7 +151,7 @@ public:
       while (end < numPoints)
       {
         auto pe = inPts.Get(ptIndices[end]);
-        if (vtkm::Magnitude(pe - ps) > vtkm::Epsilon<vtkm::FloatDefault>())
+        if (vtkm::Magnitude(pe - ps) > 0)
           return end - 1;
         end++;
       }
@@ -322,12 +309,6 @@ public:
                                     _7 outPts,
                                     _8 outPointSrcIdx);
     using InputDomain = _1;
-    using ScatterType = vtkm::worklet::ScatterCounting;
-    VTKM_CONT
-    static ScatterType MakeScatter(const vtkm::cont::ArrayHandle<vtkm::Id>& validCell)
-    {
-      return ScatterType(validCell);
-    }
 
     template <typename CellShapeTag,
               typename PointIndexType,
@@ -622,8 +603,7 @@ public:
     }
 
     //Count number of polyline pts, tube pts and tube cells
-    vtkm::cont::ArrayHandle<vtkm::Id> ptsPerPolyline, ptsPerTube, numTubeConnIds, segPerPolyline,
-      validCell;
+    vtkm::cont::ArrayHandle<vtkm::Id> ptsPerPolyline, ptsPerTube, numTubeConnIds, segPerPolyline;
     vtkm::cont::ArrayHandle<vtkm::IdComponent> nonIncidentPtsPerPolyline;
     CountSegments countSegs(this->Capping, this->NumSides);
     vtkm::worklet::DispatcherMapTopology<CountSegments> countInvoker(countSegs);
@@ -633,8 +613,7 @@ public:
                         ptsPerPolyline,
                         ptsPerTube,
                         numTubeConnIds,
-                        segPerPolyline,
-                        validCell);
+                        segPerPolyline);
 
     vtkm::Id totalPolylinePts = vtkm::cont::Algorithm::Reduce(ptsPerPolyline, vtkm::Id(0));
     if (totalPolylinePts == 0)
@@ -657,16 +636,14 @@ public:
     //Generate normals at each point on all polylines
     NormalsType normals;
     normals.Allocate(totalPolylinePts);
-    vtkm::worklet::DispatcherMapTopology<GenerateNormals> genNormalsDisp(
-      GenerateNormals::MakeScatter(validCell));
+    vtkm::worklet::DispatcherMapTopology<GenerateNormals> genNormalsDisp;
     genNormalsDisp.Invoke(cellset, coords, polylinePtOffset, normals);
 
     //Generate the tube points
     newPoints.Allocate(totalTubePts);
     this->OutputPointSourceIndex.Allocate(totalTubePts);
     GeneratePoints genPts(this->Capping, this->NumSides, this->Radius);
-    vtkm::worklet::DispatcherMapTopology<GeneratePoints> genPtsDisp(
-      genPts, GeneratePoints::MakeScatter(validCell));
+    vtkm::worklet::DispatcherMapTopology<GeneratePoints> genPtsDisp(genPts);
     genPtsDisp.Invoke(cellset,
                       coords,
                       normals,
@@ -690,6 +667,30 @@ public:
                         newConnectivity,
                         this->OutputCellSourceIndex);
     newCells.Fill(totalTubePts, vtkm::CELL_SHAPE_TRIANGLE, 3, newConnectivity);
+  }
+
+  template <typename T, typename StorageType>
+  vtkm::cont::ArrayHandle<T> ProcessPointField(
+    const vtkm::cont::ArrayHandle<T, StorageType>& input) const
+  {
+    vtkm::cont::ArrayHandle<T> output;
+    vtkm::worklet::DispatcherMapField<MapField> mapFieldDisp;
+
+    output.Allocate(this->OutputPointSourceIndex.GetNumberOfValues());
+    mapFieldDisp.Invoke(this->OutputPointSourceIndex, input, output);
+    return output;
+  }
+
+  template <typename T, typename StorageType>
+  vtkm::cont::ArrayHandle<T> ProcessCellField(
+    const vtkm::cont::ArrayHandle<T, StorageType>& input) const
+  {
+    vtkm::cont::ArrayHandle<T> output;
+    vtkm::worklet::DispatcherMapField<MapField> mapFieldDisp;
+
+    output.Allocate(this->OutputCellSourceIndex.GetNumberOfValues());
+    mapFieldDisp.Invoke(this->OutputCellSourceIndex, input, output);
+    return output;
   }
 
   vtkm::cont::ArrayHandle<vtkm::Id> GetOutputCellSourceIndex() const

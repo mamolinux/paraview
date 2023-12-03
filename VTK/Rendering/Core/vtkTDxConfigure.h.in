@@ -14,4 +14,3 @@
 =========================================================================*/
 
 /* The TDx support has not been ported, this header defines nothing. */
-/* VTK-HeaderTest-Exclude: vtkTDxConfigure.h */

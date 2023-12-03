@@ -12,11 +12,7 @@ set(classes
   vtkSocketCommunicator
   vtkSocketController
   vtkSubCommunicator
-  vtkSubGroup
-  vtkThreadedCallbackQueue)
-
-set(templates
-  vtkThreadedCallbackQueue.txx)
+  vtkSubGroup)
 
 set(template_classes
   vtkThreadedTaskQueue)
@@ -31,7 +27,5 @@ vtk_hash_source(
 vtk_module_add_module(VTK::ParallelCore
   CLASSES           ${classes}
   NOWRAP_HEADERS    vtkMultiProcessStreamSerialization.h
-  TEMPLATES         ${templates}
   TEMPLATE_CLASSES  ${template_classes}
   PRIVATE_HEADERS   ${hash_header})
-vtk_add_test_mangling(VTK::ParallelCore)

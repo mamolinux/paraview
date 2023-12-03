@@ -1,4 +1,3 @@
-
 ##============================================================================
 ##  Copyright (c) Kitware, Inc.
 ##  All rights reserved.
@@ -9,9 +8,9 @@
 ##  PURPOSE.  See the above copyright notice for more information.
 ##============================================================================
 
-set(deprecated_headers
+set(headers
   ResolveFieldTypeAndExecute.h
   ResolveFieldTypeAndMap.h
 )
 
-vtkm_declare_headers(${deprecated_headers})
+vtkm_declare_headers(${headers})

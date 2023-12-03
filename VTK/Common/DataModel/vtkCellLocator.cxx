@@ -27,7 +27,6 @@
 #include <array>
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkCellLocator);
 
@@ -412,7 +411,7 @@ vtkIdType vtkCellLocator::FindClosestPointWithinRadius(double x[3], double radiu
 
         // evaluate the position to find the closest point
         tmpInside = cell->EvaluatePosition(x, point, subId, pcoords, dist2, weights.data());
-        if (tmpInside != -1 && dist2 < minDist2)
+        if (dist2 < minDist2)
         {
           inside = tmpInside;
           closestCell = cellId;
@@ -530,7 +529,7 @@ vtkIdType vtkCellLocator::FindClosestPointWithinRadius(double x[3], double radiu
               // evaluate the position to find the closest point
               tmpInside = cell->EvaluatePosition(x, point, subId, pcoords, dist2, weights.data());
 
-              if (tmpInside != -1 && dist2 < minDist2)
+              if (dist2 < minDist2)
               {
                 inside = tmpInside;
                 closestCell = cellId;
@@ -1466,4 +1465,3 @@ void vtkCellLocator::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "H: " << this->H[0] << " " << this->H[1] << " " << this->H[2] << "\n";
   os << indent << "NumberOfDivisions: " << this->NumberOfDivisions << "\n";
 }
-VTK_ABI_NAMESPACE_END

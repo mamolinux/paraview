@@ -17,9 +17,7 @@
 #include "vtkObjectFactory.h"
 #include "vtkViewport.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 void vtkMapper2D::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

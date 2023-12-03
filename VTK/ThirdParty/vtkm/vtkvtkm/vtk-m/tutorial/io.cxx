@@ -16,7 +16,8 @@
 
 int main(int argc, char** argv)
 {
-  vtkm::cont::Initialize(argc, argv);
+  auto opts = vtkm::cont::InitializeOptions::DefaultAnyDevice;
+  vtkm::cont::InitializeResult config = vtkm::cont::Initialize(argc, argv, opts);
 
   const char* input = "data/kitchen.vtk";
   vtkm::io::VTKDataSetReader reader(input);

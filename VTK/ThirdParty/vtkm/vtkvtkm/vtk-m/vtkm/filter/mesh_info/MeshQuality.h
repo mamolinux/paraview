@@ -34,7 +34,7 @@ namespace mesh_info
 enum struct CellMetric
 {
   Area,
-  AspectGamma,
+  AspectGama,
   AspectRatio,
   Condition,
   DiagonalRatio,

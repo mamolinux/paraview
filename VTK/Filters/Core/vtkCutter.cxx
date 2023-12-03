@@ -50,8 +50,7 @@
 #include <algorithm>
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
-vtkObjectFactoryNewMacro(vtkCutter);
+vtkStandardNewMacro(vtkCutter);
 vtkCxxSetObjectMacro(vtkCutter, CutFunction, vtkImplicitFunction);
 vtkCxxSetObjectMacro(vtkCutter, Locator, vtkIncrementalPointLocator);
 
@@ -69,13 +68,9 @@ vtkCutter::vtkCutter(vtkImplicitFunction* cf)
   this->OutputPointsPrecision = DEFAULT_PRECISION;
 
   this->SynchronizedTemplates3D = vtkSynchronizedTemplates3D::New();
-  this->SynchronizedTemplates3D->SetContainerAlgorithm(this);
   this->SynchronizedTemplatesCutter3D = vtkSynchronizedTemplatesCutter3D::New();
-  this->SynchronizedTemplatesCutter3D->SetContainerAlgorithm(this);
   this->GridSynchronizedTemplates = vtkGridSynchronizedTemplates3D::New();
-  this->GridSynchronizedTemplates->SetContainerAlgorithm(this);
   this->RectilinearSynchronizedTemplates = vtkRectilinearSynchronizedTemplates::New();
-  this->RectilinearSynchronizedTemplates->SetContainerAlgorithm(this);
 }
 
 //------------------------------------------------------------------------------
@@ -493,7 +488,7 @@ void vtkCutter::DataSetCutter(vtkDataSet* input, vtkPolyData* output)
   vtkCellData *inCD = input->GetCellData(), *outCD = output->GetCellData();
   vtkIdList* cellIds;
   vtkIdType numContours = this->ContourValues->GetNumberOfContours();
-  bool abortExecute = false;
+  int abortExecute = 0;
 
   cellScalars = vtkDoubleArray::New();
 
@@ -598,7 +593,7 @@ void vtkCutter::DataSetCutter(vtkDataSet* input, vtkPolyData* output)
         {
           vtkDebugMacro(<< "Cutting #" << cut);
           this->UpdateProgress(static_cast<double>(cut) / numCuts);
-          abortExecute = this->CheckAbort();
+          abortExecute = this->GetAbortExecute();
         }
 
         input->GetCell(cellId, cell);
@@ -654,7 +649,7 @@ void vtkCutter::DataSetCutter(vtkDataSet* input, vtkPolyData* output)
         {
           vtkDebugMacro(<< "Cutting #" << cellId);
           this->UpdateProgress(static_cast<double>(cellId) / numCells);
-          abortExecute = this->CheckAbort();
+          abortExecute = this->GetAbortExecute();
         }
 
         // I assume that "GetCellType" is fast.
@@ -749,7 +744,7 @@ void vtkCutter::UnstructuredGridCutter(vtkDataSet* input, vtkPolyData* output)
   double* contourValuesEnd = contourValues + numContours;
   double* contourIter;
 
-  bool abortExecute = false;
+  int abortExecute = 0;
 
   double range[2];
 
@@ -859,7 +854,7 @@ void vtkCutter::UnstructuredGridCutter(vtkDataSet* input, vtkPolyData* output)
         {
           vtkDebugMacro(<< "Cutting #" << cut);
           this->UpdateProgress(static_cast<double>(cut) / numCuts);
-          abortExecute = this->CheckAbort();
+          abortExecute = this->GetAbortExecute();
         }
 
         pointIdList = cellIter->GetPointIds();
@@ -940,7 +935,7 @@ void vtkCutter::UnstructuredGridCutter(vtkDataSet* input, vtkPolyData* output)
         {
           vtkDebugMacro(<< "Cutting #" << cellId);
           this->UpdateProgress(static_cast<double>(cellId) / numCuts);
-          abortExecute = this->CheckAbort();
+          abortExecute = this->GetAbortExecute();
         }
 
         // Just fetch the cell type -- least expensive.
@@ -1089,4 +1084,3 @@ void vtkCutter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Precision of the output points: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

@@ -35,4 +35,3 @@ vtk_module_add_module(VTK::FiltersParallelDIY2
   CLASSES ${classes}
   SOURCES ${vtk_object_factory_source} vtkDIYKdTreeUtilities.cxx
   PRIVATE_HEADERS ${vtk_object_factory_header} vtkDIYKdTreeUtilities.h)
-vtk_add_test_mangling(VTK::FiltersParallelDIY2)

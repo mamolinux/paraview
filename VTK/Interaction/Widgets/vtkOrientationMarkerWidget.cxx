@@ -28,7 +28,6 @@
 #include "vtkRenderWindowInteractor.h"
 #include "vtkRenderer.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOrientationMarkerWidget);
 
 vtkCxxSetObjectMacro(vtkOrientationMarkerWidget, OrientationMarker, vtkProp);
@@ -548,7 +547,7 @@ void vtkOrientationMarkerWidget::SetInteractive(vtkTypeBool interact)
       this->Interactor->RemoveObserver(this->EventCallbackCommand);
     }
     this->Interactive = interact;
-    this->Modified();
+    this->Interactor->Render();
   }
   else
   {
@@ -977,7 +976,10 @@ void vtkOrientationMarkerWidget::ResizeBottomLeft(int X, int Y)
 void vtkOrientationMarkerWidget::SetOutlineColor(double r, double g, double b)
 {
   this->OutlineActor->GetProperty()->SetColor(r, g, b);
-  this->Modified();
+  if (this->Interactor)
+  {
+    this->Interactor->Render();
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -1154,4 +1156,3 @@ void vtkOrientationMarkerWidget::ResizeToFitSizeConstraints()
     this->UpdateOutline();
   }
 }
-VTK_ABI_NAMESPACE_END

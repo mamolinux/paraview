@@ -24,7 +24,6 @@
 #include "vtkFiltersStatisticsModule.h" // For export macro
 #include "vtkKMeansDistanceFunctor.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkFunctionParser;
 class vtkDoubleArray;
 
@@ -74,5 +73,4 @@ private:
   void operator=(const vtkKMeansDistanceFunctorCalculator&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkKMeansDistanceFunctorCalculator_h

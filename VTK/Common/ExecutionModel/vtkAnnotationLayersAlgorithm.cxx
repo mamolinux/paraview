@@ -21,7 +21,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAnnotationLayersAlgorithm);
 
 //------------------------------------------------------------------------------
@@ -128,4 +127,3 @@ int vtkAnnotationLayersAlgorithm::RequestData(vtkInformation* vtkNotUsed(request
 {
   return 0;
 }
-VTK_ABI_NAMESPACE_END

@@ -47,7 +47,6 @@
 #include <QTextDocument>
 #include <QTextStream>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQtLabelRenderStrategy);
 
 bool operator<(const vtkQtLabelMapEntry& a, const vtkQtLabelMapEntry& other)
@@ -549,4 +548,3 @@ void vtkQtLabelRenderStrategy::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

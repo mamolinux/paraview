@@ -24,7 +24,6 @@
 #include <iostream>
 #include <numeric>
 
-VTK_ABI_NAMESPACE_BEGIN
 constexpr int MAX_NCOMPS = 4;
 constexpr double DEFAULT_ERROR = 1000.;
 using max_ncomps_array_t = std::array<int, MAX_NCOMPS>;
@@ -212,7 +211,7 @@ void vtkImageDifference::ThreadedRequestData(vtkInformation* vtkNotUsed(request)
   // results in max_ncomps_array_t.
   // nComp is not taken into account with std::copy and std::accumulate
   // as it is simplifying the code and because non-considered-component
-  // threshold value is always zero.
+  // treshold value is always zero.
   int nComp = inData[0][0]->GetNumberOfScalarComponents();
   int input1NComp = inData[1][0]->GetNumberOfScalarComponents();
   int outputNComp = outData[0]->GetNumberOfScalarComponents();
@@ -569,4 +568,3 @@ void vtkImageDifference::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "AllowShift: " << this->AllowShift << "\n";
   os << indent << "Averaging: " << this->Averaging << "\n";
 }
-VTK_ABI_NAMESPACE_END

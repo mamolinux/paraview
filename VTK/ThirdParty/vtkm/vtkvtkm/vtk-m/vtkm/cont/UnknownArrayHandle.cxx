@@ -26,7 +26,6 @@
 
 #include <vtkm/cont/internal/ArrayCopyUnknown.h>
 
-#include <cstring>
 #include <sstream>
 
 namespace
@@ -95,17 +94,7 @@ bool UnknownAHComponentInfo::operator==(const UnknownAHComponentInfo& rhs)
   else
   {
     // Needs optimization based on platform. OSX cannot compare typeid across translation units?
-    bool typesEqual = (this->Type == rhs.Type);
-
-    // Could use optimization based on platform. OSX cannot compare typeid across translation
-    // units, so we have to also check the names. (Why doesn't the == operator above do that?)
-    // Are there other platforms that behave similarly?
-    if (!typesEqual)
-    {
-      typesEqual = (std::strcmp(this->Type.name(), rhs.Type.name()) == 0);
-    }
-
-    return typesEqual;
+    return this->Type == rhs.Type;
   }
 }
 
@@ -119,17 +108,7 @@ VTKM_CONT bool UnknownArrayHandle::IsValueTypeImpl(std::type_index type) const
   }
 
   // Needs optimization based on platform. OSX cannot compare typeid across translation units?
-  bool typesEqual = (this->Container->ValueType == type);
-
-  // Could use optimization based on platform. OSX cannot compare typeid across translation
-  // units, so we have to also check the names. (Why doesn't the == operator above do that?)
-  // Are there other platforms that behave similarly?
-  if (!typesEqual)
-  {
-    typesEqual = (std::strcmp(this->Container->ValueType.name(), type.name()) == 0);
-  }
-
-  return typesEqual;
+  return this->Container->ValueType == type;
 }
 
 VTKM_CONT bool UnknownArrayHandle::IsStorageTypeImpl(std::type_index type) const
@@ -140,17 +119,7 @@ VTKM_CONT bool UnknownArrayHandle::IsStorageTypeImpl(std::type_index type) const
   }
 
   // Needs optimization based on platform. OSX cannot compare typeid across translation units?
-  bool typesEqual = (this->Container->StorageType == type);
-
-  // Could use optimization based on platform. OSX cannot compare typeid across translation
-  // units, so we have to also check the names. (Why doesn't the == operator above do that?)
-  // Are there other platforms that behave similarly?
-  if (!typesEqual)
-  {
-    typesEqual = (std::strcmp(this->Container->StorageType.name(), type.name()) == 0);
-  }
-
-  return typesEqual;
+  return this->Container->StorageType == type;
 }
 
 VTKM_CONT bool UnknownArrayHandle::IsBaseComponentTypeImpl(
@@ -161,7 +130,7 @@ VTKM_CONT bool UnknownArrayHandle::IsBaseComponentTypeImpl(
     return false;
   }
 
-  // Note that detail::UnknownAHComponentInfo has a custom operator==
+  // Needs optimization based on platform. OSX cannot compare typeid across translation units?
   return this->Container->BaseComponentType == type;
 }
 

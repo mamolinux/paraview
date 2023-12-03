@@ -47,7 +47,6 @@
 #include "vtkCommonDataModelModule.h"   // For export macro
 #include "vtkStaticCellLinksTemplate.h" // For implementations
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkCellArray;
 
@@ -64,9 +63,13 @@ public:
   ///@}
 
   /**
-   * Build the link list array from the input dataset.
+   * Build the link list array. Satisfy the superclass API.
    */
-  void BuildLinks() override;
+  void BuildLinks(vtkDataSet* ds) override
+  {
+    this->Impl->SetSequentialProcessing(this->SequentialProcessing);
+    this->Impl->BuildLinks(ds);
+  }
 
   /**
    * Get the number of cells using the point specified by ptId.
@@ -101,11 +104,7 @@ public:
   /**
    * Make sure any previously created links are cleaned up.
    */
-  void Initialize() override
-  {
-    this->Impl->Initialize();
-    this->Modified();
-  }
+  void Initialize() override { this->Impl->Initialize(); }
 
   /**
    * Reclaim any unused memory.
@@ -131,7 +130,7 @@ public:
    * Standard DeepCopy method.  Since this object contains no reference
    * to other objects, there is no ShallowCopy.
    */
-  void DeepCopy(vtkAbstractCellLinks* src) override;
+  void DeepCopy(vtkAbstractCellLinks* src) override { this->Impl->DeepCopy(src); }
 
 protected:
   vtkStaticCellLinks();
@@ -144,5 +143,4 @@ private:
   void operator=(const vtkStaticCellLinks&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

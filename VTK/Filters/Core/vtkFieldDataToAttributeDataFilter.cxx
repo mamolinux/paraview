@@ -23,7 +23,6 @@
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFieldDataToAttributeDataFilter);
 
 // Instantiate object with no input and no defined output.
@@ -171,36 +170,15 @@ int vtkFieldDataToAttributeDataFilter::RequestData(vtkInformation* vtkNotUsed(re
 
   this->ConstructScalars(num, fd, attr, this->ScalarComponentRange, this->ScalarArrays,
     this->ScalarArrayComponents, this->ScalarNormalize, this->NumberOfScalarComponents);
-
-  // Skip step if CheckAbort returns true
-  if (!this->CheckAbort())
-  {
-    this->ConstructVectors(num, fd, attr, this->VectorComponentRange, this->VectorArrays,
-      this->VectorArrayComponents, this->VectorNormalize);
-  }
-
-  if (!this->CheckAbort())
-  {
-    this->ConstructTensors(num, fd, attr, this->TensorComponentRange, this->TensorArrays,
-      this->TensorArrayComponents, this->TensorNormalize);
-  }
-
-  if (!this->CheckAbort())
-  {
-    this->ConstructTCoords(num, fd, attr, this->TCoordComponentRange, this->TCoordArrays,
-      this->TCoordArrayComponents, this->TCoordNormalize, this->NumberOfTCoordComponents);
-  }
-
-  if (!this->CheckAbort())
-  {
-    this->ConstructNormals(num, fd, attr, this->NormalComponentRange, this->NormalArrays,
-      this->NormalArrayComponents, this->NormalNormalize);
-  }
-
-  if (!this->CheckAbort())
-  {
-    this->ConstructFieldData(num, attr);
-  }
+  this->ConstructVectors(num, fd, attr, this->VectorComponentRange, this->VectorArrays,
+    this->VectorArrayComponents, this->VectorNormalize);
+  this->ConstructTensors(num, fd, attr, this->TensorComponentRange, this->TensorArrays,
+    this->TensorArrayComponents, this->TensorNormalize);
+  this->ConstructTCoords(num, fd, attr, this->TCoordComponentRange, this->TCoordArrays,
+    this->TCoordArrayComponents, this->TCoordNormalize, this->NumberOfTCoordComponents);
+  this->ConstructNormals(num, fd, attr, this->NormalComponentRange, this->NormalArrays,
+    this->NormalArrayComponents, this->NormalNormalize);
+  this->ConstructFieldData(num, attr);
 
   return 1;
 }
@@ -1169,4 +1147,3 @@ int vtkFieldDataToAttributeDataFilter::RequestUpdateExtent(vtkInformation* vtkNo
     outInfo->Get(vtkStreamingDemandDrivenPipeline::EXACT_EXTENT()));
   return 1;
 }
-VTK_ABI_NAMESPACE_END

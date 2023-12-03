@@ -29,7 +29,6 @@
 #include "vtkRenderer.h"
 #include "vtkTexture.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadricLODActor);
 
 //------------------------------------------------------------------------------
@@ -133,10 +132,6 @@ void vtkQuadricLODActor::Render(vtkRenderer* ren, vtkMapper* vtkNotUsed(m))
         break;
       }
     }
-
-    // TODO: When the 'TestQuadricLODActor' test gets here frameRate=15.0
-    // and dim=40.  This causes vtkQuadricClustering::AddTriangle()'s computations
-    // to overflow.  If you set dim=35 there's no overflow, if you set it to 36 there is.
 
     // Construct the LOD
     vtkPolyData* pd = vtkPolyData::SafeDownCast(this->Mapper->GetInput());
@@ -370,4 +365,3 @@ void vtkQuadricLODActor::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)\n";
   }
 }
-VTK_ABI_NAMESPACE_END

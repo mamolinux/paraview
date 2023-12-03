@@ -33,7 +33,6 @@
 
 #include "vtkHyperTreeGridNonOrientedCursor.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageDataToHyperTreeGrid);
 
 //------------------------------------------------------------------------------
@@ -145,10 +144,6 @@ int vtkImageDataToHyperTreeGrid::RequestData(vtkInformation* vtkNotUsed(request)
   vtkNew<vtkHyperTreeGridNonOrientedCursor> cursor;
   for (vtkIdType itree = 0; itree < nbTrees; ++itree)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     vtkIdType index = itree;
 
     unsigned int i, j, k;
@@ -272,4 +267,3 @@ int vtkImageDataToHyperTreeGrid::FillInputPortInformation(
   info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkImageData");
   return 1;
 }
-VTK_ABI_NAMESPACE_END

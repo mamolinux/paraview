@@ -44,11 +44,15 @@ class TestDataEncoder(Testing.vtkTest):
         inputArray = array.array('B', base64String)
         outputBuffer = bytearray(len(inputArray))
 
+        utils = None
         try:
-            utils = vtk.vtkBase64Utilities()
+            utils = vtk.vtkIOCore.vtkBase64Utilities()
         except:
-            print('Unable to import required vtk.vtkBase64Utilities')
-            raise Exception("TestDataEncoder failed.")
+            try:
+                utils = vtkIOCore.vtkBase64Utilities()
+            except:
+                print('Unable to import required vtkIOCore.vtkBase64Utilities')
+                return
 
         actualLength = utils.DecodeSafely(inputArray, len(inputArray), outputBuffer, len(outputBuffer))
         outputArray = bytearray(actualLength)

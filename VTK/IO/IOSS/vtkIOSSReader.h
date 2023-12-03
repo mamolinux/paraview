@@ -177,7 +177,6 @@
 
 #include <map> // for std::map
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkDataAssembly;
 class vtkMultiProcessController;
@@ -229,7 +228,7 @@ public:
    * By default, this property is off.
    * Example: DENSITY_1, DENSITY_2, DENSITY_3, DENSITY_4
    * If the property is true, those fields will be parsed as a 4-component vtkDataArray
-   * named DENSITY.
+   * named DESNITY.
    * When turned off, DENSITY_1, DENSITY_2, DENSITY_3, DENSITY_4 fields will be parsed as 4
    * vtkDataArrays with 1 component each.
    */
@@ -632,5 +631,4 @@ private:
   static vtkInformationIntegerKey* ENTITY_TYPE();
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

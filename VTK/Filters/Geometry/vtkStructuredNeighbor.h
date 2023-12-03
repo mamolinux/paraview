@@ -23,7 +23,6 @@
 #include "vtkFiltersGeometryModule.h" // For export macro
 #include "vtkObject.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSGEOMETRY_EXPORT vtkStructuredNeighbor
 {
 public:
@@ -75,7 +74,7 @@ public:
   vtkStructuredNeighbor(const int NeiID, int overlap[6]);
 
   /**
-   * Custom constructor. Constructs a neighbor with the prescribed neighbor
+   * Custom constructor. Constructs a neighbor with the prescribed neigbhor
    * grid/block ID, overlap extent, and orientation
    */
   vtkStructuredNeighbor(const int NeiID, int overlap[6], int orient[3]);
@@ -125,6 +124,5 @@ public:
   ///@}
 };
 
-VTK_ABI_NAMESPACE_END
 #endif /* vtkStructuredNeighbor_h */
 // VTK-HeaderTest-Exclude: vtkStructuredNeighbor.h

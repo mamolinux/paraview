@@ -9,7 +9,7 @@
       "type": "pose"
     },
     {
-      "name": "handposegrip",
+      "name": "handposehandgrip",
       "type": "pose"
     },
     {
@@ -41,11 +41,23 @@
       "type": "boolean"
     },
     {
+      "name": "squeezeforce",
+      "type": "float"
+    },
+    {
       "name": "startelevation",
       "type": "boolean"
     },
     {
       "name": "startmovement",
+      "type": "boolean"
+    },
+    {
+      "name": "thickcropdirection",
+      "type": "vector2"
+    },
+    {
+      "name": "thickcropstart",
       "type": "boolean"
     },
     {
@@ -69,10 +81,6 @@
     {
       "binding_url": "vtk_openxr_binding_knuckles.json",
       "controller_type": "knuckles"
-    },
-    {
-      "binding_url": "vtk_openxr_binding_microsoft_hand_interaction.json",
-      "controller_type": "microsoft_hand_interaction"
     }
   ],
   "action_sets": [
@@ -87,7 +95,7 @@
       "elevation": "Elevation",
       "forwardthickcrop": "Move Thick Crop Forward",
       "handpose": "Hand Pose",
-      "handposegrip": "Hand Pose Grip",
+      "handposehandgrip": "Hand Pose Hand Grip",
       "haptic": "Haptic Vibration",
       "leftgripaction": "Left Grip Action",
       "movement": "Trackpad Movement",
@@ -96,8 +104,11 @@
       "rightgripaction": "Right Grip Action",
       "showmenu": "Show Menu",
       "shownavigationpanel": "Show Navigation Panel",
+      "squeezeforce": "Squeeze Force",
       "startelevation": "Start Elevation",
       "startmovement": "Start Movement",
+      "thickcropdirection": "Thick Crop Direction",
+      "thickcropstart": "Start Thick Crop Movement",
       "triggeraction": "Trigger Action",
       "language_tag": "en_US"
     }

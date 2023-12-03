@@ -42,7 +42,6 @@
 
 #include <string> // for std::string.
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkMultiPieceDataSet;
 class vtkMultiProcessController;
@@ -123,7 +122,6 @@ private:
   vtkTimeStamp PlotFileNameMTime;
   vtkTimeStamp MetaDataMTime;
   std::string ParticleType;
-  double dataTimeStep;
   vtkNew<vtkDataArraySelection> PointDataArraySelection;
 
   class AMReXParticleHeader;
@@ -131,5 +129,4 @@ private:
   friend class AMReXParticleHeader;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

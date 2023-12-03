@@ -29,7 +29,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageMarchingCubes);
 
 //------------------------------------------------------------------------------
@@ -187,7 +186,7 @@ int vtkImageMarchingCubes::RequestData(vtkInformation* vtkNotUsed(request),
   // Loop through the chunks running marching cubes on each one
   int zMin = extent[4];
   int zMax = extent[5];
-  for (int chunkMin = zMin, chunkMax; chunkMin < zMax && !this->CheckAbort(); chunkMin = chunkMax)
+  for (int chunkMin = zMin, chunkMax; chunkMin < zMax; chunkMin = chunkMax)
   {
     // Get the chunk from the input
     chunkMax = chunkMin + this->NumberOfSlicesPerChunk;
@@ -217,7 +216,7 @@ int vtkImageMarchingCubes::RequestData(vtkInformation* vtkNotUsed(request),
     inputExec->Update();
 
     this->March(inData, chunkMin, chunkMax, numContours, values);
-    if (!this->GetAbortOutput())
+    if (!this->AbortExecute)
     {
       this->UpdateProgress(static_cast<double>(chunkMax - zMin) / (zMax - zMin));
     }
@@ -543,7 +542,7 @@ void vtkImageMarchingCubesHandleCube(vtkImageMarchingCubes* self, int cellX, int
     {
       cubeIndex += 128;
     }
-    // Make sure we have triangles
+    // Make sure we have trianlges
     if (cubeIndex != 0 && cubeIndex != 255)
     {
       // Get edges.
@@ -604,7 +603,7 @@ void vtkImageMarchingCubesMarch(vtkImageMarchingCubes* self, vtkImageData* inDat
     {
       if (!(count % target))
       {
-        if (self->CheckAbort())
+        if (self->GetAbortExecute())
         {
           return;
         }
@@ -807,4 +806,3 @@ void vtkImageMarchingCubes::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "InputMemoryLimit: " << this->InputMemoryLimit << "K bytes\n";
 }
-VTK_ABI_NAMESPACE_END

@@ -38,7 +38,6 @@
 
 #include "vtkStdString.h" // Used for ivars.
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 class vtkPoints;
 class vtkRectilinearGrid;
@@ -308,5 +307,4 @@ private:
   void operator=(const vtkNetCDFCFReader&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkNetCDFCFReader_h

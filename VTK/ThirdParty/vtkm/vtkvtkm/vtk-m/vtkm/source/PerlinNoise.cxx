@@ -11,7 +11,7 @@
 #include <random>
 
 #include <vtkm/VectorAnalysis.h>
-#include <vtkm/filter/NewFilterField.h>
+#include <vtkm/filter/FilterField.h>
 #include <vtkm/source/PerlinNoise.h>
 #include <vtkm/worklet/WorkletMapTopology.h>
 
@@ -124,7 +124,7 @@ struct PerlinNoiseWorklet : public vtkm::worklet::WorkletVisitPointsWithCells
   vtkm::Id Repeat;
 };
 
-class PerlinNoiseField : public vtkm::filter::NewFilterField
+class PerlinNoiseField : public vtkm::filter::FilterField<PerlinNoiseField>
 {
 public:
   VTKM_CONT PerlinNoiseField(vtkm::IdComponent tableSize, vtkm::Id seed)
@@ -135,16 +135,22 @@ public:
     this->SetUseCoordinateSystemAsField(true);
   }
 
-private:
-  VTKM_CONT vtkm::cont::DataSet DoExecute(const vtkm::cont::DataSet& input) override
+  template <typename FieldType, typename DerivedPolicy>
+  VTKM_CONT vtkm::cont::DataSet DoExecute(
+    const vtkm::cont::DataSet& input,
+    const FieldType& vtkmNotUsed(field),
+    const vtkm::filter::FieldMetadata& fieldMetadata,
+    vtkm::filter::PolicyBase<DerivedPolicy> vtkmNotUsed(policy))
   {
     vtkm::cont::ArrayHandle<vtkm::FloatDefault> noise;
     PerlinNoiseWorklet worklet{ this->TableSize };
     this->Invoke(
       worklet, input.GetCellSet(), input.GetCoordinateSystem(), this->Permutations, noise);
-    return this->CreateResultFieldPoint(input, this->GetOutputFieldName(), noise);
+
+    return vtkm::filter::CreateResult(input, noise, this->GetOutputFieldName(), fieldMetadata);
   }
 
+private:
   VTKM_CONT void GeneratePermutations()
   {
     std::mt19937_64 rng;
@@ -200,7 +206,7 @@ PerlinNoise::PerlinNoise(vtkm::Id3 dims, vtkm::Vec3f origin, vtkm::IdComponent s
 {
 }
 
-vtkm::cont::DataSet PerlinNoise::DoExecute() const
+vtkm::cont::DataSet PerlinNoise::Execute() const
 {
   VTKM_LOG_SCOPE_FUNCTION(vtkm::cont::LogLevel::Perf);
 

@@ -35,7 +35,6 @@
 #include <deque>     // for inline impl
 #include <iostream>  // for inline impl
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONDATAMODEL_EXPORT vtkPixelExtent
 {
 public:
@@ -267,7 +266,7 @@ public:
 
   /**
    * Merge compatible extents in the list. Extents are compatible
-   * if they are directly adjacent and have the same extent along
+   * if they are directly adjacent nad have the same extent along
    * the adjacent edge.
    */
   static void Merge(std::deque<vtkPixelExtent>& exts);
@@ -633,6 +632,5 @@ inline bool operator<(const vtkPixelExtent& l, const vtkPixelExtent& r)
   return l.Size() < r.Size();
 }
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkPixelExtent.h

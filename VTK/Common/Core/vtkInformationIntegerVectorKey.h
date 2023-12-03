@@ -28,7 +28,6 @@
 
 #include "vtkCommonInformationKeyManager.h" // Manage instances of this type.
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkInformationIntegerVectorKey : public vtkInformationKey
 {
 public:
@@ -91,5 +90,4 @@ private:
   void operator=(const vtkInformationIntegerVectorKey&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -41,7 +41,6 @@
 
 #include <set>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkConvertSelectionDomain);
 //------------------------------------------------------------------------------
 vtkConvertSelectionDomain::vtkConvertSelectionDomain()
@@ -360,4 +359,3 @@ void vtkConvertSelectionDomain::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

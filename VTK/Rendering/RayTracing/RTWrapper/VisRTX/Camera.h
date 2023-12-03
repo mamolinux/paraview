@@ -10,7 +10,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Camera : public Object
     {
         friend class Renderer;
@@ -114,5 +113,4 @@ VTK_ABI_NAMESPACE_BEGIN
     private:
         VisRTX::Camera* camera = nullptr;
     };
-VTK_ABI_NAMESPACE_END
 }

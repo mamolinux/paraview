@@ -22,7 +22,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkUnsignedCharArray.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBooleanTexture);
 
 vtkBooleanTexture::vtkBooleanTexture()
@@ -169,4 +168,3 @@ void vtkBooleanTexture::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "In/On: (" << this->InOn[0] << "," << this->InOn[1] << ")\n";
   os << indent << "Out/On: (" << this->OutOn[0] << "," << this->OutOn[1] << ")\n";
 }
-VTK_ABI_NAMESPACE_END

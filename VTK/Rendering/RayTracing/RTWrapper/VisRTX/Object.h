@@ -13,7 +13,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Data;
 
     class Object
@@ -363,5 +362,4 @@ VTK_ABI_NAMESPACE_BEGIN
 
         RTWDataType dataType;
     };
-VTK_ABI_NAMESPACE_END
 }

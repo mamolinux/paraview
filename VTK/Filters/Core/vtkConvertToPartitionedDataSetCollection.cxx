@@ -32,7 +32,6 @@
 #include <functional>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkConvertToPartitionedDataSetCollection);
 //----------------------------------------------------------------------------
 vtkConvertToPartitionedDataSetCollection::vtkConvertToPartitionedDataSetCollection() = default;
@@ -57,20 +56,17 @@ int vtkConvertToPartitionedDataSetCollection::RequestData(
   if (auto pdc = vtkPartitionedDataSetCollection::SafeDownCast(inputDO))
   {
     // nothing to do, input is already a vtkPartitionedDataSetCollection.
-    output->CompositeShallowCopy(pdc);
-    this->CheckAbort();
+    output->ShallowCopy(pdc);
     return 1;
   }
   else if (auto pd = vtkPartitionedDataSet::SafeDownCast(inputDO))
   {
     output->SetPartitionedDataSet(0, pd);
-    this->CheckAbort();
     return 1;
   }
   else if (vtkCompositeDataSet::SafeDownCast(inputDO) == nullptr)
   {
     output->SetPartition(0, 0, inputDO);
-    this->CheckAbort();
     return 1;
   }
 
@@ -78,7 +74,6 @@ int vtkConvertToPartitionedDataSetCollection::RequestData(
   if (vtkDataAssemblyUtilities::GenerateHierarchy(
         vtkCompositeDataSet::SafeDownCast(inputDO), assembly, output))
   {
-    this->CheckAbort();
     return 1;
   }
 
@@ -91,4 +86,3 @@ void vtkConvertToPartitionedDataSetCollection::PrintSelf(ostream& os, vtkIndent 
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

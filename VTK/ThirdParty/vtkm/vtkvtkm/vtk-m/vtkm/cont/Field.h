@@ -34,18 +34,13 @@ public:
   enum struct Association
   {
     Any,
-    WholeDataSet,
+    WholeMesh,
     Points,
     Cells,
-    Partitions,
-    Global,
     ANY VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::Any.") = Any,
-    WHOLE_MESH VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::WholeDataSet.") =
-      WholeDataSet,
+    WHOLE_MESH VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::WholeMesh.") = WholeMesh,
     POINTS VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::Points.") = Points,
-    CELL_SET VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::Cells.") = Cells,
-    WholeMesh VTKM_DEPRECATED(1.9, "Use vtkm::cont::Field::Association::WholeDataSet.") =
-      WholeDataSet
+    CELL_SET VTKM_DEPRECATED(1.8, "Use vtkm::cont::Field::Association::Cells.") = Cells
   };
 
   VTKM_CONT
@@ -70,27 +65,9 @@ public:
   VTKM_CONT Field& operator=(const vtkm::cont::Field& src);
   VTKM_CONT Field& operator=(vtkm::cont::Field&& src) noexcept;
 
-  VTKM_CONT bool IsCellField() const { return this->FieldAssociation == Association::Cells; }
-  VTKM_CONT bool IsPointField() const { return this->FieldAssociation == Association::Points; }
-  VTKM_CONT bool IsWholeDataSetField() const
-  {
-    return this->FieldAssociation == Association::WholeDataSet;
-  }
-  VTKM_CONT bool IsPartitionsField() const
-  {
-    return this->FieldAssociation == Association::Partitions;
-  }
-  VTKM_CONT bool IsGlobalField() const { return this->FieldAssociation == Association::Global; }
-
-  VTKM_DEPRECATED(1.9, "Use IsCellField.")
-  VTKM_CONT bool IsFieldCell() const { return this->IsCellField(); }
-  VTKM_DEPRECATED(1.9, "Use IsPointField.")
-  VTKM_CONT bool IsFieldPoint() const { return this->IsPointField(); }
-  VTKM_DEPRECATED(1.9, "Use IsWholeDataSetField. Note that meaning of `Global` has changed!")
-  VTKM_CONT bool IsFieldGlobal() const
-  {
-    return this->FieldAssociation == Association::WholeDataSet;
-  }
+  VTKM_CONT bool IsFieldCell() const { return this->FieldAssociation == Association::Cells; }
+  VTKM_CONT bool IsFieldPoint() const { return this->FieldAssociation == Association::Points; }
+  VTKM_CONT bool IsFieldGlobal() const { return this->FieldAssociation == Association::WholeMesh; }
 
   /// Returns true if the array of the field has a value type that matches something in
   /// `VTKM_FIELD_TYPE_LIST` and a storage that matches something in `VTKM_FIELD_STORAGE_LIST`.

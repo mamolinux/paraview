@@ -31,9 +31,7 @@ PURPOSE.  See the above copyright notice for more information.
 
 #import <sstream>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCocoaRenderWindow);
-VTK_ABI_NAMESPACE_END
 
 //----------------------------------------------------------------------------
 // This is a private class and an implementation detail, do not use it.
@@ -201,7 +199,6 @@ VTK_ABI_NAMESPACE_END
 
 @end
 
-VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 vtkCocoaRenderWindow::vtkCocoaRenderWindow()
 {
@@ -739,12 +736,12 @@ void vtkCocoaRenderWindow::CreateAWindow()
     }
     else
     {
-      if ((this->Size[0] == 0) && (this->Size[1] == 0))
+      if ((this->Size[0] + this->Size[1]) == 0)
       {
         this->Size[0] = 300;
         this->Size[1] = 300;
       }
-      if ((this->Position[0] == 0) && (this->Position[1] == 0))
+      if ((this->Position[0] + this->Position[1]) == 0)
       {
         this->Position[0] = 50;
         this->Position[1] = 50;
@@ -1049,7 +1046,10 @@ void vtkCocoaRenderWindow::CreateGLContext()
 // Initialize the rendering process.
 void vtkCocoaRenderWindow::Start()
 {
-  this->Superclass::Start();
+  if (!this->Initialized)
+  {
+    this->Initialize();
+  }
 
   // make sure the hardware is up to date otherwise
   // the backing store may not match the current window
@@ -1079,8 +1079,7 @@ void vtkCocoaRenderWindow::Start()
     [context update];
   }
 
-  // set the current window
-  this->MakeCurrent();
+  this->Superclass::Start();
 }
 
 //----------------------------------------------------------------------------
@@ -1640,4 +1639,3 @@ void vtkCocoaRenderWindow::SetConnectContextToNSView(bool connect)
 {
   this->ConnectContextToNSView = connect;
 }
-VTK_ABI_NAMESPACE_END

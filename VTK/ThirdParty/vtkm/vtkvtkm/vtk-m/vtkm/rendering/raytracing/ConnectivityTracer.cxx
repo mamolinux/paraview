@@ -205,12 +205,12 @@ void ConnectivityTracer::SetVolumeData(const vtkm::cont::Field& scalarField,
   Coords = coords;
   MeshConnIsConstructed = false;
 
-  const bool isSupportedField = ScalarField.IsCellField() || ScalarField.IsPointField();
+  const bool isSupportedField = ScalarField.IsFieldCell() || ScalarField.IsFieldPoint();
   if (!isSupportedField)
   {
     throw vtkm::cont::ErrorBadValue("Field not accociated with cell set or points");
   }
-  FieldAssocPoints = ScalarField.IsPointField();
+  FieldAssocPoints = ScalarField.IsFieldPoint();
 
   this->Integrator = Volume;
 

@@ -64,7 +64,6 @@
 
 #define BUFFER_OFFSET(i) (reinterpret_cast<char*>(i))
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 void copyColors(std::vector<unsigned char>& newColors, unsigned char* colors, int nc)
@@ -1114,6 +1113,7 @@ void vtkOpenGLContextDevice2D::DrawPointSprites(
       cbo->Program->SetUniformi("texture1", tunit);
     }
 
+#ifdef GL_POINT_SPRITE
     // We can actually use point sprites here
     if (this->RenderWindow->IsPointSpriteBugPresent())
     {
@@ -1121,14 +1121,17 @@ void vtkOpenGLContextDevice2D::DrawPointSprites(
       glTexEnvi(GL_POINT_SPRITE, GL_COORD_REPLACE, GL_TRUE);
     }
     glPointParameteri(GL_POINT_SPRITE_COORD_ORIGIN, GL_LOWER_LEFT);
+#endif
 
     glDrawArrays(GL_POINTS, 0, n);
 
+#ifdef GL_POINT_SPRITE
     if (this->RenderWindow->IsPointSpriteBugPresent())
     {
       glTexEnvi(GL_POINT_SPRITE, GL_COORD_REPLACE, GL_FALSE);
       glDisable(GL_POINT_SPRITE);
     }
+#endif
 
     if (sprite)
     {
@@ -2899,4 +2902,3 @@ void vtkOpenGLContextDevice2D::TransformSize(float& dx, float& dy) const
   dx /= modelview[0];
   dy /= modelview[5];
 }
-VTK_ABI_NAMESPACE_END

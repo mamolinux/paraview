@@ -24,7 +24,6 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkShrinkPolyData);
 
 vtkShrinkPolyData::vtkShrinkPolyData(double sf)
@@ -46,7 +45,7 @@ struct ShrinkWorker
 
     int j, k;
     T center[3];
-    bool abortExecute = false;
+    int abortExecute = 0;
     vtkCellArray *newVerts, *newLines, *newPolys;
     vtkPointData* pd;
     vtkCellArray *inVerts, *inLines, *inPolys, *inStrips;
@@ -128,7 +127,7 @@ struct ShrinkWorker
         pointData->CopyData(pd, pts[j], outCount);
         outCount++;
       }
-      abortExecute = self->CheckAbort();
+      abortExecute = self->GetAbortExecute();
     }
     self->UpdateProgress(0.10);
 
@@ -162,7 +161,7 @@ struct ShrinkWorker
         newLines->InsertNextCell(2, newIds);
         outCount++;
       }
-      abortExecute = self->CheckAbort();
+      abortExecute = self->GetAbortExecute();
     }
     self->UpdateProgress(0.25);
 
@@ -196,7 +195,7 @@ struct ShrinkWorker
         pointData->CopyData(pd, pts[j], outCount);
         outCount++;
       }
-      abortExecute = self->CheckAbort();
+      abortExecute = self->GetAbortExecute();
     }
     self->UpdateProgress(0.75);
 
@@ -249,10 +248,10 @@ struct ShrinkWorker
         }
         newPolys->InsertNextCell(3, newIds);
       }
-      abortExecute = self->CheckAbort();
+      abortExecute = self->GetAbortExecute();
     }
 
-    assert(abortExecute || outCount == numNewPts);
+    assert(outCount == numNewPts);
 
     // Update self and release memory
     //
@@ -310,4 +309,3 @@ void vtkShrinkPolyData::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Shrink Factor: " << this->ShrinkFactor << "\n";
 }
-VTK_ABI_NAMESPACE_END

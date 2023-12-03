@@ -38,7 +38,6 @@
 #include "vtkCommonMathModule.h" // For export macro
 #include "vtkInitialValueProblemSolver.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONMATH_EXPORT vtkRungeKutta45 : public vtkInitialValueProblemSolver
 {
 public:
@@ -125,5 +124,4 @@ private:
   void operator=(const vtkRungeKutta45&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -28,7 +28,6 @@
 #include "vtkRenderPass.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLRenderWindow;
 
 class VTKRENDERINGOPENGL2_EXPORT vtkClearZPass : public vtkRenderPass
@@ -70,5 +69,4 @@ private:
   void operator=(const vtkClearZPass&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

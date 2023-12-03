@@ -12,15 +12,15 @@
 
 #include <vtkm/exec/FunctorBase.h>
 
-#include <vtkm/cont/DeviceAdapter.h>
+#include <vtkm/cont/serial/DeviceAdapterSerial.h>
+
 #include <vtkm/cont/ExecutionObjectBase.h>
-#include <vtkm/cont/TryExecute.h>
 
 #include <vtkm/cont/testing/Testing.h>
 
 #define EXPECTED_NUMBER 42
 
-namespace unittesttransportexecobject
+namespace
 {
 
 struct NotAnExecutionObject
@@ -65,10 +65,8 @@ struct TestKernel : public vtkm::exec::FunctorBase
 };
 
 template <typename Device>
-bool TryExecObjectTransport(Device device)
+void TryExecObjectTransport(Device)
 {
-  std::cout << "Trying ExecObject transport with " << device.GetName() << std::endl;
-
   TestExecutionObject contObject;
   contObject.Number = EXPECTED_NUMBER;
 
@@ -81,8 +79,6 @@ bool TryExecObjectTransport(Device device)
   kernel.Object = transport(contObject, nullptr, 1, 1, token);
 
   vtkm::cont::DeviceAdapterAlgorithm<Device>::Schedule(kernel, 1);
-
-  return true;
 }
 
 void TestExecObjectTransport()
@@ -102,14 +98,13 @@ void TestExecObjectTransport()
   VTKM_TEST_ASSERT(vtkm::cont::internal::HasPrepareForExecution<TestExecutionObject>::value,
                    "Bad query");
 
-  VTKM_TEST_ASSERT(
-    vtkm::cont::TryExecute([](auto device) { return TryExecObjectTransport(device); }));
+  std::cout << "Trying ExecObject transport with serial device." << std::endl;
+  TryExecObjectTransport(vtkm::cont::DeviceAdapterTagSerial());
 }
 
-} // namespace unittesttransportexecobject
+} // Anonymous namespace
 
 int UnitTestTransportExecObject(int argc, char* argv[])
 {
-  return vtkm::cont::testing::Testing::Run(
-    unittesttransportexecobject::TestExecObjectTransport, argc, argv);
+  return vtkm::cont::testing::Testing::Run(TestExecObjectTransport, argc, argv);
 }

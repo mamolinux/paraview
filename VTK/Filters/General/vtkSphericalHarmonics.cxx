@@ -28,7 +28,6 @@
 #include <array>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSphericalHarmonics);
 
 namespace
@@ -39,14 +38,11 @@ struct ComputeSH
   vtkIdType Width;
   vtkIdType Height;
   vtkFloatArray* Harmonics;
-  vtkSphericalHarmonics* Filter;
 
-  ComputeSH(
-    vtkIdType width, vtkIdType height, vtkFloatArray* outArray, vtkSphericalHarmonics* filter)
+  ComputeSH(vtkIdType width, vtkIdType height, vtkFloatArray* outArray)
     : Width(width)
     , Height(height)
     , Harmonics(outArray)
-    , Filter(filter)
   {
   }
 
@@ -60,13 +56,11 @@ struct ComputeSH
 
     vtkSMPThreadLocal<double> LocalWeight;
     vtkSMPThreadLocal<std::array<std::array<double, 9>, 3>> LocalHarmonics;
-    vtkSphericalHarmonics* Filter;
 
-    Impl(vtkIdType w, vtkIdType h, ArrayType* image, vtkSphericalHarmonics* filter)
+    Impl(vtkIdType w, vtkIdType h, ArrayType* image)
       : Image(image)
       , Width(w)
       , Height(h)
-      , Filter(filter)
     {
     }
 
@@ -84,18 +78,9 @@ struct ComputeSH
       const double solidAngle = 2.0 * vtkMath::Pi() * vtkMath::Pi() / (this->Width * this->Height);
       double& localWeight = this->LocalWeight.Local();
       auto& localHarmonics = this->LocalHarmonics.Local();
-      bool isFirst = vtkSMPTools::GetSingleThread();
 
       for (vtkIdType i = ybegin; i < yend; i++)
       {
-        if (isFirst)
-        {
-          this->Filter->CheckAbort();
-        }
-        if (this->Filter->GetAbortOutput())
-        {
-          break;
-        }
         double theta = ((i + 0.5) / static_cast<double>(this->Height)) * vtkMath::Pi();
         double ct = std::cos(theta);
         double st = std::sin(theta);
@@ -173,7 +158,7 @@ struct ComputeSH
   template <typename ArrayType>
   void operator()(ArrayType* image)
   {
-    Impl<ArrayType> functor(this->Width, this->Height, image, this->Filter);
+    Impl<ArrayType> functor(this->Width, this->Height, image);
     vtkSMPTools::For(0, this->Height, functor);
 
     for (vtkIdType i = 0; i < 3; i++)
@@ -210,7 +195,7 @@ int vtkSphericalHarmonics::RequestData(vtkInformation* vtkNotUsed(request),
   harmonics->SetNumberOfComponents(9);
   harmonics->SetNumberOfTuples(3);
 
-  ComputeSH worker(dimensions[0], dimensions[1], harmonics, this);
+  ComputeSH worker(dimensions[0], dimensions[1], harmonics);
 
   vtkDataArray* scalars = input->GetPointData()->GetScalars();
 
@@ -243,4 +228,3 @@ int vtkSphericalHarmonics::FillOutputPortInformation(int vtkNotUsed(port), vtkIn
   info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkTable");
   return 1;
 }
-VTK_ABI_NAMESPACE_END

@@ -43,7 +43,6 @@
 #include <set>
 #include <sstream>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXRenderWindowInteractor);
 
 template <int EventType>
@@ -236,7 +235,7 @@ void vtkXRenderWindowInteractor::ProcessEvents()
       minTv.tv_sec = std::min(tv.tv_sec, minTv.tv_sec);
       minTv.tv_usec = std::min(tv.tv_usec, minTv.tv_usec);
     }
-    else
+    while (XPending((*rwi)->DisplayId) != 0)
     {
       // If events are pending, dispatch them to the right RenderWindowInteractor
       XNextEvent((*rwi)->DisplayId, &event);
@@ -375,15 +374,9 @@ void vtkXRenderWindowInteractor::Finalize()
   if (this->OwnDisplay && this->DisplayId)
   {
     XCloseDisplay(this->DisplayId);
+    this->DisplayId = nullptr;
+    this->OwnDisplay = false;
   }
-
-  // disconnect from the display, even if we didn't own it
-  this->DisplayId = nullptr;
-  this->OwnDisplay = false;
-
-  // revert to uninitialized state
-  this->Initialized = false;
-  this->Enabled = false;
 }
 
 //------------------------------------------------------------------------------
@@ -979,4 +972,3 @@ void vtkXRenderWindowInteractor::GetMousePosition(int* x, int* y)
 // {
 //   vtkXRenderWindowInteractorCallback(w, client_data, event, ctd);
 // }
-VTK_ABI_NAMESPACE_END

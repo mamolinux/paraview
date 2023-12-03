@@ -35,7 +35,6 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGenericDataSetTessellator);
 
 vtkCxxSetObjectMacro(vtkGenericDataSetTessellator, Locator, vtkIncrementalPointLocator);
@@ -86,7 +85,7 @@ int vtkGenericDataSetTessellator::RequestData(vtkInformation* vtkNotUsed(request
   vtkCellData* outputCD = output->GetCellData();
   vtkGenericAdaptorCell* cell;
   vtkIdType numInserted = 0, numNew, i;
-  bool abortExecute = false;
+  int abortExecute = 0;
 
   // Copy original points and point data
   vtkPoints* newPts = vtkPoints::New();
@@ -175,7 +174,7 @@ int vtkGenericDataSetTessellator::RequestData(vtkInformation* vtkNotUsed(request
     if (!(count % updateCount))
     {
       this->UpdateProgress(static_cast<double>(count) / numCells);
-      abortExecute = this->CheckAbort();
+      abortExecute = this->GetAbortExecute();
     }
 
     cell = cellIt->GetCell();
@@ -282,4 +281,3 @@ vtkMTimeType vtkGenericDataSetTessellator::GetMTime()
   }
   return mTime;
 }
-VTK_ABI_NAMESPACE_END

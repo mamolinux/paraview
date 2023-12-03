@@ -27,7 +27,6 @@
 
 namespace tovtkm
 {
-VTK_ABI_NAMESPACE_BEGIN
 
 template <typename DataArrayType>
 vtkm::cont::Field Convert(DataArrayType* input, int association)
@@ -90,6 +89,5 @@ VTK_EXPORT_ARRAY_CONVERSION_TO_VTKM(vtkSOADataArrayTemplate)
 
 #endif // !defined(ArrayConverterExport_cxx)
 
-VTK_ABI_NAMESPACE_END
 } // tovtkm
 #endif

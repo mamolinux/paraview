@@ -21,7 +21,7 @@ VTKM_CONT vtkm::cont::DataSet ImageConnectivity::DoExecute(const vtkm::cont::Dat
 {
   const auto& field = this->GetFieldFromDataSet(input);
 
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorBadValue("Active field for ImageConnectivity must be a point field.");
   }

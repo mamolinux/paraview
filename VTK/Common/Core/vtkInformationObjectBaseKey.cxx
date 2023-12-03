@@ -17,7 +17,6 @@
 #include "vtkInformation.h" // For vtkErrorWithObjectMacro
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkInformationObjectBaseKey ::vtkInformationObjectBaseKey(
   const char* name, const char* location, const char* requiredClass)
   : vtkInformationKey(name, location)
@@ -72,4 +71,3 @@ void vtkInformationObjectBaseKey::Report(vtkInformation* info, vtkGarbageCollect
 {
   this->ReportAsObjectBase(info, collector);
 }
-VTK_ABI_NAMESPACE_END

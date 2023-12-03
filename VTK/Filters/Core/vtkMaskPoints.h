@@ -34,7 +34,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkMaskPoints : public vtkPolyDataAlgorithm
 {
 public:
@@ -218,5 +217,4 @@ private:
   void operator=(const vtkMaskPoints&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

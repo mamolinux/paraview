@@ -42,7 +42,6 @@
 #include <iterator>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkCurveRepresentation::vtkCurveRepresentation()
 {
   this->LastEventPosition[0] = VTK_DOUBLE_MAX;
@@ -571,7 +570,7 @@ void vtkCurveRepresentation::CreateDefaultProperties()
   this->SelectedLineProperty = vtkProperty::New();
   this->SelectedLineProperty->SetRepresentationToWireframe();
   this->SelectedLineProperty->SetAmbient(1.0);
-  this->SelectedLineProperty->SetColor(0.0, 1.0, 0.0);
+  this->SelectedLineProperty->SetAmbientColor(0.0, 1.0, 0.0);
   this->SelectedLineProperty->SetLineWidth(2.0);
 }
 
@@ -964,20 +963,6 @@ void vtkCurveRepresentation::SetLineColor(double r, double g, double b)
 }
 
 //------------------------------------------------------------------------------
-void vtkCurveRepresentation::SetInteractionColor(double r, double g, double b)
-{
-  this->SelectedHandleProperty->SetColor(r, g, b);
-  this->SelectedLineProperty->SetColor(r, g, b);
-}
-
-//------------------------------------------------------------------------------
-void vtkCurveRepresentation::SetForegroundColor(double r, double g, double b)
-{
-  this->HandleProperty->SetColor(r, g, b);
-  this->LineProperty->SetColor(r, g, b);
-}
-
-//------------------------------------------------------------------------------
 void vtkCurveRepresentation::GetActors(vtkPropCollection* pc)
 {
   if (!pc)
@@ -1037,4 +1022,3 @@ void vtkCurveRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Closed: " << (this->Closed ? "On" : "Off") << "\n";
   os << indent << "InteractionState: " << this->InteractionState << endl;
 }
-VTK_ABI_NAMESPACE_END

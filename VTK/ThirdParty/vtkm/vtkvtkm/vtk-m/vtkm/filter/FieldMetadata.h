@@ -19,7 +19,7 @@ namespace vtkm
 namespace filter
 {
 
-class VTKM_DEPRECATED(1.9) FieldMetadata
+class FieldMetadata
 {
 public:
   VTKM_CONT

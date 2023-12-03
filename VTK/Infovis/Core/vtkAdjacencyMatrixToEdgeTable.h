@@ -36,7 +36,6 @@
 #include "vtkInfovisCoreModule.h" // For export macro
 #include "vtkTableAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKINFOVISCORE_EXPORT vtkAdjacencyMatrixToEdgeTable : public vtkTableAlgorithm
 {
 public:
@@ -99,5 +98,4 @@ private:
   void operator=(const vtkAdjacencyMatrixToEdgeTable&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

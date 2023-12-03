@@ -36,7 +36,6 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkNonLinearCell.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkQuadraticEdge;
 class vtkQuad;
 class vtkDoubleArray;
@@ -140,5 +139,4 @@ inline int vtkQuadraticQuad::GetParametricCenter(double pcoords[3])
   return 0;
 }
 
-VTK_ABI_NAMESPACE_END
 #endif

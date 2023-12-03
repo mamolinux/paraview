@@ -35,7 +35,6 @@
 
 #include "vtkDataSetAttributes.h" // Needed for NUM_ATTRIBUTES
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 
 class VTKFILTERSCORE_EXPORT vtkMaskFields : public vtkDataSetAlgorithm
@@ -184,5 +183,4 @@ private:
   void operator=(const vtkMaskFields&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

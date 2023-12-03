@@ -24,7 +24,6 @@
 #include "vtkFiltersParallelModule.h" // For export macro
 #include "vtkPolyDataNormals.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSPARALLEL_EXPORT vtkPPolyDataNormals : public vtkPolyDataNormals
 {
 public:
@@ -58,5 +57,4 @@ private:
   void operator=(const vtkPPolyDataNormals&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

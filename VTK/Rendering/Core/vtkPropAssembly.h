@@ -47,7 +47,6 @@
 #include "vtkProp.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGCORE_EXPORT vtkPropAssembly : public vtkProp
 {
 public:
@@ -153,5 +152,4 @@ private:
   void operator=(const vtkPropAssembly&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

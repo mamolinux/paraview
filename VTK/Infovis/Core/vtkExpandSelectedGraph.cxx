@@ -43,7 +43,6 @@
 
 #define VTK_CREATE(type, name) vtkSmartPointer<type> name = vtkSmartPointer<type>::New()
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExpandSelectedGraph);
 
 vtkExpandSelectedGraph::vtkExpandSelectedGraph()
@@ -195,4 +194,3 @@ void vtkExpandSelectedGraph::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Domain: " << (this->Domain ? this->Domain : "(null)") << endl;
   os << indent << "UseDomain: " << (this->UseDomain ? "on" : "off") << endl;
 }
-VTK_ABI_NAMESPACE_END

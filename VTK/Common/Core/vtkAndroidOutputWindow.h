@@ -31,7 +31,6 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkOutputWindow.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkAndroidOutputWindow : public vtkOutputWindow
 {
 public:
@@ -65,5 +64,4 @@ private:
   void operator=(const vtkAndroidOutputWindow&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

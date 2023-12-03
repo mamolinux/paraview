@@ -104,29 +104,11 @@ vtk_add_test_cxx(vtkRenderingOpenGL2CxxTests tests
   UnitTestOpenGLUniforms.cxx,NO_DATA,NO_VALID,NO_OUTPUT
   )
 
-# Allow local customization of timeout for this test.
-if(NOT VTK_TEST_TIMEOUT_TestFramebufferHDR)
-  set(VTK_TEST_TIMEOUT_TestFramebufferHDR 300)
-endif()
-set_tests_properties(VTK::RenderingOpenGL2Cxx-TestFramebufferHDR
-  PROPERTIES TIMEOUT ${VTK_TEST_TIMEOUT_TestFramebufferHDR})
-
 if (VTK_USE_SDL2)
   vtk_add_test_cxx(vtkRenderingOpenGL2CxxTests tests TestSDL2.cxx)
-endif ()
-
-if (WIN32)
-  vtk_add_test_cxx(vtkRenderingOpenGL2CxxTests tests
-    TestWin32OpenGLDXRenderWindow.cxx)
 endif ()
 
 vtk_test_cxx_executable(vtkRenderingOpenGL2CxxTests tests
   DISABLE_FLOATING_POINT_EXCEPTIONS
   RENDERING_FACTORY
   )
-
-if (WIN32)
-  # TestWin32OpenGLDXRenderWindow requires DirectX
-  find_package(DirectX REQUIRED)
-  target_link_libraries(vtkRenderingOpenGL2CxxTests PRIVATE DirectX::d3d11 DirectX::dxgi)
-endif ()

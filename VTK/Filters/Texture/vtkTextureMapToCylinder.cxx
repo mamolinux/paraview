@@ -26,7 +26,6 @@
 #include "vtkPointData.h"
 #include "vtkPoints.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTextureMapToCylinder);
 
 // Create object with cylinder axis parallel to z-axis (points (0,0,-0.5)
@@ -122,7 +121,7 @@ int vtkTextureMapToCylinder::RequestData(vtkInformation* vtkNotUsed(request),
   v[1] = v[2] = 0.0;
   vtkMath::Cross(axis, v, vP);
   if (vtkMath::Norm(vP) == 0.0)
-  { // must be perpendicular
+  { // must be prependicular
     v[1] = 1.0;
     v[0] = v[2] = 0.0;
     vtkMath::Cross(axis, v, vP);
@@ -192,4 +191,3 @@ void vtkTextureMapToCylinder::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Point2: (" << this->Point2[0] << ", " << this->Point2[1] << ", "
      << this->Point2[2] << ")\n";
 }
-VTK_ABI_NAMESPACE_END

@@ -35,11 +35,9 @@
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkDataObject.h"
-#include "vtkDeprecation.h" // For VTK_DEPRECATED_IN_9_3_0
 
 #include <vector> // For GetDataSets
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCompositeDataIterator;
 class vtkCompositeDataSetInternals;
 class vtkDataSet;
@@ -116,20 +114,21 @@ public:
    */
   void Initialize() override;
 
+  ///@{
   /**
-   * The goal of the method is to copy the data up to the dataset pointers only.
-   * The implementation is delegated to the differenent subclasses.
-   * If you want to copy up to array pointers, @see vtkDataObject::ShallowCopy.
-   *
-   * This method just calls vtkDataObject::ShallowCopy.
+   * Shallow and Deep copy.
    */
-  virtual void CompositeShallowCopy(vtkCompositeDataSet* src);
+  void ShallowCopy(vtkDataObject* src) override;
+  void DeepCopy(vtkDataObject* src) override;
+  ///@}
 
   /**
-   * @deprecated RecursiveShallowCopy method, @see ShallowCopy
+   * For historical reasons, `vtkCompositeDataSet::ShallowCopy` simply pass
+   * pointers to the leaf non-composite datasets. In some cases, we truly want
+   * to shallow copy those leaf non-composite datasets as well. For those cases,
+   * use this method.
    */
-  VTK_DEPRECATED_IN_9_3_0("Use ShallowCopy instead.")
-  virtual void RecursiveShallowCopy(vtkDataObject* src);
+  virtual void RecursiveShallowCopy(vtkDataObject* src) = 0;
 
   /**
    * Returns the total number of points of all blocks. This will
@@ -197,7 +196,6 @@ private:
   void operator=(const vtkCompositeDataSet&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #include "vtkCompositeDataSet.txx" // for template implementations
 
 #endif

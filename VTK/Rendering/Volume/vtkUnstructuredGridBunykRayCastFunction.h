@@ -63,7 +63,6 @@
 #include "vtkRenderingVolumeModule.h" // For export macro
 #include "vtkUnstructuredGridVolumeRayCastFunction.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderer;
 class vtkVolume;
 class vtkUnstructuredGridVolumeRayCastMapper;
@@ -277,5 +276,4 @@ private:
   void operator=(const vtkUnstructuredGridBunykRayCastFunction&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

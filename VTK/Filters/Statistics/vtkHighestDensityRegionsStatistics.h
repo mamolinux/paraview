@@ -42,7 +42,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkFiltersStatisticsModule.h" // For export macro
 #include "vtkStatisticsAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkMultiBlockDataSet;
 class vtkVariant;
 
@@ -149,5 +148,4 @@ private:
   void operator=(const vtkHighestDensityRegionsStatistics&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

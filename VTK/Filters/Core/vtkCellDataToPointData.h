@@ -57,7 +57,6 @@
 #include "vtkDataSetAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 
 class VTKFILTERSCORE_EXPORT vtkCellDataToPointData : public vtkDataSetAlgorithm
@@ -84,7 +83,7 @@ public:
   /**
    * Control whether the input cell data is to be passed to the output. If
    * on, then the input cell data is passed through to the output; otherwise,
-   * only generated point data is placed into the output. The default is false.
+   * only generated point data is placed into the output.
    */
   vtkSetMacro(PassCellData, bool);
   vtkGetMacro(PassCellData, bool);
@@ -164,7 +163,7 @@ protected:
 
   ///@{
   /**
-   * Option to pass cell data arrays through to the output. Default is false/off.
+   * Option to pass cell data arrays through to the output. Default is 0/off.
    */
   bool PassCellData;
   ///@}
@@ -178,7 +177,7 @@ protected:
   ///@}
 
   /**
-   * Option to activate selective processing of arrays. The default is true.
+   * Option to activate selective processing of arrays.
    */
   bool ProcessAllArrays;
 
@@ -192,5 +191,4 @@ private:
   void operator=(const vtkCellDataToPointData&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

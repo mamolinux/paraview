@@ -42,7 +42,6 @@
 //============================================================================
 namespace parser
 {
-VTK_ABI_NAMESPACE_BEGIN
 class Node
 {
 public:
@@ -54,18 +53,19 @@ public:
 
 class NodeVariable : public Node
 {
-  signed char* Data;
+  vtkSignedCharArray* Data;
   std::string Name;
 
 public:
   NodeVariable(vtkSignedCharArray* data, const std::string& name)
-    : Data(data ? data->GetPointer(0) : nullptr)
+    : Data(data)
     , Name(name)
   {
   }
   bool Evaluate(vtkIdType offset) const override
   {
-    return this->Data ? this->Data[offset] != 0 : false;
+    assert(this->Data == nullptr || this->Data->GetNumberOfValues() > offset);
+    return this->Data ? (this->Data->GetValue(offset) != 0) : false;
   }
   void Print(ostream& os) const override { os << this->Name; }
 };
@@ -168,10 +168,8 @@ public:
     os << ")";
   }
 };
-VTK_ABI_NAMESPACE_END
 } // namespace parser
 
-VTK_ABI_NAMESPACE_BEGIN
 //============================================================================
 class vtkSelection::vtkInternals
 {
@@ -520,11 +518,10 @@ void vtkSelection::PrintSelf(ostream& os, vtkIndent indent)
   unsigned int numNodes = this->GetNumberOfNodes();
   os << indent << "Number of nodes: " << numNodes << endl;
   os << indent << "Nodes: " << endl;
-  size_t counter = 0;
-  for (const auto& nodePair : this->Internals->Items)
+  for (unsigned int i = 0; i < numNodes; i++)
   {
-    os << indent << "Node #" << counter++ << endl;
-    nodePair.second->PrintSelf(os, indent.GetNextIndent());
+    os << indent << "Node #" << i << endl;
+    this->GetNode(i)->PrintSelf(os, indent.GetNextIndent());
   }
 }
 
@@ -564,9 +561,9 @@ void vtkSelection::DeepCopy(vtkDataObject* src)
 //------------------------------------------------------------------------------
 void vtkSelection::Union(vtkSelection* s)
 {
-  for (const auto& nodePair : s->Internals->Items)
+  for (unsigned int n = 0; n < s->GetNumberOfNodes(); ++n)
   {
-    this->Union(nodePair.second);
+    this->Union(s->GetNode(n));
   }
 }
 
@@ -574,12 +571,12 @@ void vtkSelection::Union(vtkSelection* s)
 void vtkSelection::Union(vtkSelectionNode* node)
 {
   bool merged = false;
-  for (const auto& nodePair : this->Internals->Items)
+  for (unsigned int tn = 0; tn < this->GetNumberOfNodes(); ++tn)
   {
-    auto& selNode = nodePair.second;
-    if (selNode->EqualProperties(node))
+    vtkSelectionNode* tnode = this->GetNode(tn);
+    if (tnode->EqualProperties(node))
     {
-      selNode->UnionSelectionList(node);
+      tnode->UnionSelectionList(node);
       merged = true;
       break;
     }
@@ -595,9 +592,9 @@ void vtkSelection::Union(vtkSelectionNode* node)
 //------------------------------------------------------------------------------
 void vtkSelection::Subtract(vtkSelection* s)
 {
-  for (const auto& nodePair : s->Internals->Items)
+  for (unsigned int n = 0; n < s->GetNumberOfNodes(); ++n)
   {
-    this->Subtract(nodePair.second);
+    this->Subtract(s->GetNode(n));
   }
 }
 
@@ -605,13 +602,13 @@ void vtkSelection::Subtract(vtkSelection* s)
 void vtkSelection::Subtract(vtkSelectionNode* node)
 {
   bool subtracted = false;
-  for (const auto& nodePair : this->Internals->Items)
+  for (unsigned int tn = 0; tn < this->GetNumberOfNodes(); ++tn)
   {
-    vtkSelectionNode* selNode = nodePair.second;
+    vtkSelectionNode* tnode = this->GetNode(tn);
 
-    if (selNode->EqualProperties(node))
+    if (tnode->EqualProperties(node))
     {
-      selNode->SubtractSelectionList(node);
+      tnode->SubtractSelectionList(node);
       subtracted = true;
     }
   }
@@ -646,62 +643,8 @@ vtkSelection* vtkSelection::GetData(vtkInformationVector* v, int i)
 }
 
 //------------------------------------------------------------------------------
-struct vtkSelection::EvaluateFunctor
-{
-  std::array<signed char, 2>& Range;
-  std::shared_ptr<parser::Node> Tree;
-  signed char* Result;
-
-  EvaluateFunctor(std::array<signed char, 2>& range, std::shared_ptr<parser::Node> tree,
-    vtkSignedCharArray* result)
-    : Range(range)
-    , Tree(tree)
-    , Result(result->GetPointer(0))
-  {
-    this->Range = { VTK_SIGNED_CHAR_MAX, VTK_SIGNED_CHAR_MIN };
-  }
-
-  void Initialize(){};
-
-  void operator()(vtkIdType begin, vtkIdType end)
-  {
-    for (vtkIdType i = begin; i < end; ++i)
-    {
-      this->Result[i] = static_cast<signed char>(this->Tree->Evaluate(i));
-      if (this->Range[0] == VTK_SIGNED_CHAR_MAX && this->Result[i] == 0)
-      {
-        this->Range[0] = 0;
-      }
-      else if (this->Range[1] == VTK_SIGNED_CHAR_MIN && this->Result[i] == 1)
-      {
-        this->Range[1] = 1;
-      }
-    }
-  }
-
-  void Reduce()
-  {
-    if (this->Range[0] == VTK_SIGNED_CHAR_MAX)
-    {
-      if (this->Range[1] == VTK_SIGNED_CHAR_MIN)
-      {
-        this->Range[0] = 0;
-      }
-      else
-      {
-        this->Range[0] = this->Range[1];
-      }
-    }
-    if (this->Range[1] == VTK_SIGNED_CHAR_MIN)
-    {
-      this->Range[1] = 0;
-    }
-  }
-};
-
-//------------------------------------------------------------------------------
-vtkSmartPointer<vtkSignedCharArray> vtkSelection::Evaluate(vtkSignedCharArray* const* values,
-  unsigned int num_values, std::array<signed char, 2>& range) const
+vtkSmartPointer<vtkSignedCharArray> vtkSelection::Evaluate(
+  vtkSignedCharArray* const* values, unsigned int num_values) const
 {
   std::map<std::string, vtkSignedCharArray*> values_map;
 
@@ -747,17 +690,27 @@ vtkSmartPointer<vtkSignedCharArray> vtkSelection::Evaluate(vtkSignedCharArray* c
   }
 
   auto tree = this->Internals->BuildExpressionTree(expr, values_map);
-  if (tree && (!values_map.empty()))
+  if (tree && (!values_map.empty()) && numVals != -1)
   {
     auto result = vtkSmartPointer<vtkSignedCharArray>::New();
-    result->SetNumberOfValues(numVals);
-    EvaluateFunctor functor(range, tree, result);
-    vtkSMPTools::For(0, numVals, functor);
+    result->SetNumberOfComponents(1);
+    result->SetNumberOfTuples(numVals);
+    vtkSMPTools::For(0, numVals, [&](vtkIdType start, vtkIdType end) {
+      for (vtkIdType idx = start; idx < end; ++idx)
+      {
+        result->SetTypedComponent(idx, 0, tree->Evaluate(idx));
+      }
+    });
     return result;
   }
   else if (!tree)
   {
     vtkGenericWarningMacro("Failed to parse expression: " << this->Expression);
+  }
+  else if (numVals == -1)
+  {
+    vtkGenericWarningMacro(
+      "No values to evaluate because there was an error in the selection evaluator.");
   }
   return nullptr;
 }
@@ -773,11 +726,10 @@ void vtkSelection::Dump(ostream& os)
 {
   vtkSmartPointer<vtkTable> tmpTable = vtkSmartPointer<vtkTable>::New();
   cerr << "==Selection==" << endl;
-  size_t counter = 0;
-  for (const auto& nodePair : this->Internals->Items)
+  for (unsigned int i = 0; i < this->GetNumberOfNodes(); ++i)
   {
-    os << "===Node " << counter++ << "===" << endl;
-    vtkSelectionNode* node = nodePair.second;
+    os << "===Node " << i << "===" << endl;
+    vtkSelectionNode* node = this->GetNode(i);
     os << "ContentType: ";
     switch (node->GetContentType())
     {
@@ -846,4 +798,3 @@ void vtkSelection::Dump(ostream& os)
     }
   }
 }
-VTK_ABI_NAMESPACE_END

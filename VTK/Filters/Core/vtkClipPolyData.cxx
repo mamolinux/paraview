@@ -32,7 +32,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkClipPolyData);
 vtkCxxSetObjectMacro(vtkClipPolyData, ClipFunction, vtkImplicitFunction);
 
@@ -242,7 +241,7 @@ int vtkClipPolyData::RequestData(vtkInformation* vtkNotUsed(request),
   cellScalars->Allocate(VTK_CELL_SIZE);
 
   // perform clipping on cells
-  bool abort = false;
+  int abort = 0;
   updateTime = numCells / 20 + 1; // update roughly every 5%
   cell = vtkGenericCell::New();
   for (cellId = 0; cellId < numCells && !abort; cellId++)
@@ -290,7 +289,7 @@ int vtkClipPolyData::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(cellId % updateTime))
     {
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->CheckAbort();
+      abort = this->GetAbortExecute();
     }
   } // for each cell
   cell->Delete();
@@ -433,4 +432,3 @@ void vtkClipPolyData::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

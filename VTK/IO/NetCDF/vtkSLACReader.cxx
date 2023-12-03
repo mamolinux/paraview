@@ -93,7 +93,6 @@
 //#define nc_get_var_vtkIdType nc_get_var_longlong
 //#define nc_get_vars_vtkIdType nc_get_vars_longlong
 //#else // NC_INT64
-VTK_ABI_NAMESPACE_BEGIN
 static int nc_get_var_vtkIdType(int ncid, int varid, vtkIdType* ip)
 {
   // Step 1, figure out how many entries in the given variable.
@@ -152,7 +151,6 @@ static int nc_get_vars_vtkIdType(int ncid, int varid, const size_t start[], cons
 
   return NC_NOERR;
 }
-VTK_ABI_NAMESPACE_END
 //#endif // NC_INT64
 #else // VTK_USE_64_BIT_IDS
 #define nc_get_var_vtkIdType nc_get_var_int
@@ -162,7 +160,6 @@ VTK_ABI_NAMESPACE_END
 //------------------------------------------------------------------------------
 // This convenience function gets a scalar variable as a double, doing the
 // appropriate checks.
-VTK_ABI_NAMESPACE_BEGIN
 static int nc_get_scalar_double(int ncid, const char* name, double* dp)
 {
   int varid;
@@ -946,7 +943,7 @@ int vtkSLACReader::RequestData(vtkInformation* request,
       }
     }
 
-    this->Internal->MeshCache->CompositeShallowCopy(compositeOutput);
+    this->Internal->MeshCache->ShallowCopy(compositeOutput);
     this->Internal->PointCache = points;
     this->MeshReadTime.Modified();
   }
@@ -1760,10 +1757,8 @@ int vtkSLACReader::MeshUpToDate()
 int vtkSLACReader::RestoreMeshCache(vtkMultiBlockDataSet* surfaceOutput,
   vtkMultiBlockDataSet* volumeOutput, vtkMultiBlockDataSet* compositeOutput)
 {
-  surfaceOutput->CompositeShallowCopy(
-    vtkCompositeDataSet::SafeDownCast(this->Internal->MeshCache->GetBlock(SURFACE_OUTPUT)));
-  volumeOutput->CompositeShallowCopy(
-    vtkCompositeDataSet::SafeDownCast(this->Internal->MeshCache->GetBlock(VOLUME_OUTPUT)));
+  surfaceOutput->ShallowCopy(this->Internal->MeshCache->GetBlock(SURFACE_OUTPUT));
+  volumeOutput->ShallowCopy(this->Internal->MeshCache->GetBlock(VOLUME_OUTPUT));
 
   // Shove two outputs in composite output.
   compositeOutput->SetNumberOfBlocks(2);
@@ -1781,4 +1776,3 @@ int vtkSLACReader::RestoreMeshCache(vtkMultiBlockDataSet* surfaceOutput,
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

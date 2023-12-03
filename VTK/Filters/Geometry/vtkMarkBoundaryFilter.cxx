@@ -43,7 +43,6 @@
 #include "vtkVoxel.h"
 #include "vtkWedge.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMarkBoundaryFilter);
 
 //------------------------------------------------------------------------------
@@ -146,15 +145,13 @@ struct MarkCellBoundary
   unsigned char* PtMarks;
   unsigned char* CellMarks;
   vtkIdType* FaceMarks;
-  vtkMarkBoundaryFilter* Filter;
 
   MarkCellBoundary(const unsigned char* ghosts, unsigned char* ptMarks, unsigned char* cellMarks,
-    vtkIdType* faceMarks, vtkMarkBoundaryFilter* filter)
+    vtkIdType* faceMarks)
     : CellGhosts(ghosts)
     , PtMarks(ptMarks)
     , CellMarks(cellMarks)
     , FaceMarks(faceMarks)
-    , Filter(filter)
   {
   }
 
@@ -202,8 +199,8 @@ struct MarkPolys : MarkCellBoundary
 
   MarkPolys(vtkPolyData* mesh, const unsigned char* ghosts, vtkIdType offset, vtkCellArray* polys,
     vtkStaticCellLinksTemplate<vtkIdType>* links, unsigned char* ptMarks, unsigned char* cellMarks,
-    vtkIdType* faceMarks, vtkMarkBoundaryFilter* filter)
-    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks, filter)
+    vtkIdType* faceMarks)
+    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks)
     , Mesh(mesh)
     , Offset(offset)
     , Polys(polys)
@@ -225,18 +222,9 @@ struct MarkPolys : MarkCellBoundary
     auto& neighbors = this->Neighbors.Local();
     vtkIdType npts, edgePts[2];
     const vtkIdType* pts;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (cellId = 0; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Handle ghost cells here.
       if (this->CellGhosts && this->CellGhosts[cellId] & vtkDataSetAttributes::DUPLICATECELL)
       { // Do not create surfaces in outer ghost cells.
@@ -262,7 +250,7 @@ struct MarkPolys : MarkCellBoundary
 };
 
 int PolyDataExecute(vtkDataSet* dsInput, const unsigned char* ghosts, unsigned char* bPoints,
-  unsigned char* bCells, vtkIdType* bFaces, vtkMarkBoundaryFilter* self)
+  unsigned char* bCells, vtkIdType* bFaces)
 {
   vtkPolyData* input = static_cast<vtkPolyData*>(dsInput);
   vtkIdType numPts = input->GetNumberOfPoints();
@@ -290,7 +278,7 @@ int PolyDataExecute(vtkDataSet* dsInput, const unsigned char* ghosts, unsigned c
   const vtkIdType* pts;
   if (numVerts > 0)
   {
-    MarkCellBoundary marker(ghosts, bPoints, bCells, bFaces, self);
+    MarkCellBoundary marker(ghosts, bPoints, bCells, bFaces);
     auto iter = vtk::TakeSmartPointer(verts->NewIterator());
     for (cellId = 0; cellId < numVerts; ++cellId)
     {
@@ -303,7 +291,7 @@ int PolyDataExecute(vtkDataSet* dsInput, const unsigned char* ghosts, unsigned c
   // This is done in serial since it's an uncommon workflow.
   if (numLines > 0)
   {
-    MarkCellBoundary marker(ghosts, bPoints, bCells, bFaces, self);
+    MarkCellBoundary marker(ghosts, bPoints, bCells, bFaces);
     auto iter = vtk::TakeSmartPointer(lines->NewIterator());
     vtkStaticCellLinksTemplate<vtkIdType> links;
     links.ThreadedBuildLinks(numPts, numLines, lines);
@@ -329,12 +317,9 @@ int PolyDataExecute(vtkDataSet* dsInput, const unsigned char* ghosts, unsigned c
   {
     vtkStaticCellLinksTemplate<vtkIdType> links;
     links.ThreadedBuildLinks(numPts, numPolys, polys);
-    MarkPolys mark(
-      input, ghosts, (numVerts + numLines), polys, &links, bPoints, bCells, bFaces, self);
+    MarkPolys mark(input, ghosts, (numVerts + numLines), polys, &links, bPoints, bCells, bFaces);
     vtkSMPTools::For(0, numPolys, mark);
   }
-
-  self->CheckAbort();
 
   return 1;
 }
@@ -598,8 +583,8 @@ struct MarkUGrid : MarkCellBoundary
   vtkSMPThreadLocal<vtkSmartPointer<vtkIdList>> CellIds;
 
   MarkUGrid(vtkUnstructuredGrid* grid, const unsigned char* ghosts, unsigned char* ptMarks,
-    unsigned char* cellMarks, vtkIdType* faceMarks, vtkMarkBoundaryFilter* filter)
-    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks, filter)
+    unsigned char* cellMarks, vtkIdType* faceMarks)
+    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks)
     , Grid(grid)
   {
   }
@@ -617,18 +602,9 @@ struct MarkUGrid : MarkCellBoundary
     auto& cell = this->Cell.Local();
     auto& cellIter = this->CellIter.Local();
     auto& cellIds = this->CellIds.Local();
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (cellIter->GoToCell(cellId); cellId < endCellId; ++cellId, cellIter->GoToNextCell())
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Handle ghost cells here.
       if (this->CellGhosts && this->CellGhosts[cellId] & vtkDataSetAttributes::DUPLICATECELL)
       { // Do not create surfaces in outer ghost cells.
@@ -649,7 +625,7 @@ struct MarkUGrid : MarkCellBoundary
 
 // Mark unstructured grids
 int UnstructuredGridExecute(vtkDataSet* dsInput, const unsigned char* ghosts,
-  unsigned char* bPoints, unsigned char* bCells, vtkIdType* bFaces, vtkMarkBoundaryFilter* self)
+  unsigned char* bPoints, unsigned char* bCells, vtkIdType* bFaces)
 {
   vtkUnstructuredGrid* input = static_cast<vtkUnstructuredGrid*>(dsInput);
   vtkCellArray* connectivity = input->GetCells();
@@ -665,7 +641,7 @@ int UnstructuredGridExecute(vtkDataSet* dsInput, const unsigned char* ghosts,
   input->BuildLinks();
 
   // Perform the threaded boundary marking.
-  MarkUGrid mark(input, ghosts, bPoints, bCells, bFaces, self);
+  MarkUGrid mark(input, ghosts, bPoints, bCells, bFaces);
   vtkSMPTools::For(0, numCells, mark);
 
   return 1;
@@ -679,8 +655,8 @@ struct MarkStructured : public MarkCellBoundary
   vtkSMPThreadLocal<vtkSmartPointer<vtkIdList>> PtIds;
 
   MarkStructured(vtkDataSet* ds, vtkIdType ext[6], const unsigned char* ghosts,
-    unsigned char* bPoints, unsigned char* bCells, vtkIdType* bFaces, vtkMarkBoundaryFilter* filter)
-    : MarkCellBoundary(ghosts, bPoints, bCells, bFaces, filter)
+    unsigned char* bPoints, unsigned char* bCells, vtkIdType* bFaces)
+    : MarkCellBoundary(ghosts, bPoints, bCells, bFaces)
     , Input(ds)
     , Extent(ext)
   {
@@ -759,17 +735,8 @@ struct MarkStructured : public MarkCellBoundary
   void operator()(vtkIdType cellId, vtkIdType endCellId)
   {
     auto& ptIds = this->PtIds.Local();
-    bool isFirst = vtkSMPTools::GetSingleThread();
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Handle ghost cells here.  Another option was used cellVis array.
       if (this->CellGhosts && this->CellGhosts[cellId] & vtkDataSetAttributes::DUPLICATECELL)
       { // Do not create surfaces in outer ghost cells.
@@ -792,7 +759,7 @@ struct MarkStructured : public MarkCellBoundary
 
 // Mark 3D structured grids
 int StructuredExecute(vtkDataSet* input, const unsigned char* ghosts, unsigned char* bPoints,
-  unsigned char* bCells, vtkIdType* bFaces, vtkMarkBoundaryFilter* self)
+  unsigned char* bCells, vtkIdType* bFaces)
 {
   vtkIdType numCells = input->GetNumberOfCells();
 
@@ -834,7 +801,7 @@ int StructuredExecute(vtkDataSet* input, const unsigned char* ghosts, unsigned c
   ext[5] = tmpext[5];
 
   // Perform the threaded boundary marking.
-  MarkStructured mark(input, ext, ghosts, bPoints, bCells, bFaces, self);
+  MarkStructured mark(input, ext, ghosts, bPoints, bCells, bFaces);
   vtkSMPTools::For(0, numCells, mark);
 
   return 1;
@@ -850,8 +817,8 @@ struct MarkDataSet : MarkCellBoundary
   vtkSMPThreadLocal<vtkSmartPointer<vtkIdList>> CellIds;
 
   MarkDataSet(vtkDataSet* ds, const unsigned char* ghosts, unsigned char* ptMarks,
-    unsigned char* cellMarks, vtkIdType* faceMarks, vtkMarkBoundaryFilter* filter)
-    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks, filter)
+    unsigned char* cellMarks, vtkIdType* faceMarks)
+    : MarkCellBoundary(ghosts, ptMarks, cellMarks, faceMarks)
     , DataSet(ds)
   {
   }
@@ -868,18 +835,9 @@ struct MarkDataSet : MarkCellBoundary
     auto& cell = this->Cell.Local();
     auto& cellIds = this->CellIds.Local();
     auto& ptIds = this->IPts.Local();
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Handle ghost cells here.
       if (this->CellGhosts && this->CellGhosts[cellId] & vtkDataSetAttributes::DUPLICATECELL)
       { // Do not create surfaces in outer ghost cells.
@@ -957,11 +915,11 @@ struct MarkDataSet : MarkCellBoundary
 
 // Fallback for other dataset types.
 int DataSetExecute(vtkDataSet* input, const unsigned char* ghosts, unsigned char* bPoints,
-  unsigned char* bCells, vtkIdType* bFaces, vtkMarkBoundaryFilter* self)
+  unsigned char* bCells, vtkIdType* bFaces)
 {
   // Perform the threaded boundary marking.
   vtkIdType numCells = input->GetNumberOfCells();
-  MarkDataSet mark(input, ghosts, bPoints, bCells, bFaces, self);
+  MarkDataSet mark(input, ghosts, bPoints, bCells, bFaces);
   vtkSMPTools::For(0, numCells, mark);
 
   return 1;
@@ -1042,13 +1000,13 @@ int vtkMarkBoundaryFilter::RequestData(vtkInformation* vtkNotUsed(request),
   {
     case VTK_POLY_DATA:
     {
-      return PolyDataExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr, this);
+      return PolyDataExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr);
     }
 
     case VTK_UNSTRUCTURED_GRID:
     case VTK_UNSTRUCTURED_GRID_BASE:
     {
-      return UnstructuredGridExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr, this);
+      return UnstructuredGridExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr);
     }
 
     // Structured dataset types
@@ -1074,10 +1032,9 @@ int vtkMarkBoundaryFilter::RequestData(vtkInformation* vtkNotUsed(request),
   // general DataSetExecute will handle it just fine.
   if (dataDim == 3)
   {
-    return StructuredExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr, this);
+    return StructuredExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr);
   }
 
   // Use the general case for 1D/2D images, or for other dataset types
-  return DataSetExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr, this);
+  return DataSetExecute(input, cellGhosts, bPtsPtr, bCellsPtr, bFacesPtr);
 }
-VTK_ABI_NAMESPACE_END

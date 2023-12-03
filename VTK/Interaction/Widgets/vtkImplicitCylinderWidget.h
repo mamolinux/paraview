@@ -92,7 +92,6 @@
 #include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkImplicitCylinderRepresentation;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkImplicitCylinderWidget : public vtkAbstractWidget
@@ -168,5 +167,4 @@ private:
   void operator=(const vtkImplicitCylinderWidget&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

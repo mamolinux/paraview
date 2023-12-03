@@ -19,15 +19,15 @@ VTKM_CONT bool DoMapField(vtkm::cont::DataSet& result,
                           const vtkm::cont::Field& field,
                           const vtkm::worklet::VertexClustering& worklet)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     return vtkm::filter::MapFieldPermutation(field, worklet.GetPointIdMap(), result);
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     return vtkm::filter::MapFieldPermutation(field, worklet.GetCellIdMap(), result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;

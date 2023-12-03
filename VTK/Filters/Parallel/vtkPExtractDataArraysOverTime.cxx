@@ -28,7 +28,6 @@
 #include <sstream>
 #include <string>
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 vtkSmartPointer<vtkTable> vtkMergeTable(vtkTable* dest, vtkTable* src)
@@ -212,7 +211,6 @@ void vtkPExtractDataArraysOverTime::ReorganizeData(vtkMultiBlockDataSet* dataset
     }
 
     this->Controller->Broadcast(stream, 0);
-    dataset->CompositeShallowCopy(mb);
+    dataset->ShallowCopy(mb);
   } // end rank 0
 }
-VTK_ABI_NAMESPACE_END

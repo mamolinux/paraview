@@ -998,7 +998,7 @@ static void clearTemplate(void)
 {
   if (currentTemplate)
   {
-    vtkParse_FreeTemplate(currentTemplate);
+    free(currentTemplate);
   }
   currentTemplate = NULL;
 }
@@ -1007,7 +1007,7 @@ static void clearTemplate(void)
 static void pushTemplate(void)
 {
   templateStack[templateDepth++] = currentTemplate;
-  currentTemplate = NULL;
+  startTemplate();
 }
 
 /* pop a template off the stack */
@@ -4130,6 +4130,7 @@ static YYRESULTTAG yyuserAction(
         item->Name = getVarName();
         item->Comment = vtkstrdup(getComment());
       }
+
       if (item->Class == NULL)
       {
         vtkParse_FreeValue(item);
@@ -4229,7 +4230,7 @@ static YYRESULTTAG yyuserAction(
       item->Access = access_level;
 
       handle_complex_type(item, getAttributes(), getType(),
-        (((yyGLRStackItem const*)yyvsp)[YYFILL(-1)].yystate.yysemantics.yysval.integer), copySig());
+        (((yyGLRStackItem const*)yyvsp)[YYFILL(-2)].yystate.yysemantics.yysval.integer), copySig());
 
       item->Name = (((yyGLRStackItem const*)yyvsp)[YYFILL(-6)].yystate.yysemantics.yysval.str);
       item->Comment = vtkstrdup(getComment());
@@ -8967,11 +8968,6 @@ static void start_class(const char* classname, int is_struct_or_union)
         vtkParse_AddClassToNamespace(currentNamespace, currentClass);
       }
     }
-    else
-    {
-      /* mark class to be deleted at end of its definition */
-      currentClass->Name = NULL;
-    }
   }
 
   /* template information */
@@ -9000,16 +8996,8 @@ static void start_class(const char* classname, int is_struct_or_union)
 /* reached the end of a class definition */
 static void end_class(void)
 {
-  if (currentClass->Name && currentClass->Name[0] != '\0')
-  {
-    /* add default constructors */
-    vtkParse_AddDefaultConstructors(currentClass, data->Strings);
-  }
-  else
-  {
-    /* classes we had to parse but don't want to record */
-    vtkParse_FreeClass(currentClass);
-  }
+  /* add default constructors */
+  vtkParse_AddDefaultConstructors(currentClass, data->Strings);
 
   popClass();
 }
@@ -9108,7 +9096,7 @@ static void start_enum(const char* name, int is_scoped, unsigned int type, const
       vtkParse_AddEnumToNamespace(currentNamespace, item);
     }
 
-    if (type && basename)
+    if (type)
     {
       vtkParse_AddStringToArray(
         &item->SuperClasses, &item->NumberOfSuperClasses, type_class(type, basename));
@@ -9509,10 +9497,6 @@ static void set_return(
     vtkParse_AddStringToArray(&val->Dimensions, &val->NumberOfDimensions, vtkstrdup(text));
   }
 
-  if (func->ReturnValue)
-  {
-    vtkParse_FreeValue(func->ReturnValue);
-  }
   func->ReturnValue = val;
 
 #ifndef VTK_PARSE_LEGACY_REMOVE
@@ -9808,16 +9792,8 @@ static void handle_attribute(const char* att, int pack)
         }
         if (i == currentFunction->NumberOfParameters)
         {
-          /* underscore by itself signifies the return value */
-          if (l == 1 && args[0] == '_')
-          {
-            arg = currentFunction->ReturnValue;
-          }
-          else
-          {
-            print_parser_error("unrecognized parameter name", args, l);
-            exit(1);
-          }
+          print_parser_error("unrecognized parameter name", args, l);
+          exit(1);
         }
         /* advance args to second attribute arg */
         args += n;
@@ -10112,13 +10088,9 @@ static void output_function(void)
     if (!match)
     {
       vtkParse_AddFunctionToNamespace(currentNamespace, currentFunction);
-    }
-    else
-    {
-      vtkParse_FreeFunction(currentFunction);
-    }
 
-    currentFunction = (FunctionInfo*)malloc(sizeof(FunctionInfo));
+      currentFunction = (FunctionInfo*)malloc(sizeof(FunctionInfo));
+    }
   }
 
   vtkParse_InitFunction(currentFunction);
@@ -10268,7 +10240,7 @@ FileInfo* vtkParse_ParseFile(const char* filename, FILE* ifile, FILE* errfile)
   data->Contents = currentNamespace;
 
   templateDepth = 0;
-  clearTemplate();
+  currentTemplate = NULL;
 
   currentFunction = (FunctionInfo*)malloc(sizeof(FunctionInfo));
   vtkParse_InitFunction(currentFunction);
@@ -10289,7 +10261,7 @@ FileInfo* vtkParse_ParseFile(const char* filename, FILE* ifile, FILE* errfile)
     return NULL;
   }
 
-  vtkParse_FreeFunction(currentFunction);
+  free(currentFunction);
   yylex_destroy();
 
   /* The main class name should match the file name */
@@ -10359,7 +10331,7 @@ int vtkParse_ReadHints(FileInfo* file_info, FILE* hfile, FILE* errfile)
   contents = file_info->Contents;
 
   /* read each hint line in succession */
-  while ((n = fscanf(hfile, "%s %s %x %i", h_cls, h_func, &h_type, &h_value)) != EOF)
+  while ((n = fscanf(hfile, "%511s %511s %x %i", h_cls, h_func, &h_type, &h_value)) != EOF)
   {
     lineno++;
     if (n < 4)

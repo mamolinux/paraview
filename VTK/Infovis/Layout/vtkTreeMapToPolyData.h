@@ -33,7 +33,6 @@
 #include "vtkInfovisLayoutModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKINFOVISLAYOUT_EXPORT vtkTreeMapToPolyData : public vtkPolyDataAlgorithm
 {
 public:
@@ -95,5 +94,4 @@ private:
   void operator=(const vtkTreeMapToPolyData&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

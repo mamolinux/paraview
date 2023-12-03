@@ -22,7 +22,6 @@
 #include <string>  // for std::string
 #include <vector>  // for std::vector
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkImageData;
 class vtkMultiProcessController;
@@ -87,7 +86,6 @@ protected:
   std::vector<std::string> VariableName;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 
 // VTK-HeaderTest-Exclude: H5RageAdaptor.h

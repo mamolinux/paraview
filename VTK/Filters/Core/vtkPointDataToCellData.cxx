@@ -37,7 +37,6 @@
 #define VTK_EPSILON 1.e-6
 
 // Anonymous namespace
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 //------------------------------------------------------------------------------
@@ -47,13 +46,10 @@ private:
   vtkDataSet* Input;
   ArrayList Arrays;
   vtkSMPThreadLocalObject<vtkIdList> TLCellPts; // scratch array
-  vtkPointDataToCellData* Filter;
 
 public:
-  PointDataToCellDataFunctor(
-    vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD, vtkPointDataToCellData* filter)
+  PointDataToCellDataFunctor(vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD)
     : Input(input)
-    , Filter(filter)
   {
     vtkIdType numCells = input->GetNumberOfCells();
     this->Arrays.AddArrays(numCells, inPD, outCD);
@@ -69,18 +65,9 @@ public:
   void operator()(vtkIdType beginCellId, vtkIdType endCellId)
   {
     auto& cellPts = this->TLCellPts.Local();
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (vtkIdType cellId = beginCellId; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       this->Input->GetCellPoints(cellId, cellPts);
       vtkIdType numPts = cellPts->GetNumberOfIds();
 
@@ -232,14 +219,12 @@ private:
   int MaxCellSize;
   vtkSMPThreadLocal<Histogram> TLHistogram;
   vtkSMPThreadLocalObject<vtkIdList> TLCellPts;
-  vtkPointDataToCellData* Filter;
 
 public:
-  PointDataToCellDataCategoricalFunctor(vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD,
-    ArrayType* scalars, vtkPointDataToCellData* filter)
+  PointDataToCellDataCategoricalFunctor(
+    vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD, ArrayType* scalars)
     : Input(input)
     , Scalars(scalars)
-    , Filter(filter)
   {
     vtkIdType numCells = input->GetNumberOfCells();
     this->Arrays.AddArrays(numCells, inPD, outCD);
@@ -262,18 +247,9 @@ public:
     auto& cellPts = this->TLCellPts.Local();
     auto& histogram = this->TLHistogram.Local();
     const auto scalars = vtk::DataArrayValueRange<1>(this->Scalars);
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (vtkIdType cellId = beginCellId; cellId < endCellId; cellId++)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       this->Input->GetCellPoints(cellId, cellPts);
       vtkIdType numPts = cellPts->GetNumberOfIds();
 
@@ -301,10 +277,9 @@ public:
 struct PointDataToCellDataCategoricalWorker
 {
   template <typename ArrayType>
-  void operator()(ArrayType* scalars, vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD,
-    vtkPointDataToCellData* filter)
+  void operator()(ArrayType* scalars, vtkDataSet* input, vtkPointData* inPD, vtkCellData* outCD)
   {
-    PointDataToCellDataCategoricalFunctor<ArrayType> pd2cd(input, inPD, outCD, scalars, filter);
+    PointDataToCellDataCategoricalFunctor<ArrayType> pd2cd(input, inPD, outCD, scalars);
     vtkSMPTools::For(0, input->GetNumberOfCells(), pd2cd);
   }
 };
@@ -470,16 +445,16 @@ int vtkPointDataToCellData::RequestData(
   if (!this->CategoricalData)
   {
     // Thread the process
-    PointDataToCellDataFunctor pd2cd(input, inPD, outCD, this);
+    PointDataToCellDataFunctor pd2cd(input, inPD, outCD);
     vtkSMPTools::For(0, numCells, pd2cd);
   }
   // Create a threaded fast path for categorical data.
   else
   {
     PointDataToCellDataCategoricalWorker worker;
-    if (!vtkArrayDispatch::Dispatch::Execute(inPD->GetScalars(), worker, input, inPD, outCD, this))
+    if (!vtkArrayDispatch::Dispatch::Execute(inPD->GetScalars(), worker, input, inPD, outCD))
     {
-      worker(inPD->GetScalars(), input, inPD, outCD, this);
+      worker(inPD->GetScalars(), input, inPD, outCD);
     }
   } // categorical data
 
@@ -503,4 +478,3 @@ void vtkPointDataToCellData::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Categorical Data: " << (this->CategoricalData ? "On\n" : "Off\n");
   os << indent << "Pass Point Data: " << (this->PassPointData ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

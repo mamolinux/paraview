@@ -28,7 +28,6 @@
 #include <vector>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDensifyPolyDataInternals
 {
 public:
@@ -402,11 +401,6 @@ int vtkDensifyPolyData::RequestData(vtkInformation* vtkNotUsed(request),
   for (inputPolys->InitTraversal(); inputPolys->GetNextCell(npts, ptIds); cellId++)
   { // for every cell
 
-    if (this->CheckAbort())
-    {
-      break;
-    }
-
     // Make sure that the polygon is a planar polygon.
     int cellType = input->GetCellType(cellId);
     if (cellType != VTK_POLYGON && cellType != VTK_QUAD && cellType != VTK_TRIANGLE)
@@ -541,4 +535,3 @@ void vtkDensifyPolyData::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Number of Subdivisions: " << this->NumberOfSubdivisions << endl;
 }
-VTK_ABI_NAMESPACE_END

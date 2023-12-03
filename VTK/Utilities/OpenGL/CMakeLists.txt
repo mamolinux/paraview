@@ -9,7 +9,7 @@ else ()
       set(use_legacy OFF)
     endif ()
   else ()
-    # Without the policy, only legacy is available.
+    # Without the policy, only legacy is availale.
     set(use_legacy ON)
   endif ()
 endif ()
@@ -45,7 +45,7 @@ if (VTK_OPENGL_HAS_EGL)
   list(APPEND opengl_targets OpenGL::EGL)
 endif ()
 
-if (VTK_OPENGL_HAS_OSMESA AND NOT vtk_can_do_onscreen)
+if (VTK_OPENGL_HAS_OSMESA AND NOT VTK_CAN_DO_ONSCREEN)
   vtk_module_third_party_external(
     PACKAGE OSMesa
     TARGETS OSMesa::OSMesa)

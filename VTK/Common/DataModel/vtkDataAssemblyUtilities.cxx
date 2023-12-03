@@ -35,7 +35,6 @@
 #include <sstream>
 #include <tuple>
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 
@@ -46,13 +45,13 @@ std::pair<std::string, std::string> GetBlockNameAndLabel(
     metadata->Get(vtkCompositeDataSet::NAME()))
   {
     std::string label = metadata->Get(vtkCompositeDataSet::NAME());
-    std::string name = vtkDataAssembly::MakeValidNodeName(label.c_str());
-    return std::make_pair(name, label);
+    if (label.size() > 0)
+    {
+      std::string name = vtkDataAssembly::MakeValidNodeName(label.c_str());
+      return std::make_pair(name, label);
+    }
   }
-  else
-  {
-    return std::make_pair(defaultName, std::string());
-  }
+  return std::make_pair(defaultName, std::string());
 }
 
 // String used as the attribute name for data assembly nodes to identify
@@ -225,7 +224,7 @@ bool vtkDataAssemblyUtilities::GenerateHierarchyInternal(
     }
     if (auto pdc = vtkPartitionedDataSetCollection::SafeDownCast(dobj))
     {
-      output->GetPartitionedDataSet(oid)->CompositeShallowCopy(pdc);
+      output->GetPartitionedDataSet(oid)->ShallowCopy(pdc);
     }
     else if (auto mp = vtkMultiPieceDataSet::SafeDownCast(dobj))
     {
@@ -319,7 +318,7 @@ bool vtkDataAssemblyUtilities::GenerateHierarchyInternal(vtkPartitionedDataSetCo
   assert(input != nullptr && hierarchy != nullptr);
   if (output)
   {
-    output->CompositeShallowCopy(input);
+    output->ShallowCopy(input);
   }
 
   std::map<int, unsigned int> output_node2dataset_map;
@@ -833,4 +832,3 @@ std::vector<std::string> vtkDataAssemblyUtilities::GetSelectorsForCompositeIds(
   // use-case.
   return {};
 }
-VTK_ABI_NAMESPACE_END

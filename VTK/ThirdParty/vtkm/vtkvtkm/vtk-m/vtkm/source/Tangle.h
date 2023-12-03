@@ -42,9 +42,9 @@ public:
   {
   }
 
-private:
-  vtkm::cont::DataSet DoExecute() const override;
+  vtkm::cont::DataSet Execute() const;
 
+private:
   vtkm::Id3 Dims;
 };
 } //namespace source

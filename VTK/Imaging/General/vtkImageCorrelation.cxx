@@ -20,7 +20,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageCorrelation);
 
 //------------------------------------------------------------------------------
@@ -158,7 +157,7 @@ void vtkImageCorrelationExecute(vtkImageCorrelation* self, vtkImageData* in1Data
           xKernMax = in2Extent[1];
         }
 
-        // summation
+        // sumation
         for (kIdxZ = 0; kIdxZ <= zKernMax; kIdxZ++)
         {
           for (kIdxY = 0; kIdxY <= yKernMax; kIdxY++)
@@ -239,4 +238,3 @@ void vtkImageCorrelation::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Dimensionality: " << this->Dimensionality << "\n";
 }
-VTK_ABI_NAMESPACE_END

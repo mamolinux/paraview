@@ -54,7 +54,6 @@
 
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
-VTK_ABI_NAMESPACE_BEGIN
 class vtkRectilinearGrid;
 class vtkSignedCharArray;
 class vtkIdList;
@@ -136,8 +135,7 @@ private:
    * Take the grid and make it into a tetrahedral mesh.
    */
   static void GridToTetMesh(vtkRectilinearGrid* RectGrid, vtkSignedCharArray* VoxelSubdivisionType,
-    const int& TetraPerCell, const int& RememberVoxelId, vtkUnstructuredGrid* TetMesh,
-    vtkRectilinearGridToTetrahedra* self);
+    const int& TetraPerCell, const int& RememberVoxelId, vtkUnstructuredGrid* TetMesh);
 
   /**
    * Take a voxel and make tetrahedra out of it.
@@ -155,5 +153,4 @@ private:
   static inline void TetrahedralizeAddCenterPoint(vtkIdList* VoxelCorners, vtkPoints* NodeList);
 };
 
-VTK_ABI_NAMESPACE_END
 #endif /* vtkRectilinearGridToTetrahedra_h */

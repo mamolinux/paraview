@@ -74,7 +74,7 @@ int TestVTKMClip(int, char*[])
   sphereClipper->ForceVTKmOn();
   sphereClipper->SetInputData(sphere);
   sphereClipper->SetComputeScalars(true);
-  sphereClipper->SetValue(0.);
+  sphereClipper->SetClipValue(0.);
 
   vtkNew<vtkDataSetSurfaceFilter> sphSurface;
   sphSurface->SetInputConnection(sphereClipper->GetOutputPort());
@@ -113,8 +113,7 @@ int TestVTKMClip(int, char*[])
   tetClipper->ForceVTKmOn();
   tetClipper->SetInputData(tets);
   tetClipper->SetComputeScalars(true);
-  tetClipper->SetValue(0.);
-  tetClipper->SetOutputPointsPrecision(vtkAlgorithm::SINGLE_PRECISION);
+  tetClipper->SetClipValue(0.);
 
   vtkNew<vtkDataSetSurfaceFilter> tetSurface;
   tetSurface->SetInputConnection(tetClipper->GetOutputPort());
@@ -139,7 +138,7 @@ int TestVTKMClip(int, char*[])
   imageClipper->ForceVTKmOn();
   imageClipper->SetInputData(image);
   imageClipper->SetComputeScalars(true);
-  imageClipper->SetValue(0.);
+  imageClipper->SetClipValue(0.);
 
   vtkNew<vtkDataSetSurfaceFilter> imageSurface;
   imageSurface->SetInputConnection(imageClipper->GetOutputPort());

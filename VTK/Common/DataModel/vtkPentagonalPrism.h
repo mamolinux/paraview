@@ -45,7 +45,6 @@
 #include "vtkCell3D.h"
 #include "vtkCommonDataModelModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkLine;
 class vtkPolygon;
 class vtkQuad;
@@ -218,5 +217,4 @@ inline int vtkPentagonalPrism::GetParametricCenter(double pcoords[3])
 
   return 0;
 }
-VTK_ABI_NAMESPACE_END
 #endif

@@ -88,7 +88,6 @@ private:
 
 namespace mesh_info
 {
-
 VTKM_CONT vtkm::cont::DataSet GhostCellClassify::DoExecute(const vtkm::cont::DataSet& input)
 {
   const vtkm::cont::UnknownCellSet& cellset = input.GetCellSet();
@@ -143,7 +142,7 @@ VTKM_CONT vtkm::cont::DataSet GhostCellClassify::DoExecute(const vtkm::cont::Dat
   }
 
   auto output = this->CreateResult(input);
-  output.AddGhostCellField(this->GhostCellName, ghosts);
+  output.AddCellField("vtkmGhostCells", ghosts);
   return output;
 }
 }

@@ -27,7 +27,6 @@
 #include "vtkPointData.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExplicitStructuredGridToUnstructuredGrid);
 
 //------------------------------------------------------------------------------
@@ -90,10 +89,6 @@ int vtkExplicitStructuredGridToUnstructuredGrid::RequestData(
   int i, j, k;
   for (vtkIdType cellId = 0; cellId < nbCells; cellId++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     if (input->IsCellVisible(cellId))
     {
       vtkNew<vtkIdList> ptIds;
@@ -129,4 +124,3 @@ int vtkExplicitStructuredGridToUnstructuredGrid::FillInputPortInformation(
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkExplicitStructuredGrid");
   return 1;
 }
-VTK_ABI_NAMESPACE_END

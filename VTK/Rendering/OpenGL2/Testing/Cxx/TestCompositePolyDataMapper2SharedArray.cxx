@@ -118,7 +118,7 @@ protected:
     group->AddInputData(pd2);
     group->Update();
 
-    output->CompositeShallowCopy(group->GetOutput());
+    output->ShallowCopy(group->GetOutput());
     return 1;
   }
 

@@ -35,7 +35,6 @@
 #include "vtkAbstractPicker.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGCORE_EXPORT vtkWorldPointPicker : public vtkAbstractPicker
 {
 public:
@@ -63,5 +62,4 @@ private:
   void operator=(const vtkWorldPointPicker&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

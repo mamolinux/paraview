@@ -25,7 +25,6 @@
 #include "vtkOpenGLPolyDataMapper.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLStickMapper : public vtkOpenGLPolyDataMapper
 {
 public:
@@ -101,5 +100,4 @@ private:
   void operator=(const vtkOpenGLStickMapper&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

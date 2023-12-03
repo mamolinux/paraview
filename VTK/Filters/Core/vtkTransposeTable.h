@@ -33,7 +33,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkTableAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkTransposeTable : public vtkTableAlgorithm
 {
 public:
@@ -87,5 +86,4 @@ private:
   void operator=(const vtkTransposeTable&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -25,7 +25,6 @@
 #include "vtkWidgetEvent.h"
 #include "vtkWidgetEventTranslator.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCenteredSliderWidget);
 
 //------------------------------------------------------------
@@ -194,4 +193,3 @@ void vtkCenteredSliderWidget::PrintSelf(ostream& os, vtkIndent indent)
   // Superclass typedef defined in vtkTypeMacro() found in vtkSetGet.h
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

@@ -30,7 +30,6 @@
 #include "vtkImagingGeneralModule.h" // For export macro
 #include "vtkThreadedImageAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKIMAGINGGENERAL_EXPORT vtkImageCorrelation : public vtkThreadedImageAlgorithm
 {
 public:
@@ -74,5 +73,4 @@ private:
   void operator=(const vtkImageCorrelation&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

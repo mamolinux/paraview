@@ -34,7 +34,6 @@
 #include "vtkCommonComputationalGeometryModule.h" // For export macro
 #include "vtkParametricFunction.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCOMPUTATIONALGEOMETRY_EXPORT vtkParametricRoman : public vtkParametricFunction
 {
 
@@ -104,5 +103,4 @@ private:
   void operator=(const vtkParametricRoman&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

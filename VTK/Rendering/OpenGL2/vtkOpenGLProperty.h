@@ -26,7 +26,6 @@
 #include "vtkProperty.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGOPENGL2_EXPORT vtkOpenGLProperty : public vtkProperty
 {
 public:
@@ -73,5 +72,4 @@ private:
   void operator=(const vtkOpenGLProperty&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

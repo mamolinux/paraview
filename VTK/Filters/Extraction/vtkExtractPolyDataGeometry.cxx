@@ -24,7 +24,6 @@
 #include "vtkPointData.h"
 #include "vtkPolyData.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractPolyDataGeometry);
 vtkCxxSetObjectMacro(vtkExtractPolyDataGeometry, ImplicitFunction, vtkImplicitFunction);
 
@@ -178,14 +177,10 @@ int vtkExtractPolyDataGeometry::RequestData(vtkInformation* vtkNotUsed(request),
   }
 
   // verts
-  if (newVerts && !this->CheckAbort())
+  if (newVerts && !this->GetAbortExecute())
   {
     for (inVerts->InitTraversal(); inVerts->GetNextCell(npts, pts);)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       for (numIn = 0, i = 0; i < npts; i++)
       {
         if (newScalars->GetValue(pts[i]) <= 0.0)
@@ -224,14 +219,10 @@ int vtkExtractPolyDataGeometry::RequestData(vtkInformation* vtkNotUsed(request),
   this->UpdateProgress(0.6);
 
   // lines
-  if (newLines && !this->CheckAbort())
+  if (newLines && !this->GetAbortExecute())
   {
     for (inLines->InitTraversal(); inLines->GetNextCell(npts, pts);)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       for (numIn = 0, i = 0; i < npts; i++)
       {
         if (newScalars->GetValue(pts[i]) <= 0.0)
@@ -270,14 +261,10 @@ int vtkExtractPolyDataGeometry::RequestData(vtkInformation* vtkNotUsed(request),
   this->UpdateProgress(0.75);
 
   // polys
-  if (newPolys && !this->CheckAbort())
+  if (newPolys && !this->GetAbortExecute())
   {
     for (inPolys->InitTraversal(); inPolys->GetNextCell(npts, pts);)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       for (numIn = 0, i = 0; i < npts; i++)
       {
         if (newScalars->GetValue(pts[i]) <= 0.0)
@@ -316,14 +303,10 @@ int vtkExtractPolyDataGeometry::RequestData(vtkInformation* vtkNotUsed(request),
   this->UpdateProgress(0.90);
 
   // strips
-  if (newStrips && !this->CheckAbort())
+  if (newStrips && !this->GetAbortExecute())
   {
     for (inStrips->InitTraversal(); inStrips->GetNextCell(npts, pts);)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       for (numIn = 0, i = 0; i < npts; i++)
       {
         if (newScalars->GetValue(pts[i]) <= 0.0)
@@ -400,8 +383,6 @@ int vtkExtractPolyDataGeometry::RequestData(vtkInformation* vtkNotUsed(request),
     newStrips->Delete();
   }
 
-  this->CheckAbort();
-
   return 1;
 }
 
@@ -422,4 +403,3 @@ void vtkExtractPolyDataGeometry::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Extract Boundary Cells: " << (this->ExtractBoundaryCells ? "On\n" : "Off\n");
   os << indent << "Pass Points: " << (this->PassPoints ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

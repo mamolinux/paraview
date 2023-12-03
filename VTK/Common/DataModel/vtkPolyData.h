@@ -69,7 +69,6 @@
 #include "vtkCellLinks.h"         // Needed for inline methods
 #include "vtkPolyDataInternals.h" // Needed for inline methods
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkVertex;
 class vtkPolyVertex;
 class vtkLine;
@@ -711,8 +710,6 @@ protected:
   vtkPolyData();
   ~vtkPolyData() override;
 
-  void ReportReferences(vtkGarbageCollector*) override;
-
   using TaggedCellId = vtkPolyData_detail::TaggedCellId;
   using CellMap = vtkPolyData_detail::CellMap;
 
@@ -997,5 +994,4 @@ inline void vtkPolyData::GetCellPoints(
   cells->GetCellAtId(tag.GetCellId(), npts, pts, ptIds);
 }
 
-VTK_ABI_NAMESPACE_END
 #endif

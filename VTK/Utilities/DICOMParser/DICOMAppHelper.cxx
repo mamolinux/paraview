@@ -39,7 +39,6 @@
 
 //#define DEBUG_DICOM_APP_HELPER
 
-VTK_ABI_NAMESPACE_BEGIN
 class DICOMAppHelperImplementation
 {
 public:
@@ -1294,4 +1293,3 @@ void DICOMAppHelper::GantryAngleCallback(
 #ifdef _MSC_VER
 #pragma warning(pop)
 #endif
-VTK_ABI_NAMESPACE_END

@@ -25,7 +25,6 @@
 
 #include "vtkHyperTreeGridNonOrientedGeometryCursor.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridToUnstructuredGrid);
 
 //------------------------------------------------------------------------------
@@ -97,10 +96,6 @@ int vtkHyperTreeGridToUnstructuredGrid::ProcessTrees(
   vtkNew<vtkHyperTreeGridNonOrientedGeometryCursor> cursor;
   while (it.GetNextTree(index))
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     // Initialize new geometric cursor at root of current tree
     input->InitializeNonOrientedGeometryCursor(cursor, index);
 
@@ -168,10 +163,6 @@ void vtkHyperTreeGridToUnstructuredGrid::RecursivelyProcessTree(
     int numChildren = cursor->GetNumberOfChildren();
     for (int ichild = 0; ichild < numChildren; ++ichild)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       cursor->ToChild(ichild);
       // Recurse
       this->RecursivelyProcessTree(cursor);
@@ -298,4 +289,3 @@ void vtkHyperTreeGridToUnstructuredGrid::AddCell(vtkIdType inId, double* origin,
     this->OriginalIds->SetTuple1(outId, inId);
   }
 }
-VTK_ABI_NAMESPACE_END

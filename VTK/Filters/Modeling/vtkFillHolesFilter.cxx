@@ -27,7 +27,6 @@
 #include "vtkSphere.h"
 #include "vtkTriangleStrip.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFillHolesFilter);
 
 //------------------------------------------------------------------------------
@@ -106,7 +105,7 @@ int vtkFillHolesFilter::RequestData(vtkInformation* vtkNotUsed(request),
   Lines->SetPoints(inPts);
 
   // grab all free edges and place them into a temporary polydata
-  bool abort = false;
+  int abort = 0;
   vtkIdType cellId, p1, p2, numNei, i, numCells = newPolys->GetNumberOfCells();
   vtkIdType progressInterval = numCells / 20 + 1;
   vtkIdList* neighbors = vtkIdList::New();
@@ -116,7 +115,7 @@ int vtkFillHolesFilter::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(cellId % progressInterval)) // manage progress / early abort
     {
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->CheckAbort();
+      abort = this->GetAbortExecute();
     }
 
     for (i = 0; i < npts; i++)
@@ -160,7 +159,6 @@ int vtkFillHolesFilter::RequestData(vtkInformation* vtkNotUsed(request),
 
     for (cellId = 0; cellId < numCells && !abort; cellId++)
     {
-      abort = this->CheckAbort();
       if (!visited[cellId])
       {
         visited[cellId] = 1;
@@ -264,4 +262,3 @@ void vtkFillHolesFilter::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Hole Size: " << this->HoleSize << "\n";
 }
-VTK_ABI_NAMESPACE_END

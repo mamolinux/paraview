@@ -1,5 +1,4 @@
 vtk_add_test_cxx(vtkFiltersAMRCxxTests tests
-  TestAMRAbortExecute.cxx,NO_VALID
   TestAMRSliceFilterCellData.cxx
   TestAMRSliceFilterPointData.cxx
   TestAMRGhostLayerStripping.cxx,NO_VALID

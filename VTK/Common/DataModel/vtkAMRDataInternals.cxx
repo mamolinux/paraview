@@ -17,7 +17,6 @@
 #include "vtkUniformGrid.h"
 
 #include <cassert>
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAMRDataInternals);
 
 vtkAMRDataInternals::Block::Block(unsigned int i, vtkUniformGrid* g)
@@ -109,7 +108,7 @@ void vtkAMRDataInternals::GenerateIndex(bool force)
   }
 }
 
-void vtkAMRDataInternals::CompositeShallowCopy(vtkObject* src)
+void vtkAMRDataInternals::ShallowCopy(vtkObject* src)
 {
   if (src == this)
   {
@@ -124,7 +123,7 @@ void vtkAMRDataInternals::CompositeShallowCopy(vtkObject* src)
   this->Modified();
 }
 
-void vtkAMRDataInternals::ShallowCopy(vtkObject* src)
+void vtkAMRDataInternals::RecursiveShallowCopy(vtkObject* src)
 {
   if (src == this)
   {
@@ -147,4 +146,3 @@ void vtkAMRDataInternals::ShallowCopy(vtkObject* src)
 
   this->Modified();
 }
-VTK_ABI_NAMESPACE_END

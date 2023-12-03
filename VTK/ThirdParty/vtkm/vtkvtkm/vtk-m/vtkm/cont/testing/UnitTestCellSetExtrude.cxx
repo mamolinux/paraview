@@ -59,19 +59,22 @@ struct CopyReverseCellCount : public vtkm::worklet::WorkletVisitPointsWithCells
   typedef _2 ExecutionSignature(CellShape, CellCount, CellIndices, _3);
 
   template <typename CellIndicesType, typename OutVec>
-  VTKM_EXEC vtkm::Int32 operator()(vtkm::CellShapeTagVertex,
+  VTKM_EXEC vtkm::Int32 operator()(vtkm::CellShapeTagVertex shape,
                                    vtkm::IdComponent count,
                                    CellIndicesType&& cellIndices,
                                    OutVec& outIndices) const
   {
     cellIndices.CopyInto(outIndices);
-
-    bool valid = true;
-    for (vtkm::IdComponent i = 0; i < count; ++i)
+    if (shape.Id == vtkm::CELL_SHAPE_VERTEX)
     {
-      valid = valid && cellIndices[i] >= 0;
+      bool valid = true;
+      for (vtkm::IdComponent i = 0; i < count; ++i)
+      {
+        valid = valid && cellIndices[i] >= 0;
+      }
+      return (valid && count == cellIndices.GetNumberOfComponents()) ? count : -1;
     }
-    return (valid && count == cellIndices.GetNumberOfComponents()) ? count : -1;
+    return -1;
   }
 };
 
@@ -83,19 +86,22 @@ struct CopyReverseCellCountScatter : public vtkm::worklet::WorkletVisitPointsWit
   using ScatterType = vtkm::worklet::ScatterPermutation<vtkm::cont::StorageTagCounting>;
 
   template <typename CellIndicesType, typename OutVec>
-  VTKM_EXEC vtkm::Int32 operator()(vtkm::CellShapeTagVertex,
+  VTKM_EXEC vtkm::Int32 operator()(vtkm::CellShapeTagVertex shape,
                                    vtkm::IdComponent count,
                                    CellIndicesType&& cellIndices,
                                    OutVec& outIndices) const
   {
     cellIndices.CopyInto(outIndices);
-
-    bool valid = true;
-    for (vtkm::IdComponent i = 0; i < count; ++i)
+    if (shape.Id == vtkm::CELL_SHAPE_VERTEX)
     {
-      valid = valid && cellIndices[i] >= 0;
+      bool valid = true;
+      for (vtkm::IdComponent i = 0; i < count; ++i)
+      {
+        valid = valid && cellIndices[i] >= 0;
+      }
+      return (valid && count == cellIndices.GetNumberOfComponents()) ? count : -1;
     }
-    return (valid && count == cellIndices.GetNumberOfComponents()) ? count : -1;
+    return -1;
   }
 };
 

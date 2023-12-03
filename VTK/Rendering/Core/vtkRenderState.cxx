@@ -23,7 +23,6 @@
 // \pre renderer_exists: renderer!=0
 // \post renderer_is_set: GetRenderer()==renderer.
 // \post valid_state: IsValid()
-VTK_ABI_NAMESPACE_BEGIN
 vtkRenderState::vtkRenderState(vtkRenderer* renderer)
 {
   assert("pre: renderer_exists" && renderer != nullptr);
@@ -141,4 +140,3 @@ void vtkRenderState::SetRequiredKeys(vtkInformation* keys)
   this->RequiredKeys = keys;
   assert("post: is_set" && this->GetRequiredKeys() == keys);
 }
-VTK_ABI_NAMESPACE_END

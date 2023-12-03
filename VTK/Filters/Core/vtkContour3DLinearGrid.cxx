@@ -57,7 +57,6 @@
 #include <set>
 #include <utility> //make_pair
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkContour3DLinearGrid);
 vtkCxxSetObjectMacro(vtkContour3DLinearGrid, ScalarTree, vtkScalarTree);
 
@@ -140,11 +139,9 @@ struct ContourCellsBase
   vtkIdType TotalPts;  // the total points thus far (support multiple contours)
   vtkIdType TotalTris; // the total triangles thus far (support multiple contours)
   vtkTypeBool Sequential;
-  vtkContour3DLinearGrid* Filter;
 
   ContourCellsBase(TIP* inPts, CellIter* iter, TS* s, double value, vtkPoints* outPts,
-    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq,
-    vtkContour3DLinearGrid* filter)
+    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq)
     : Iter(iter)
     , InPts(inPts)
     , Scalars(s)
@@ -157,7 +154,6 @@ struct ContourCellsBase
     , TotalPts(totalPts)
     , TotalTris(totalTris)
     , Sequential(seq)
-    , Filter(filter)
   {
   }
 
@@ -295,10 +291,8 @@ template <typename TIP, typename TOP, typename TS>
 struct ContourCells : public ContourCellsBase<TIP, TOP, TS>
 {
   ContourCells(TIP* inPts, CellIter* iter, TS* s, double value, vtkPoints* outPts,
-    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq,
-    vtkContour3DLinearGrid* filter)
-    : ContourCellsBase<TIP, TOP, TS>(
-        inPts, iter, s, value, outPts, tris, totalPts, totalTris, seq, filter)
+    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq)
+    : ContourCellsBase<TIP, TOP, TS>(inPts, iter, s, value, outPts, tris, totalPts, totalTris, seq)
   {
   }
 
@@ -319,18 +313,9 @@ struct ContourCells : public ContourCellsBase<TIP, TOP, TS>
     float t;
     unsigned char v0, v1;
     const TIP* x[MAX_CELL_VERTS];
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Compute case by repeated masking of scalar value
       for (isoCase = 0, i = 0; i < cellIter->NumVerts; ++i)
       {
@@ -374,10 +359,8 @@ struct ContourCellsST : public ContourCellsBase<TIP, TOP, TS>
   vtkIdType NumBatches;
 
   ContourCellsST(TIP* inPts, CellIter* iter, TS* s, double value, vtkScalarTree* st,
-    vtkPoints* outPts, vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq,
-    vtkContour3DLinearGrid* filter)
-    : ContourCellsBase<TIP, TOP, TS>(
-        inPts, iter, s, value, outPts, tris, totalPts, totalTris, seq, filter)
+    vtkPoints* outPts, vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkTypeBool seq)
+    : ContourCellsBase<TIP, TOP, TS>(inPts, iter, s, value, outPts, tris, totalPts, totalTris, seq)
     , ScalarTree(st)
   {
     //    this->ScalarTree->BuildTree();
@@ -403,18 +386,9 @@ struct ContourCellsST : public ContourCellsBase<TIP, TOP, TS>
     const TIP* x[MAX_CELL_VERTS];
     const vtkIdType* cellIds;
     vtkIdType idx, numCells;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; batchNum < endBatchNum; ++batchNum)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       cellIds = this->ScalarTree->GetCellBatch(batchNum, numCells);
       for (idx = 0; idx < numCells; ++idx)
       {
@@ -458,7 +432,7 @@ struct ContourCellsST : public ContourCellsBase<TIP, TOP, TS>
 template <typename TS>
 void ProcessFastPath(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, TS* s,
   double isoValue, vtkScalarTree* st, vtkPoints* outPts, vtkCellArray* tris, vtkTypeBool seq,
-  int& numThreads, vtkIdType totalPts, vtkIdType totalTris, vtkContour3DLinearGrid* filter)
+  int& numThreads, vtkIdType totalPts, vtkIdType totalTris)
 {
   double val = static_cast<double>(isoValue);
   int inPtsType = inPts->GetDataType();
@@ -468,14 +442,14 @@ void ProcessFastPath(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, T
   {
     if (st != nullptr)
     {
-      ContourCellsST<float, float, TS> contour((float*)inPtsPtr, cellIter, (TS*)s, val, st, outPts,
-        tris, totalPts, totalTris, seq, filter);
+      ContourCellsST<float, float, TS> contour(
+        (float*)inPtsPtr, cellIter, (TS*)s, val, st, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, contour.NumBatches, contour, numThreads);
     }
     else
     {
       ContourCells<float, float, TS> contour(
-        (float*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq, filter);
+        (float*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, numCells, contour, numThreads);
     }
   }
@@ -483,14 +457,14 @@ void ProcessFastPath(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, T
   {
     if (st != nullptr)
     {
-      ContourCellsST<double, double, TS> contour((double*)inPtsPtr, cellIter, (TS*)s, val, st,
-        outPts, tris, totalPts, totalTris, seq, filter);
+      ContourCellsST<double, double, TS> contour(
+        (double*)inPtsPtr, cellIter, (TS*)s, val, st, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, contour.NumBatches, contour, numThreads);
     }
     else
     {
       ContourCells<double, double, TS> contour(
-        (double*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq, filter);
+        (double*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, numCells, contour, numThreads);
     }
   }
@@ -498,14 +472,14 @@ void ProcessFastPath(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, T
   {
     if (st != nullptr)
     {
-      ContourCellsST<float, double, TS> contour((float*)inPtsPtr, cellIter, (TS*)s, val, st, outPts,
-        tris, totalPts, totalTris, seq, filter);
+      ContourCellsST<float, double, TS> contour(
+        (float*)inPtsPtr, cellIter, (TS*)s, val, st, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, contour.NumBatches, contour, numThreads);
     }
     else
     {
       ContourCells<float, double, TS> contour(
-        (float*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq, filter);
+        (float*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, numCells, contour, numThreads);
     }
   }
@@ -513,14 +487,14 @@ void ProcessFastPath(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, T
   {
     if (st != nullptr)
     {
-      ContourCellsST<double, float, TS> contour((double*)inPtsPtr, cellIter, (TS*)s, val, st,
-        outPts, tris, totalPts, totalTris, seq, filter);
+      ContourCellsST<double, float, TS> contour(
+        (double*)inPtsPtr, cellIter, (TS*)s, val, st, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, contour.NumBatches, contour, numThreads);
     }
     else
     {
       ContourCells<double, float, TS> contour(
-        (double*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq, filter);
+        (double*)inPtsPtr, cellIter, (TS*)s, val, outPts, tris, totalPts, totalTris, seq);
       EXECUTE_REDUCED_SMPFOR(seq, numCells, contour, numThreads);
     }
   }
@@ -564,10 +538,9 @@ struct ExtractEdgesBase
 
   // Keep track of generated points and triangles on a per thread basis
   vtkSMPThreadLocal<LocalDataType> LocalData;
-  vtkContour3DLinearGrid* Filter;
 
-  ExtractEdgesBase(CellIter* c, TS* s, double value, vtkCellArray* tris, vtkIdType totalTris,
-    vtkTypeBool seq, vtkContour3DLinearGrid* filter)
+  ExtractEdgesBase(
+    CellIter* c, TS* s, double value, vtkCellArray* tris, vtkIdType totalTris, vtkTypeBool seq)
     : Iter(c)
     , Scalars(s)
     , Value(value)
@@ -577,7 +550,6 @@ struct ExtractEdgesBase
     , NumThreadsUsed(0)
     , TotalTris(totalTris)
     , Sequential(seq)
-    , Filter(filter)
   {
   }
 
@@ -598,13 +570,11 @@ struct ExtractEdgesBase
     const std::vector<EdgeVectorType*>* LocalEdges;
     const std::vector<vtkIdType>* TriOffsets;
     EdgeTuple<IDT, EdgeDataType<IDT>>* OutEdges;
-    vtkContour3DLinearGrid* Filter;
     ProduceEdges(const std::vector<EdgeVectorType*>* le, const std::vector<vtkIdType>* o,
-      EdgeTuple<IDT, EdgeDataType<IDT>>* outEdges, vtkContour3DLinearGrid* filter)
+      EdgeTuple<IDT, EdgeDataType<IDT>>* outEdges)
       : LocalEdges(le)
       , TriOffsets(o)
       , OutEdges(outEdges)
-      , Filter(filter)
     {
     }
     void operator()(vtkIdType threadId, vtkIdType endThreadId)
@@ -612,18 +582,9 @@ struct ExtractEdgesBase
       vtkIdType triOffset, edgeNum;
       const EdgeVectorType* lEdges;
       EdgeTuple<IDT, EdgeDataType<IDT>>* edges;
-      bool isFirst = vtkSMPTools::GetSingleThread();
 
       for (; threadId < endThreadId; ++threadId)
       {
-        if (isFirst)
-        {
-          this->Filter->CheckAbort();
-        }
-        if (this->Filter->GetAbortOutput())
-        {
-          break;
-        }
         triOffset = (*this->TriOffsets)[threadId];
         edgeNum = 3 * triOffset;
         edges = this->OutEdges + edgeNum;
@@ -668,7 +629,7 @@ struct ExtractEdgesBase
     // Copy local edges to composited edge array.
     this->Edges =
       new EdgeTuple<IDType, EdgeDataType<IDType>>[3 * this->NumTris]; // three edges per triangle
-    ProduceEdges<IDType> produceEdges(&localEdges, &localTriOffsets, this->Edges, this->Filter);
+    ProduceEdges<IDType> produceEdges(&localEdges, &localTriOffsets, this->Edges);
     EXECUTE_SMPFOR(this->Sequential, this->NumThreadsUsed, produceEdges);
     // EdgeVectorType emptyVector;
     //(*ldItr).LocalEdges.swap(emptyVector); //frees memory
@@ -680,9 +641,9 @@ struct ExtractEdgesBase
 template <typename IDType, typename TS>
 struct ExtractEdges : public ExtractEdgesBase<IDType, TS>
 {
-  ExtractEdges(CellIter* c, TS* s, double value, vtkCellArray* tris, vtkIdType totalTris,
-    vtkTypeBool seq, vtkContour3DLinearGrid* filter)
-    : ExtractEdgesBase<IDType, TS>(c, s, value, tris, totalTris, seq, filter)
+  ExtractEdges(
+    CellIter* c, TS* s, double value, vtkCellArray* tris, vtkIdType totalTris, vtkTypeBool seq)
+    : ExtractEdgesBase<IDType, TS>(c, s, value, tris, totalTris, seq)
   {
   }
 
@@ -702,18 +663,9 @@ struct ExtractEdges : public ExtractEdgesBase<IDType, TS>
     double s[MAX_CELL_VERTS], value = this->Value, deltaScalar;
     float t;
     unsigned char v0, v1;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       // Compute case by repeated masking of scalar value
       for (isoCase = 0, i = 0; i < cellIter->NumVerts; ++i)
       {
@@ -751,8 +703,8 @@ struct ExtractEdgesST : public ExtractEdgesBase<IDType, TS>
   vtkIdType NumBatches;
 
   ExtractEdgesST(CellIter* c, TS* s, double value, vtkScalarTree* st, vtkCellArray* tris,
-    vtkIdType totalTris, vtkTypeBool seq, vtkContour3DLinearGrid* filter)
-    : ExtractEdgesBase<IDType, TS>(c, s, value, tris, totalTris, seq, filter)
+    vtkIdType totalTris, vtkTypeBool seq)
+    : ExtractEdgesBase<IDType, TS>(c, s, value, tris, totalTris, seq)
     , ScalarTree(st)
   {
     this->NumBatches = this->ScalarTree->GetNumberOfCellBatches(value);
@@ -776,18 +728,9 @@ struct ExtractEdgesST : public ExtractEdgesBase<IDType, TS>
     unsigned char v0, v1;
     const vtkIdType* cellIds;
     vtkIdType idx, numCells;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; batchNum < endBatchNum; ++batchNum)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       cellIds = this->ScalarTree->GetCellBatch(batchNum, numCells);
       for (idx = 0; idx < numCells; ++idx)
       {
@@ -835,10 +778,9 @@ struct ProduceMergedTriangles
   vtkIdType TotalPts;
   vtkIdType TotalTris;
   int NumThreadsUsed; // placeholder
-  vtkContour3DLinearGrid* Filter;
 
   ProduceMergedTriangles(const MergeTupleType* merge, const IDType* offsets, vtkIdType numTris,
-    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris, vtkContour3DLinearGrid* filter)
+    vtkCellArray* tris, vtkIdType totalPts, vtkIdType totalTris)
     : MergeArray(merge)
     , Offsets(offsets)
     , NumTris(numTris)
@@ -846,7 +788,6 @@ struct ProduceMergedTriangles
     , TotalPts(totalPts)
     , TotalTris(totalTris)
     , NumThreadsUsed(1)
-    , Filter(filter)
   {
   }
 
@@ -860,22 +801,13 @@ struct ProduceMergedTriangles
     template <typename CellStateT>
     void operator()(CellStateT& state, vtkIdType ptId, const vtkIdType endPtId,
       const vtkIdType ptOffset, const vtkIdType connOffset, const IDType* offsets,
-      const MergeTupleType* mergeArray, vtkContour3DLinearGrid* filter)
+      const MergeTupleType* mergeArray)
     {
       using ValueType = typename CellStateT::ValueType;
       auto* conn = state.GetConnectivity();
-      bool isFirst = vtkSMPTools::GetSingleThread();
 
       for (; ptId < endPtId; ++ptId)
       {
-        if (isFirst)
-        {
-          filter->CheckAbort();
-        }
-        if (filter->GetAbortOutput())
-        {
-          break;
-        }
         const IDType numPtsInGroup = offsets[ptId + 1] - offsets[ptId];
         for (IDType i = 0; i < numPtsInGroup; ++i)
         {
@@ -891,8 +823,8 @@ struct ProduceMergedTriangles
   // all edges in the group are updated to the current merged point id.
   void operator()(vtkIdType ptId, vtkIdType endPtId)
   {
-    this->Tris->Visit(Impl{}, ptId, endPtId, this->TotalPts, 3 * this->TotalTris, this->Offsets,
-      this->MergeArray, this->Filter);
+    this->Tris->Visit(
+      Impl{}, ptId, endPtId, this->TotalPts, 3 * this->TotalTris, this->Offsets, this->MergeArray);
   }
 
   struct ReduceImpl
@@ -925,14 +857,12 @@ struct ProduceMergedPoints
   const IDType* Offsets;
   const TIP* InPts;
   TOP* OutPts;
-  vtkContour3DLinearGrid* Filter;
 
-  ProduceMergedPoints(const MergeTupleType* merge, const IDType* offsets, TIP* inPts, TOP* outPts,
-    vtkIdType totalPts, vtkContour3DLinearGrid* filter)
+  ProduceMergedPoints(
+    const MergeTupleType* merge, const IDType* offsets, TIP* inPts, TOP* outPts, vtkIdType totalPts)
     : MergeArray(merge)
     , Offsets(offsets)
     , InPts(inPts)
-    , Filter(filter)
   {
     this->OutPts = outPts + 3 * totalPts;
   }
@@ -944,18 +874,9 @@ struct ProduceMergedPoints
     const TIP *x0, *x1, *inPts = this->InPts;
     TOP *x, *outPts = this->OutPts;
     float t;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ++ptId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       mergeTuple = this->MergeArray + this->Offsets[ptId];
       v0 = mergeTuple->V0;
       v1 = mergeTuple->V1;
@@ -979,15 +900,13 @@ struct ProduceAttributes
   const TIds* Offsets;                              // refer to single, unique, merged edge
   ArrayList* Arrays;                                // carry list of attributes to interpolate
   vtkIdType TotalPts; // total points / multiple contours computed previously
-  vtkContour3DLinearGrid* Filter;
 
   ProduceAttributes(const EdgeTuple<TIds, EdgeDataType<TIds>>* mt, const TIds* offsets,
-    ArrayList* arrays, vtkIdType totalPts, vtkContour3DLinearGrid* filter)
+    ArrayList* arrays, vtkIdType totalPts)
     : Edges(mt)
     , Offsets(offsets)
     , Arrays(arrays)
     , TotalPts(totalPts)
-    , Filter(filter)
   {
   }
 
@@ -996,18 +915,9 @@ struct ProduceAttributes
     const EdgeTuple<TIds, EdgeDataType<TIds>>* mergeTuple;
     TIds v0, v1;
     float t;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ++ptId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       mergeTuple = this->Edges + this->Offsets[ptId];
       v0 = mergeTuple->V0;
       v1 = mergeTuple->V1;
@@ -1024,7 +934,7 @@ struct ProduceAttributes
     if (st == nullptr)                                                                             \
     {                                                                                              \
       ExtractEdges<TIds, _type> extractEdges(                                                      \
-        cellIter, (_type*)s, isoValue, newPolys, totalTris, seqProcessing, filter);                \
+        cellIter, (_type*)s, isoValue, newPolys, totalTris, seqProcessing);                        \
       EXECUTE_REDUCED_SMPFOR(seqProcessing, numCells, extractEdges, numThreads);                   \
       numTris = extractEdges.NumTris;                                                              \
       mergeEdges = extractEdges.Edges;                                                             \
@@ -1032,7 +942,7 @@ struct ProduceAttributes
     else                                                                                           \
     {                                                                                              \
       ExtractEdgesST<TIds, _type> extractEdges(                                                    \
-        cellIter, (_type*)s, isoValue, st, newPolys, totalTris, seqProcessing, filter);            \
+        cellIter, (_type*)s, isoValue, st, newPolys, totalTris, seqProcessing);                    \
       EXECUTE_REDUCED_SMPFOR(seqProcessing, extractEdges.NumBatches, extractEdges, numThreads);    \
       numTris = extractEdges.NumTris;                                                              \
       mergeEdges = extractEdges.Edges;                                                             \
@@ -1046,7 +956,7 @@ int ProcessMerged(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, int 
   double isoValue, vtkPoints* outPts, vtkCellArray* newPolys, vtkTypeBool intAttr,
   vtkTypeBool computeScalars, vtkDataArray* inScalars, vtkPointData* inPD, vtkPointData* outPD,
   ArrayList* arrays, vtkScalarTree* st, vtkTypeBool seqProcessing, int& numThreads,
-  vtkIdType totalPts, vtkIdType totalTris, vtkContour3DLinearGrid* filter)
+  vtkIdType totalPts, vtkIdType totalTris)
 {
   // Extract edges that the contour intersects. Templated on type of scalars.
   // List below the explicit choice of scalars that can be processed.
@@ -1079,7 +989,7 @@ int ProcessMerged(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, int 
 
   // Generate triangles.
   ProduceMergedTriangles<TIds> produceTris(
-    mergeEdges, offsets, numTris, newPolys, totalPts, totalTris, filter);
+    mergeEdges, offsets, numTris, newPolys, totalPts, totalTris);
   EXECUTE_REDUCED_SMPFOR(seqProcessing, numPts, produceTris, numThreads);
   numThreads = nt;
 
@@ -1094,25 +1004,25 @@ int ProcessMerged(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, int 
   if (inPtsType == VTK_FLOAT && outPtsType == VTK_FLOAT)
   {
     ProduceMergedPoints<float, float, TIds> producePts(
-      mergeEdges, offsets, (float*)inPtsPtr, (float*)outPtsPtr, totalPts, filter);
+      mergeEdges, offsets, (float*)inPtsPtr, (float*)outPtsPtr, totalPts);
     EXECUTE_SMPFOR(seqProcessing, numPts, producePts);
   }
   else if (inPtsType == VTK_DOUBLE && outPtsType == VTK_DOUBLE)
   {
     ProduceMergedPoints<double, double, TIds> producePts(
-      mergeEdges, offsets, (double*)inPtsPtr, (double*)outPtsPtr, totalPts, filter);
+      mergeEdges, offsets, (double*)inPtsPtr, (double*)outPtsPtr, totalPts);
     EXECUTE_SMPFOR(seqProcessing, numPts, producePts);
   }
   else if (inPtsType == VTK_FLOAT && outPtsType == VTK_DOUBLE)
   {
     ProduceMergedPoints<float, double, TIds> producePts(
-      mergeEdges, offsets, (float*)inPtsPtr, (double*)outPtsPtr, totalPts, filter);
+      mergeEdges, offsets, (float*)inPtsPtr, (double*)outPtsPtr, totalPts);
     EXECUTE_SMPFOR(seqProcessing, numPts, producePts);
   }
   else // if ( inPtsType == VTK_DOUBLE && outPtsType == VTK_FLOAT )
   {
     ProduceMergedPoints<double, float, TIds> producePts(
-      mergeEdges, offsets, (double*)inPtsPtr, (float*)outPtsPtr, totalPts, filter);
+      mergeEdges, offsets, (double*)inPtsPtr, (float*)outPtsPtr, totalPts);
     EXECUTE_SMPFOR(seqProcessing, numPts, producePts);
   }
 
@@ -1136,7 +1046,7 @@ int ProcessMerged(vtkIdType numCells, vtkPoints* inPts, CellIter* cellIter, int 
     {
       arrays->Realloc(totalPts + numPts);
     }
-    ProduceAttributes<TIds> interpolate(mergeEdges, offsets, arrays, totalPts, filter);
+    ProduceAttributes<TIds> interpolate(mergeEdges, offsets, arrays, totalPts);
     EXECUTE_SMPFOR(seqProcessing, numPts, interpolate);
   }
 
@@ -1153,14 +1063,11 @@ struct ComputeCellNormals
   vtkPoints* Points;
   vtkCellArray* Tris;
   float* CellNormals;
-  vtkContour3DLinearGrid* Filter;
 
-  ComputeCellNormals(
-    vtkPoints* pts, vtkCellArray* tris, float* cellNormals, vtkContour3DLinearGrid* filter)
+  ComputeCellNormals(vtkPoints* pts, vtkCellArray* tris, float* cellNormals)
     : Points(pts)
     , Tris(tris)
     , CellNormals(cellNormals)
-    , Filter(filter)
   {
   }
 
@@ -1173,18 +1080,9 @@ struct ComputeCellNormals
 
     vtkIdType unused = 3;
     const vtkIdType* tri = nullptr;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (cellIt->GoToCell(triId); cellIt->GetCurrentCellId() < endTriId; cellIt->GoToNextCell())
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       cellIt->GetCurrentCell(unused, tri);
       vtkTriangle::ComputeNormal(this->Points, 3, tri, nd);
       *n++ = nd[0];
@@ -1195,8 +1093,7 @@ struct ComputeCellNormals
 };
 
 // Generate normals on output triangles
-vtkFloatArray* GenerateTriNormals(
-  vtkTypeBool seqProcessing, vtkPoints* pts, vtkCellArray* tris, vtkContour3DLinearGrid* filter)
+vtkFloatArray* GenerateTriNormals(vtkTypeBool seqProcessing, vtkPoints* pts, vtkCellArray* tris)
 {
   vtkIdType numTris = tris->GetNumberOfCells();
 
@@ -1206,7 +1103,7 @@ vtkFloatArray* GenerateTriNormals(
   float* n = static_cast<float*>(cellNormals->GetVoidPointer(0));
 
   // Execute functor over all triangles
-  ComputeCellNormals computeNormals(pts, tris, n, filter);
+  ComputeCellNormals computeNormals(pts, tris, n);
   EXECUTE_SMPFOR(seqProcessing, numTris, computeNormals);
 
   return cellNormals;
@@ -1219,14 +1116,11 @@ struct AverageNormals
   vtkStaticCellLinksTemplate<TId>* Links;
   const float* CellNormals;
   float* PointNormals;
-  vtkContour3DLinearGrid* Filter;
 
-  AverageNormals(vtkStaticCellLinksTemplate<TId>* links, float* cellNormals, float* ptNormals,
-    vtkContour3DLinearGrid* filter)
+  AverageNormals(vtkStaticCellLinksTemplate<TId>* links, float* cellNormals, float* ptNormals)
     : Links(links)
     , CellNormals(cellNormals)
     , PointNormals(ptNormals)
-    , Filter(filter)
   {
   }
 
@@ -1236,18 +1130,9 @@ struct AverageNormals
     const TId* tris;
     const float* nc;
     float* n = this->PointNormals + 3 * ptId;
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; ptId < endPtId; ++ptId, n += 3)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       numTris = this->Links->GetNumberOfCells(ptId);
       tris = this->Links->GetCells(ptId);
       n[0] = n[1] = n[2] = 0.0;
@@ -1266,7 +1151,7 @@ struct AverageNormals
 // Generate normals on merged points. Average cell normals at each point.
 template <typename TId>
 void GeneratePointNormals(vtkTypeBool seqProcessing, vtkPoints* pts, vtkCellArray* tris,
-  vtkFloatArray* cellNormals, vtkPointData* pd, vtkContour3DLinearGrid* filter)
+  vtkFloatArray* cellNormals, vtkPointData* pd)
 {
   vtkIdType numPts = pts->GetNumberOfPoints();
 
@@ -1287,7 +1172,7 @@ void GeneratePointNormals(vtkTypeBool seqProcessing, vtkPoints* pts, vtkCellArra
   links.BuildLinks(dummy);
 
   // Process all points, averaging normals
-  AverageNormals<TId> average(&links, triN, ptN, filter);
+  AverageNormals<TId> average(&links, triN, ptN);
   EXECUTE_SMPFOR(seqProcessing, numPts, average);
 
   // Clean up and get out
@@ -1378,7 +1263,7 @@ vtkMTimeType vtkContour3DLinearGrid::GetMTime()
 #define EXTRACT_FAST_PATH(VTK_SCALAR_type, _type)                                                  \
   case VTK_SCALAR_type:                                                                            \
     ProcessFastPath<_type>(numCells, inPts, cellIter, (_type*)sPtr, value, stree, outPts,          \
-      newPolys, this->SequentialProcessing, this->NumberOfThreadsUsed, totalPts, totalTris, this); \
+      newPolys, this->SequentialProcessing, this->NumberOfThreadsUsed, totalPts, totalTris);       \
     break
 
 //------------------------------------------------------------------------------
@@ -1522,8 +1407,7 @@ void vtkContour3DLinearGrid::ProcessPiece(
       {
         if (!ProcessMerged<int>(numCells, inPts, cellIter, sType, sPtr, value, outPts, newPolys,
               this->InterpolateAttributes, this->ComputeScalars, inScalars, inPD, outPD, &arrays,
-              stree, this->SequentialProcessing, this->NumberOfThreadsUsed, totalPts, totalTris,
-              this))
+              stree, this->SequentialProcessing, this->NumberOfThreadsUsed, totalPts, totalTris))
         {
           return;
         }
@@ -1533,7 +1417,7 @@ void vtkContour3DLinearGrid::ProcessPiece(
         if (!ProcessMerged<vtkIdType>(numCells, inPts, cellIter, sType, sPtr, value, outPts,
               newPolys, this->InterpolateAttributes, this->ComputeScalars, inScalars, inPD, outPD,
               &arrays, stree, this->SequentialProcessing, this->NumberOfThreadsUsed, totalPts,
-              totalTris, this))
+              totalTris))
         {
           return;
         }
@@ -1550,17 +1434,15 @@ void vtkContour3DLinearGrid::ProcessPiece(
     // control .obj object bloat.)
     if (this->ComputeNormals)
     {
-      vtkFloatArray* triNormals =
-        GenerateTriNormals(this->SequentialProcessing, outPts, newPolys, this);
+      vtkFloatArray* triNormals = GenerateTriNormals(this->SequentialProcessing, outPts, newPolys);
       if (this->LargeIds)
       {
         GeneratePointNormals<vtkIdType>(
-          this->SequentialProcessing, outPts, newPolys, triNormals, outPD, this);
+          this->SequentialProcessing, outPts, newPolys, triNormals, outPD);
       }
       else
       {
-        GeneratePointNormals<int>(
-          this->SequentialProcessing, outPts, newPolys, triNormals, outPD, this);
+        GeneratePointNormals<int>(this->SequentialProcessing, outPts, newPolys, triNormals, outPD);
       }
     }
   } // slower path requires point merging
@@ -1840,4 +1722,3 @@ void vtkContour3DLinearGrid::PrintSelf(ostream& os, vtkIndent indent)
 #undef MAX_CELL_VERTS
 #undef EXTRACT_MERGED
 #undef EXTRACT_FAST_PATH
-VTK_ABI_NAMESPACE_END

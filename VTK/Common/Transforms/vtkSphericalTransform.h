@@ -35,7 +35,6 @@
 #include "vtkCommonTransformsModule.h" // For export macro
 #include "vtkWarpTransform.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONTRANSFORMS_EXPORT vtkSphericalTransform : public vtkWarpTransform
 {
 public:
@@ -81,5 +80,4 @@ private:
   void operator=(const vtkSphericalTransform&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

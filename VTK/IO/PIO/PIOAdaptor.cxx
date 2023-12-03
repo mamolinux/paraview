@@ -35,16 +35,11 @@
 #include <vtksys/FStream.hxx>
 
 #ifdef _WIN32
-VTK_ABI_NAMESPACE_BEGIN
 const static char* Slash = "\\/";
-VTK_ABI_NAMESPACE_END
 #else
-VTK_ABI_NAMESPACE_BEGIN
 const static char* Slash = "/";
-VTK_ABI_NAMESPACE_END
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 bool sort_desc(const std::pair<int, int>& a, const std::pair<int, int>& b)
@@ -764,7 +759,7 @@ void PIOAdaptor::addMaterialVariable(vtkStdString& pioFieldName, std::vector<std
   // the variable name. then there are various other material variables that we
   // derive from base variables. to differentiate, we use baseVar and var.
   // baseVar is the variable in the pio field name (base variable)
-  // var is the actual variable name being computed (derived variable)
+  // var is the actual variable name being computed (derived varaible)
   std::string prefix = pioFieldName.substr(0, matchUnderscore);
   std::string baseVar =
     pioFieldName.substr(matchUnderscore + 1, pioFieldName.size() - matchUnderscore);
@@ -2342,4 +2337,3 @@ void PIOAdaptor::add_amr_UG_scalar(vtkMultiBlockDataSet* grid, vtkStdString varN
     }
   }
 }
-VTK_ABI_NAMESPACE_END

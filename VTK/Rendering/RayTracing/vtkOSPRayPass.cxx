@@ -51,7 +51,6 @@
 #include <sys/types.h>
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkOSPRayPassInternals : public vtkRenderPass
 {
 public:
@@ -515,7 +514,7 @@ bool vtkOSPRayPass::IsSupported()
     }
   }
 #elif defined(_MSC_VER)
-  // Query the CPU for instruction support using MSVC intrinsics.
+  // Query the CPU for instruction support using MSVC instrinsics.
   // https://learn.microsoft.com/en-us/cpp/intrinsics/cpuid-cpuidex
   {
     // Storage for `cpuid` results.
@@ -582,4 +581,3 @@ bool vtkOSPRayPass::IsBackendAvailable(const char* choice)
   }
   return false;
 }
-VTK_ABI_NAMESPACE_END

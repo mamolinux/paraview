@@ -22,7 +22,6 @@
 #include "vtkPointSet.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractDataOverTime);
 
 //------------------------------------------------------------------------------
@@ -139,7 +138,7 @@ vtkTypeBool vtkExtractDataOverTime::ProcessRequest(
 
     // increment the time index
     this->CurrentTimeIndex++;
-    if (this->CheckAbort() || this->CurrentTimeIndex == this->NumberOfTimeSteps)
+    if (this->CurrentTimeIndex == this->NumberOfTimeSteps)
     {
       // Tell the pipeline to stop looping.
       request->Remove(vtkStreamingDemandDrivenPipeline::CONTINUE_EXECUTING());
@@ -192,4 +191,3 @@ int vtkExtractDataOverTime::AllocateOutputData(vtkPointSet* input, vtkPointSet* 
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

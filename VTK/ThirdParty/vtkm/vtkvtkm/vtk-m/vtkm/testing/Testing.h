@@ -36,7 +36,7 @@
 
 #include <math.h>
 
-#if defined(VTKM_GCC) && !defined(__APPLE__)
+#ifdef VTKM_GCC
 #include <fenv.h>
 #endif
 
@@ -118,7 +118,7 @@ namespace testing
 inline void FloatingPointExceptionTrapEnable()
 {
   // Turn on floating point exception trapping where available
-#if defined(VTKM_GCC) && !defined(__APPLE__)
+#ifdef VTKM_GCC
   feenableexcept(FE_DIVBYZERO | FE_OVERFLOW | FE_INVALID);
 #endif
 }
@@ -126,7 +126,7 @@ inline void FloatingPointExceptionTrapEnable()
 inline void FloatingPointExceptionTrapDisable()
 {
   // Turn on floating point exception trapping where available
-#if defined(VTKM_GCC) && !defined(__APPLE__)
+#ifdef VTKM_GCC
   fedisableexcept(FE_DIVBYZERO | FE_OVERFLOW | FE_INVALID);
 #endif
 }
@@ -894,15 +894,13 @@ struct TestValueImpl<std::string>
 /// returned by vtkm::testing::TestValue.
 ///
 template <typename PortalType>
-static inline VTKM_CONT void CheckPortal(
-  const PortalType& portal,
-  typename PortalType::ValueType offset = typename PortalType::ValueType(0))
+static inline VTKM_CONT void CheckPortal(const PortalType& portal)
 {
   using ValueType = typename PortalType::ValueType;
 
   for (vtkm::Id index = 0; index < portal.GetNumberOfValues(); index++)
   {
-    ValueType expectedValue = TestValue(index, ValueType()) + offset;
+    ValueType expectedValue = TestValue(index, ValueType());
     ValueType foundValue = portal.Get(index);
     if (!test_equal(expectedValue, foundValue))
     {

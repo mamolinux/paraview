@@ -147,10 +147,8 @@ bool TestMeshQualityFilter(const vtkm::cont::DataSet& input,
   {
     output = filter.Execute(input);
   }
-  catch (vtkm::cont::ErrorExecution& error)
+  catch (vtkm::cont::ErrorExecution&)
   {
-    std::cout << "Metric '" << outputname << "' threw execution exception " << error.GetMessage()
-              << std::endl;
     return true;
   }
 
@@ -223,7 +221,7 @@ int TestMeshQuality()
   inputs.push_back(singleTypeInput);
 
   expectedValues.push_back(FloatVec{ 0, 0, 1.52012f, 0, 0, 0 });
-  metrics.push_back(vtkm::filter::mesh_info::CellMetric::AspectGamma);
+  metrics.push_back(vtkm::filter::mesh_info::CellMetric::AspectGama);
   metricName.emplace_back("aspectGamma");
   inputs.push_back(explicitInput);
 

@@ -87,7 +87,6 @@ const std::string ArrayBaseName(const std::string& arrayName)
 
 namespace vtkvolume
 {
-VTK_ABI_NAMESPACE_BEGIN
 //--------------------------------------------------------------------------
 std::string ComputeClipPositionImplementation(
   vtkRenderer* vtkNotUsed(ren), vtkVolumeMapper* vtkNotUsed(mapper), vtkVolume* vtkNotUsed(vol))
@@ -1684,7 +1683,9 @@ std::string ComputeLightingMultiDeclaration(vtkRenderer* vtkNotUsed(ren), vtkVol
         \n                   in_specular[component] *\
         \n                   in_lightSpecularColor[0];\
         \n     }\
-        \n  finalColor.xyz = in_ambient[component] * color.rgb * in_lightAmbientColor[0] +\
+        \n  // For the headlight, ignore the light's ambient color\
+        \n  // for now as it is causing the old mapper tests to fail\
+        \n  finalColor.xyz = in_ambient[component] * color.rgb +\
         \n                   diffuse + specular;\
         \n");
   }
@@ -3909,7 +3910,6 @@ std::string ImageSampleImplementationFrag(
   shader += " return;\n";
   return shader;
 }
-VTK_ABI_NAMESPACE_END
 }
 
 #endif // vtkVolumeShaderComposer_h

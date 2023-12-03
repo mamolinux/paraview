@@ -28,7 +28,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPSphereSource);
 
 //------------------------------------------------------------------------------
@@ -276,4 +275,3 @@ void vtkPSphereSource::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

@@ -26,7 +26,6 @@
 #include "vtkFiltersParallelModule.h" // For export macro
 #include "vtkReflectionFilter.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkMultiProcessController;
 
 class VTKFILTERSPARALLEL_EXPORT vtkPReflectionFilter : public vtkReflectionFilter
@@ -60,5 +59,4 @@ private:
   void operator=(const vtkPReflectionFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

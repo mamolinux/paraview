@@ -47,7 +47,7 @@ vtkm::cont::DataSet ExternalFaces::GenerateOutput(const vtkm::cont::DataSet& inp
   for (vtkm::Id fieldIdx = 0; fieldIdx < numFields && !hasCellFields; ++fieldIdx)
   {
     const auto& f = input.GetField(fieldIdx);
-    hasCellFields = f.IsCellField();
+    hasCellFields = f.IsFieldCell();
   }
 
   if (!hasCellFields)
@@ -104,16 +104,16 @@ vtkm::cont::DataSet ExternalFaces::DoExecute(const vtkm::cont::DataSet& input)
 
 bool ExternalFaces::MapFieldOntoOutput(vtkm::cont::DataSet& result, const vtkm::cont::Field& field)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     result.AddField(field);
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     return vtkm::filter::MapFieldPermutation(field, this->Worklet->GetCellIdMap(), result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;

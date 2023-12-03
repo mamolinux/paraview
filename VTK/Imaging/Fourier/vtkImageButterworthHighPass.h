@@ -34,7 +34,6 @@
 #include "vtkImagingFourierModule.h" // For export macro
 #include "vtkThreadedImageAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKIMAGINGFOURIER_EXPORT vtkImageButterworthHighPass : public vtkThreadedImageAlgorithm
 {
 public:
@@ -83,5 +82,4 @@ private:
   void operator=(const vtkImageButterworthHighPass&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

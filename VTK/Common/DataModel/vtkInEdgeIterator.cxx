@@ -24,7 +24,6 @@
 #include "vtkGraphEdge.h"
 #include "vtkObjectFactory.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkInEdgeIterator, Graph, vtkGraph);
 vtkStandardNewMacro(vtkInEdgeIterator);
 //------------------------------------------------------------------------------
@@ -85,4 +84,3 @@ void vtkInEdgeIterator::PrintSelf(ostream& os, vtkIndent indent)
   }
   os << indent << "Vertex: " << this->Vertex << endl;
 }
-VTK_ABI_NAMESPACE_END

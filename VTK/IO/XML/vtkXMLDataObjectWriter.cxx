@@ -33,7 +33,6 @@
 #include "vtkXMLTableWriter.h"
 #include "vtkXMLUnstructuredGridWriter.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLDataObjectWriter);
 
 //------------------------------------------------------------------------------
@@ -167,4 +166,3 @@ int vtkXMLDataObjectWriter::FillInputPortInformation(int vtkNotUsed(port), vtkIn
   info->Set(vtkAlgorithm::INPUT_REQUIRED_DATA_TYPE(), "vtkDataObject");
   return 1;
 }
-VTK_ABI_NAMESPACE_END

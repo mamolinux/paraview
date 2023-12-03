@@ -41,7 +41,6 @@
 #include "vtkInfovisLayoutModule.h" // For export macro
 #include "vtkObject.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkTree;
 class vtkDataArray;
 
@@ -78,7 +77,7 @@ public:
    */
   virtual vtkIdType FindVertex(vtkTree* tree, vtkDataArray* array, float pnt[2]) = 0;
 
-  // Description:
+  // Descripiton:
   // The amount that the regions are shrunk as a value from
   // 0.0 (full size) to 1.0 (shrink to nothing).
   vtkSetClampMacro(ShrinkPercentage, double, 0.0, 1.0);
@@ -95,5 +94,4 @@ private:
   void operator=(const vtkAreaLayoutStrategy&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

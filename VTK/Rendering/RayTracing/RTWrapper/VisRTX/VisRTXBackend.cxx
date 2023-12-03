@@ -24,7 +24,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     RTWError VisRTXBackend::Init()
     {
 #ifdef VISRTX_DYNLOAD
@@ -347,5 +346,4 @@ VTK_ABI_NAMESPACE_BEGIN
 
         return reinterpret_cast<FrameBuffer*>(frameBuffer)->GetDepthTextureGL();
     }
-VTK_ABI_NAMESPACE_END
 }

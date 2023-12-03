@@ -43,7 +43,6 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkAMRSliceFilter);
 vtkCxxSetObjectMacro(vtkAMRSliceFilter, Controller, vtkMultiProcessController);
 
@@ -334,10 +333,6 @@ void vtkAMRSliceFilter::GetAMRSliceInPlane(
   std::vector<int> dataIndices(out->GetNumberOfLevels(), 0);
   for (unsigned int i = 0; i < this->BlocksToLoad.size(); i++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     int flatIndex = this->BlocksToLoad[i];
     unsigned int level;
     unsigned int dataIdx;
@@ -382,12 +377,7 @@ void vtkAMRSliceFilter::GetAMRSliceInPlane(
   vtkTimerLog::MarkEndEvent("AMRSlice::GetAMRSliceInPlane");
 
   vtkTimerLog::MarkStartEvent("AMRSlice::Generate Blanking");
-
-  // Skipping BlankCells incase out is empty
-  if (!this->CheckAbort())
-  {
-    vtkParallelAMRUtilities::BlankCells(out, this->Controller);
-  }
+  vtkParallelAMRUtilities::BlankCells(out, this->Controller);
   vtkTimerLog::MarkEndEvent("AMRSlice::Generate Blanking");
 }
 
@@ -470,7 +460,7 @@ void vtkAMRSliceFilter::GetSliceCellData(vtkUniformGrid* slice, vtkUniformGrid* 
     vtkUnsignedCharArray* uca = vtkArrayDownCast<vtkUnsignedCharArray>(array);
     if (uca != nullptr && uca == slice->GetCellGhostArray())
     {
-      // initialize the ghost array
+      // initiallize the ghost array
       memset(uca->WritePointer(0, numCells), 0, numCells);
     }
     array->Delete();
@@ -618,7 +608,7 @@ int vtkAMRSliceFilter::RequestData(vtkInformation* vtkNotUsed(request),
 
   if (this->IsAMRData2D(inputAMR))
   {
-    outputAMR->CompositeShallowCopy(inputAMR);
+    outputAMR->ShallowCopy(inputAMR);
     return 1;
   }
 
@@ -633,4 +623,3 @@ int vtkAMRSliceFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkTimerLog::MarkEndEvent(eventName.c_str());
   return 1;
 }
-VTK_ABI_NAMESPACE_END

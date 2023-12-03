@@ -31,7 +31,6 @@
 #include "vtkFiltersSourcesModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSSOURCES_EXPORT vtkArrowSource : public vtkPolyDataAlgorithm
 {
 public:
@@ -129,5 +128,4 @@ private:
   void operator=(const vtkArrowSource&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

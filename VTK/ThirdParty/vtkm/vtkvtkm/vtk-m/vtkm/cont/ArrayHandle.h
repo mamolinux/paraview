@@ -314,7 +314,7 @@ public:
   /// Constructs an empty ArrayHandle.
   ///
   VTKM_CONT ArrayHandle()
-    : Buffers(StorageType::CreateBuffers())
+    : Buffers(static_cast<std::size_t>(StorageType::GetNumberOfBuffers()))
   {
   }
 
@@ -349,10 +349,17 @@ public:
   VTKM_CONT ArrayHandle(const std::vector<vtkm::cont::internal::Buffer>& buffers)
     : Buffers(buffers)
   {
+    VTKM_ASSERT(static_cast<vtkm::IdComponent>(this->Buffers.size()) == this->GetNumberOfBuffers());
   }
 
   VTKM_CONT ArrayHandle(std::vector<vtkm::cont::internal::Buffer>&& buffers) noexcept
     : Buffers(std::move(buffers))
+  {
+    VTKM_ASSERT(static_cast<vtkm::IdComponent>(this->Buffers.size()) == this->GetNumberOfBuffers());
+  }
+
+  VTKM_CONT ArrayHandle(const vtkm::cont::internal::Buffer* buffers)
+    : Buffers(buffers, buffers + StorageType::GetNumberOfBuffers())
   {
   }
   ///@}
@@ -413,10 +420,9 @@ public:
     return true; // different valuetype and/or storage
   }
 
-  VTKM_DEPRECATED(1.9, "Use the size of the std::vector returned from GetBuffers.")
-  VTKM_CONT constexpr vtkm::IdComponent GetNumberOfBuffers()
+  VTKM_CONT static constexpr vtkm::IdComponent GetNumberOfBuffers()
   {
-    return static_cast<vtkm::IdComponent>(this->GetBuffers().size());
+    return StorageType::GetNumberOfBuffers();
   }
 
   /// Get the storage.
@@ -770,15 +776,9 @@ public:
     }
   }
 
-  /// \brief Returns the internal `Buffer` structures that hold the data.
+  /// Returns the internal `Buffer` structures that hold the data.
   ///
-  /// Note that great care should be taken when modifying buffers outside of the ArrayHandle.
-  ///
-  VTKM_CONT const std::vector<vtkm::cont::internal::Buffer>& GetBuffers() const
-  {
-    return this->Buffers;
-  }
-  VTKM_CONT std::vector<vtkm::cont::internal::Buffer>& GetBuffers() { return this->Buffers; }
+  VTKM_CONT vtkm::cont::internal::Buffer* GetBuffers() const { return this->Buffers.data(); }
 
 private:
   mutable std::vector<vtkm::cont::internal::Buffer> Buffers;
@@ -789,13 +789,11 @@ protected:
     this->Buffers[static_cast<std::size_t>(index)] = buffer;
   }
 
-  VTKM_CONT void SetBuffers(const std::vector<vtkm::cont::internal::Buffer>& buffers)
+  // BufferContainer must be an iteratable container of Buffer objects.
+  template <typename BufferContainer>
+  VTKM_CONT void SetBuffers(const BufferContainer& buffers)
   {
-    this->Buffers = buffers;
-  }
-  VTKM_CONT void SetBuffers(std::vector<vtkm::cont::internal::Buffer>&& buffers)
-  {
-    this->Buffers = std::move(buffers);
+    std::copy(buffers.begin(), buffers.end(), this->Iterators->Buffers.begin());
   }
 };
 
@@ -833,9 +831,9 @@ VTKM_NEVER_EXPORT VTKM_CONT inline void printSummary_ArrayHandle_Value(
   std::ostream& out,
   vtkm::VecTraitsTagMultipleComponents)
 {
-  using Traits = vtkm::internal::SafeVecTraits<T>;
+  using Traits = vtkm::VecTraits<T>;
   using ComponentType = typename Traits::ComponentType;
-  using IsVecOfVec = typename vtkm::internal::SafeVecTraits<ComponentType>::HasMultipleComponents;
+  using IsVecOfVec = typename vtkm::VecTraits<ComponentType>::HasMultipleComponents;
   vtkm::IdComponent numComponents = Traits::GetNumberOfComponents(value);
   out << "(";
   printSummary_ArrayHandle_Value(Traits::GetComponent(value, 0), out, IsVecOfVec());
@@ -855,10 +853,10 @@ VTKM_NEVER_EXPORT VTKM_CONT inline void printSummary_ArrayHandle_Value(
 {
   out << "{";
   printSummary_ArrayHandle_Value(
-    value.first, out, typename vtkm::internal::SafeVecTraits<T1>::HasMultipleComponents());
+    value.first, out, typename vtkm::VecTraits<T1>::HasMultipleComponents());
   out << ",";
   printSummary_ArrayHandle_Value(
-    value.second, out, typename vtkm::internal::SafeVecTraits<T2>::HasMultipleComponents());
+    value.second, out, typename vtkm::VecTraits<T2>::HasMultipleComponents());
   out << "}";
 }
 
@@ -874,7 +872,7 @@ VTKM_NEVER_EXPORT VTKM_CONT inline void printSummary_ArrayHandle(
 {
   using ArrayType = vtkm::cont::ArrayHandle<T, StorageT>;
   using PortalType = typename ArrayType::ReadPortalType;
-  using IsVec = typename vtkm::internal::SafeVecTraits<T>::HasMultipleComponents;
+  using IsVec = typename vtkm::VecTraits<T>::HasMultipleComponents;
 
   vtkm::Id sz = array.GetNumberOfValues();
 
@@ -917,25 +915,6 @@ namespace internal
 namespace detail
 {
 
-VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>&);
-template <typename T, typename S, typename... Args>
-VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
-                                        const vtkm::cont::ArrayHandle<T, S>& array,
-                                        const Args&... args);
-template <typename... Args>
-VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
-                                        const vtkm::cont::internal::Buffer& buffer,
-                                        const Args&... args);
-
-template <typename... Args>
-VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
-                                        const std::vector<vtkm::cont::internal::Buffer>& addbuffs,
-                                        const Args&... args);
-template <typename Arg0, typename... Args>
-VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
-                                        const Arg0& arg0,
-                                        const Args&... args);
-
 VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>&)
 {
   // Nothing left to add.
@@ -946,7 +925,9 @@ VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer
                                         const vtkm::cont::ArrayHandle<T, S>& array,
                                         const Args&... args)
 {
-  CreateBuffersImpl(buffers, array.GetBuffers(), args...);
+  vtkm::cont::internal::Buffer* arrayBuffers = array.GetBuffers();
+  buffers.insert(buffers.end(), arrayBuffers, arrayBuffers + array.GetNumberOfBuffers());
+  CreateBuffersImpl(buffers, args...);
 }
 
 template <typename... Args>
@@ -966,6 +947,11 @@ VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer
   buffers.insert(buffers.end(), addbuffs.begin(), addbuffs.end());
   CreateBuffersImpl(buffers, args...);
 }
+
+template <typename Arg0, typename... Args>
+VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer>& buffers,
+                                        const Arg0& arg0,
+                                        const Args&... args);
 
 template <typename T, typename S, typename... Args>
 VTKM_CONT inline void CreateBuffersResolveArrays(std::vector<vtkm::cont::internal::Buffer>& buffers,
@@ -1015,7 +1001,7 @@ VTKM_CONT inline void CreateBuffersImpl(std::vector<vtkm::cont::internal::Buffer
 ///   - `ArrayHandle`: The buffers from the `ArrayHandle` are added to the list.
 ///   - `Buffer`: A copy of the buffer is added to the list.
 ///   - `std::vector<Buffer>`: A copy of all buffers in this vector are added to the list.
-///   - Anything else: A buffer with the given object attached as metadata is added to the list.
+///   - Anything else: A buffer with the given object attached as metadata is
 ///
 template <typename... Args>
 VTKM_CONT inline std::vector<vtkm::cont::internal::Buffer> CreateBuffers(const Args&... args)

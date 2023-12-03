@@ -34,7 +34,6 @@
 #include "vtkNew.h"               // For vtkCompositeDataProbeFilter member variable
 #include "vtkPassInputTypeAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractCellLocator;
 class vtkCompositeDataProbeFilter;
 class vtkDataSet;
@@ -135,7 +134,7 @@ public:
   /**
    * Set whether to use the Tolerance field or precompute the tolerance.
    * When on, the tolerance will be computed and the field
-   * value is ignored. On by default.
+   * value is ignored. Off by default.
    */
   void SetComputeTolerance(bool arg);
   bool GetComputeTolerance();
@@ -206,5 +205,4 @@ private:
   void operator=(const vtkResampleWithDataSet&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkResampleWithDataSet_h

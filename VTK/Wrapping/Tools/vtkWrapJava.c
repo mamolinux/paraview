@@ -924,6 +924,12 @@ static int isClassWrapped(const char* classname)
     }
   }
 
+  /* Templated classes are not wrapped in Java */
+  if (strchr(classname, '<'))
+  {
+    return 0;
+  }
+
   return 1;
 }
 
@@ -1578,11 +1584,6 @@ int VTK_PARSE_MAIN(int argc, char* argv[])
     fprintf(fp, "  command->Delete();\n");
     fprintf(fp, "  return result;\n");
     fprintf(fp, "}\n");
-  }
-
-  if (hierarchyInfo)
-  {
-    vtkParseHierarchy_Free(hierarchyInfo);
   }
 
   vtkParse_Free(file_info);

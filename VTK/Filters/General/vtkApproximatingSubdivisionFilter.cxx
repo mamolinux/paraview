@@ -27,7 +27,6 @@
 #include "vtkUnsignedCharArray.h"
 
 // Construct object with number of subdivisions set to 1.
-VTK_ABI_NAMESPACE_BEGIN
 vtkApproximatingSubdivisionFilter::vtkApproximatingSubdivisionFilter() = default;
 
 int vtkApproximatingSubdivisionFilter::RequestData(
@@ -67,11 +66,11 @@ int vtkApproximatingSubdivisionFilter::RequestData(
   inputDS->CopyStructure(input);
   inputDS->CopyAttributes(input);
 
-  bool abort = false;
+  int abort = 0;
   for (level = 0; level < this->NumberOfSubdivisions && !abort; level++)
   {
     this->UpdateProgress(static_cast<double>(level + 1) / this->NumberOfSubdivisions);
-    abort = this->CheckAbort();
+    abort = this->GetAbortExecute();
 
     // Generate topology for the input dataset
     inputDS->BuildLinks();
@@ -212,10 +211,6 @@ void vtkApproximatingSubdivisionFilter::GenerateSubdivisionCells(
   // Now create new cells from existing points and generated edge points
   for (cellId = 0; cellId < numCells; cellId++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     if (inputDS->GetCellType(cellId) != VTK_TRIANGLE)
     {
       continue;
@@ -258,4 +253,3 @@ void vtkApproximatingSubdivisionFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

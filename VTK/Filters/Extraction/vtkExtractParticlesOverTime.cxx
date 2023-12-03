@@ -28,7 +28,6 @@
 #include <set>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractParticlesOverTime);
 
 namespace
@@ -74,8 +73,7 @@ class vtkExtractParticlesOverTimeInternals
 public:
   double GetProgress() const;
   bool ShouldRestart(vtkMTimeType modifiedTime) const;
-  bool GenerateOutput(vtkDataSet* inputDataSet, const std::string& IdChannelArray,
-    vtkExtractParticlesOverTime* filter);
+  bool GenerateOutput(vtkDataSet* inputDataSet, const std::string& IdChannelArray);
 
   int NumberOfTimeSteps = 0;
   vtkMTimeType LastModificationTime = 0;
@@ -119,7 +117,7 @@ bool vtkExtractParticlesOverTimeInternals::ShouldRestart(vtkMTimeType modifiedTi
 
 //------------------------------------------------------------------------------
 bool vtkExtractParticlesOverTimeInternals::GenerateOutput(
-  vtkDataSet* inputDataSet, const std::string& IdChannelArray, vtkExtractParticlesOverTime* filter)
+  vtkDataSet* inputDataSet, const std::string& IdChannelArray)
 {
   vtkNew<vtkSelectionNode> particleSelectionNode;
   vtkSmartPointer<vtkDataArray> array;
@@ -158,7 +156,6 @@ bool vtkExtractParticlesOverTimeInternals::GenerateOutput(
 
   this->SelectionExtractor->SetInputDataObject(0, inputDataSet);
   this->SelectionExtractor->SetInputDataObject(1, particleSelection);
-  this->SelectionExtractor->SetContainerAlgorithm(filter);
   this->SelectionExtractor->Update();
 
   return true;
@@ -313,10 +310,6 @@ int vtkExtractParticlesOverTime::RequestData(
 
     for (vtkIdType index = 0; index < numberOfPoints; ++index)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       vtkIdType pointId = index;
       if (ids)
       {
@@ -337,8 +330,7 @@ int vtkExtractParticlesOverTime::RequestData(
 
     this->Internals->CurrentTimeIndex++;
 
-    if (this->CheckAbort() ||
-      this->Internals->CurrentTimeIndex == this->Internals->NumberOfTimeSteps)
+    if (this->Internals->CurrentTimeIndex == this->Internals->NumberOfTimeSteps)
     {
       this->Internals->CurrentTimeIndex = 0;
       this->Internals->CurrentState = State::EXTRACTION_ENDED;
@@ -347,7 +339,7 @@ int vtkExtractParticlesOverTime::RequestData(
 
   if (this->Internals->CurrentState == State::EXTRACTED)
   {
-    if (!this->Internals->GenerateOutput(particleDataSet, IdChannelArray, this))
+    if (!this->Internals->GenerateOutput(particleDataSet, IdChannelArray))
     {
       this->Internals->CurrentState = State::NOT_EXTRACTED;
       return 0;
@@ -375,4 +367,3 @@ void vtkExtractParticlesOverTime::PrintSelf(ostream& os, vtkIndent indent)
      << "IdChannelArray: " << (this->IdChannelArray.empty() ? "None" : this->IdChannelArray)
      << std::endl;
 }
-VTK_ABI_NAMESPACE_END

@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTemporalInterpolator);
 
 //------------------------------------------------------------------------------
@@ -253,10 +252,6 @@ int vtkTemporalInterpolator::Execute(vtkInformation*,
   originalTimes->SetNumberOfTuples(numTimeSteps);
   for (int i = 0; i < numTimeSteps; i++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     originalTimes->SetValue(i, inputs[i]->GetInformation()->Get(vtkDataObject::DATA_TIME_STEP()));
   }
   outData->GetFieldData()->AddArray(originalTimes);
@@ -623,4 +618,3 @@ vtkDataArray* vtkTemporalInterpolator ::InterpolateDataArray(
 
   return output;
 }
-VTK_ABI_NAMESPACE_END

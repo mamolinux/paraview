@@ -40,7 +40,6 @@
 #include "vtkInteractionStyleModule.h" // For export macro
 #include "vtkInteractorStyle.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCellPicker;
 
 class VTKINTERACTIONSTYLE_EXPORT vtkInteractorStyleTrackballActor : public vtkInteractorStyle
@@ -93,5 +92,4 @@ private:
   void operator=(const vtkInteractorStyleTrackballActor&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

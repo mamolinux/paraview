@@ -29,7 +29,6 @@
 #include <vector>
 
 //=============================================================================
-VTK_ABI_NAMESPACE_BEGIN
 class vtkLogger::LogScopeRAII::LSInternals
 {
 public:
@@ -71,11 +70,9 @@ vtkLogger::LogScopeRAII::~LogScopeRAII()
   delete this->Internals;
 }
 //=============================================================================
-VTK_ABI_NAMESPACE_END
 
 namespace detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 #if VTK_MODULE_ENABLE_VTK_loguru
 using scope_pair = std::pair<std::string, std::shared_ptr<loguru::LogScopeRAII>>;
 static std::mutex g_mutex;
@@ -109,13 +106,11 @@ static void pop_scope(const char* id)
     LOG_F(ERROR, "Mismatched scope! expected (%s), got (%s)", vector.back().first.c_str(), id);
   }
 }
-VTK_THREAD_LOCAL char ThreadName[128] = {};
 #endif
 
-VTK_ABI_NAMESPACE_END
+static VTK_THREAD_LOCAL std::string ThreadName;
 }
 
-VTK_ABI_NAMESPACE_BEGIN
 //=============================================================================
 bool vtkLogger::EnableUnsafeSignalHandler = true;
 vtkLogger::Verbosity vtkLogger::InternalVerbosityLevel = vtkLogger::VERBOSITY_1;
@@ -150,9 +145,9 @@ void vtkLogger::Init(int& argc, char* argv[], const char* verbosity_flag /*= "-v
   loguru::Options options;
   options.verbosity_flag = verbosity_flag;
   options.unsafe_signal_handler = vtkLogger::EnableUnsafeSignalHandler;
-  if (strlen(detail::ThreadName) > 0)
+  if (!detail::ThreadName.empty())
   {
-    options.main_thread_name = detail::ThreadName;
+    options.main_thread_name = detail::ThreadName.c_str();
   }
   loguru::init(argc, argv, options);
   loguru::g_stderr_verbosity = current_stderr_verbosity;
@@ -224,7 +219,7 @@ void vtkLogger::SetThreadName(const std::string& name)
   loguru::set_thread_name(name.c_str());
   // Save threadname so if this is called before `Init`, we can pass the thread
   // name to loguru::init().
-  strncpy(detail::ThreadName, name.c_str(), sizeof(detail::ThreadName) - 1);
+  detail::ThreadName = name;
 #else
   (void)name;
 #endif
@@ -451,4 +446,3 @@ vtkLogger::Verbosity vtkLogger::ConvertToVerbosity(const char* text)
   }
   return vtkLogger::VERBOSITY_INVALID;
 }
-VTK_ABI_NAMESPACE_END
