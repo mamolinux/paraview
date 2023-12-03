@@ -1,0 +1,768 @@
+Index: paraview/VTK/Documentation/release/dev/adios2-vtx-reader-non-mpi-build.md
+===================================================================
+--- /dev/null	1970-01-01 00:00:00.000000000 +0000
++++ paraview/VTK/Documentation/release/dev/adios2-vtx-reader-non-mpi-build.md	2023-12-03 21:28:50.460631903 +0100
+@@ -0,0 +1,3 @@
++## IOADIOS2 VTX reader supports non-MPI builds
++
++The ADIOS2 VTX reader can now be built with or without MPI enabled.
+Index: paraview/VTK/IO/ADIOS2/CMakeLists.txt
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/CMakeLists.txt	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/CMakeLists.txt	2023-12-03 21:28:50.460631903 +0100
+@@ -25,28 +25,26 @@
+ list(APPEND private_templates ${private_templates_core})
+ 
+ # Build VTX Schema for Parallel
+-if (TARGET VTK::ParallelMPI)
+-  set(classes_vtx vtkADIOS2VTXReader)
+-  set(private_classes_vtx
+-    VTX/VTXSchemaManager
+-    VTX/common/VTXDataArray
+-    VTX/common/VTXHelper
+-    VTX/schema/VTXSchema
+-    VTX/schema/vtk/VTXvtkBase
+-    VTX/schema/vtk/VTXvtkVTI
+-    VTX/schema/vtk/VTXvtkVTU)
+-  set(private_headers_vtx VTX/common/VTXTypes.h)
+-  set(private_templates_vtx
+-    VTX/common/VTXHelper.txx
+-    VTX/schema/VTXSchema.txx
+-    VTX/schema/vtk/VTXvtkVTI.txx
+-    VTX/schema/vtk/VTXvtkVTU.txx)
++set(classes_vtx vtkADIOS2VTXReader)
++set(private_classes_vtx
++  VTX/VTXSchemaManager
++  VTX/common/VTXDataArray
++  VTX/common/VTXHelper
++  VTX/schema/VTXSchema
++  VTX/schema/vtk/VTXvtkBase
++  VTX/schema/vtk/VTXvtkVTI
++  VTX/schema/vtk/VTXvtkVTU)
++set(private_headers_vtx VTX/common/VTXTypes.h)
++set(private_templates_vtx
++  VTX/common/VTXHelper.txx
++  VTX/schema/VTXSchema.txx
++  VTX/schema/vtk/VTXvtkVTI.txx
++  VTX/schema/vtk/VTXvtkVTU.txx)
+ 
+-  list(APPEND classes   ${classes_vtx})
+-  list(APPEND private_classes   ${private_classes_vtx})
+-  list(APPEND private_headers   ${private_headers_vtx})
+-  list(APPEND private_templates ${private_templates_vtx})
+-endif ()
++list(APPEND classes   ${classes_vtx})
++list(APPEND private_classes   ${private_classes_vtx})
++list(APPEND private_headers   ${private_headers_vtx})
++list(APPEND private_templates ${private_templates_vtx})
+ 
+ vtk_module_add_module(VTK::IOADIOS2
+   CLASSES   ${classes}
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/ADIOSTestUtilities.h
+===================================================================
+--- /dev/null	1970-01-01 00:00:00.000000000 +0000
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/ADIOSTestUtilities.h	2023-12-03 21:28:50.460631903 +0100
+@@ -0,0 +1,15 @@
++// SPDX-FileCopyrightText: Copyright (c) Ken Martin, Will Schroeder, Bill Lorensen
++// SPDX-License-Identifier: BSD-3-Clause
++
++#ifndef ADIOSTestUtilities_h
++#define ADIOSTestUtilities_h
++
++// adios2::fstream has private copy c'tor and no move operations defined,
++// so we can't create a wrapper to create and return an fstream
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
++#define ADIOS_OPEN(fw, fileName) adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm())
++#else
++#define ADIOS_OPEN(fw, fileName) adios2::fstream fw(fileName, adios2::fstream::out)
++#endif
++
++#endif // ADIOSTestUtilities_h
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/CMakeLists.txt
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/CMakeLists.txt	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/CMakeLists.txt	2023-12-03 21:28:50.460631903 +0100
+@@ -14,17 +14,12 @@
+   vtk_test_cxx_executable(vtkIOADIOS2CxxTests-MPI mpiTests)
+ 
+   # VTX tests
+-  vtk_add_test_cxx(vtkIOADIOS2VTXCxxTests tests TESTING_DATA NO_OUTPUT
+-    UnitTestIOADIOS2VTX.cxx,NO_VALID
+-    #TestIOADIOS2VTX_VTI3D.cxx,
+-    TestIOADIOS2VTX_VTI3DRendering.cxx,NO_VALID
+-    #TestIOADIOS2VTX_VTU3D.cxx,NO_VALID
+-    TestIOADIOS2VTX_VTU3DRendering.cxx,NO_VALID
+-    TestIOADIOS2VTX_VTU2DRendering.cxx,NO_VALID
+-    TestIOADIOS2VTX_VTU1DRendering.cxx,NO_VALID)
++  set(TestIOADIOS2VTX_VTI3DRendering_NUMPROCS 2)
++  vtk_add_test_mpi(vtkIOADIOS2VTXCxxTests-MPI mpiTests TESTING_DATA NO_OUTPUT
++    TestIOADIOS2VTX_VTI3DRendering.cxx,NO_VALID)
+ 
+-  vtk_test_cxx_executable(vtkIOADIOS2VTXCxxTests tests)
+-  target_link_libraries(vtkIOADIOS2VTXCxxTests PUBLIC adios2::adios2)
++  vtk_test_cxx_executable(vtkIOADIOS2VTXCxxTests-MPI mpiTests)
++  target_link_libraries(vtkIOADIOS2VTXCxxTests-MPI PUBLIC adios2::adios2)
+ else ()
+   vtk_add_test_cxx(vtkIOADIOS2CxxTests tests TESTING_DATA
+     TestADIOS2BPReaderSingleTimeStep.cxx
+@@ -33,3 +28,16 @@
+ 
+   vtk_test_cxx_executable(vtkIOADIOS2CxxTests tests)
+ endif ()
++
++# VTX tests
++vtk_add_test_cxx(vtkIOADIOS2VTXCxxTests tests TESTING_DATA NO_OUTPUT
++  UnitTestIOADIOS2VTX.cxx,NO_VALID
++  #TestIOADIOS2VTX_VTI3D.cxx,
++  TestIOADIOS2VTX_VTI3DRendering.cxx,NO_VALID
++  #TestIOADIOS2VTX_VTU3D.cxx,NO_VALID
++  TestIOADIOS2VTX_VTU3DRendering.cxx,NO_VALID
++  TestIOADIOS2VTX_VTU2DRendering.cxx,NO_VALID
++  TestIOADIOS2VTX_VTU1DRendering.cxx,NO_VALID)
++
++vtk_test_cxx_executable(vtkIOADIOS2VTXCxxTests tests)
++target_link_libraries(vtkIOADIOS2VTXCxxTests PUBLIC adios2::adios2)
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTI3DRendering.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTI3DRendering.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTI3DRendering.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -26,6 +26,7 @@
+  *      Author: William F Godoy godoywf@ornl.gov
+  */
+ 
++#include "ADIOSTestUtilities.h"
+ #include "vtkADIOS2VTXReader.h"
+ 
+ #include <numeric>
+@@ -38,9 +39,11 @@
+ #include "vtkImageData.h"
+ #include "vtkInformation.h"
+ #include "vtkLookupTable.h"
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
+ #include "vtkMPIController.h"
++#endif
+ #include "vtkMultiBlockDataSet.h"
+ #include "vtkMultiPieceDataSet.h"
+ #include "vtkMultiProcessController.h"
+@@ -55,6 +58,7 @@
+ 
+ namespace
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -86,6 +90,7 @@
+   MPI_Comm_size(comm, &size);
+   return size;
+ }
++#endif
+ 
+ std::size_t TotalElements(const std::vector<std::size_t>& dimensions) noexcept
+ {
+@@ -122,7 +127,7 @@
+   std::vector<double> T(totalElements);
+   std::iota(T.begin(), T.end(), static_cast<double>(rank * totalElements));
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.write("time", 0);
+   fw.write("T", T.data(), shape, start, count);
+@@ -133,12 +138,17 @@
+ 
+ int TestIOADIOS2VTX_VTI3DRendering(int argc, char* argv[])
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   vtkNew<vtkMPIController> mpiController;
+   mpiController->Initialize(&argc, &argv, 0);
+   vtkMultiProcessController::SetGlobalController(mpiController);
+ 
+   const int rank = MPIGetRank();
+   const int size = MPIGetSize();
++#else
++  const int rank = 0;
++  const int size = 1;
++#endif
+ 
+   vtkNew<vtkTesting> testing;
+   const std::string rootDirectory(testing->GetTempDirectory());
+@@ -189,7 +199,9 @@
+   renderWindow->Render();
+   // renderWindowInteractor->Start();
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   mpiController->Finalize();
++#endif
+ 
+   return EXIT_SUCCESS;
+ }
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU1DRendering.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU1DRendering.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU1DRendering.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -27,6 +27,7 @@
+  *      Author: William F Godoy godoywf@ornl.gov
+  */
+ 
++#include "ADIOSTestUtilities.h"
+ #include "vtkADIOS2VTXReader.h"
+ 
+ #include <numeric> //std::iota
+@@ -38,9 +39,11 @@
+ #include "vtkDataSetMapper.h"
+ #include "vtkInformation.h"
+ #include "vtkLookupTable.h"
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
+ #include "vtkMPIController.h"
++#endif
+ #include "vtkMultiBlockDataSet.h"
+ #include "vtkMultiPieceDataSet.h"
+ #include "vtkMultiProcessController.h"
+@@ -57,6 +60,7 @@
+ 
+ namespace
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -80,6 +84,7 @@
+   MPI_Comm_rank(comm, &rank);
+   return rank;
+ }
++#endif
+ 
+ void WriteBP(const std::string& fileName)
+ {
+@@ -103,7 +108,7 @@
+   std::vector<double> sol(6);
+   std::iota(sol.begin(), sol.end(), 1.);
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+   fs.write("types", 3);
+   fs.write("connectivity", connectivity.data(), {}, {}, { 5, 3 });
+   fs.write("vertices", vertices.data(), {}, {}, { 6, 1 });
+@@ -135,10 +140,14 @@
+ 
+ int TestIOADIOS2VTX_VTU1DRendering(int argc, char* argv[])
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   vtkNew<vtkMPIController> mpiController;
+   mpiController->Initialize(&argc, &argv, 0);
+   vtkMultiProcessController::SetGlobalController(mpiController);
+   const int rank = MPIGetRank();
++#else
++  const int rank = 0;
++#endif
+ 
+   vtkNew<vtkTesting> testing;
+   const std::string rootDirectory(testing->GetTempDirectory());
+@@ -187,7 +196,9 @@
+   renderWindowInteractor->SetRenderWindow(renderWindow);
+   renderWindow->Render();
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   mpiController->Finalize();
++#endif
+ 
+   return EXIT_SUCCESS;
+ }
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU2DRendering.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU2DRendering.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU2DRendering.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -27,6 +27,7 @@
+  *      Author: William F Godoy godoywf@ornl.gov
+  */
+ 
++#include "ADIOSTestUtilities.h"
+ #include "vtkADIOS2VTXReader.h"
+ 
+ #include <numeric> //std::iota
+@@ -38,9 +39,11 @@
+ #include "vtkDataSetMapper.h"
+ #include "vtkInformation.h"
+ #include "vtkLookupTable.h"
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
+ #include "vtkMPIController.h"
++#endif
+ #include "vtkMultiBlockDataSet.h"
+ #include "vtkMultiPieceDataSet.h"
+ #include "vtkMultiProcessController.h"
+@@ -57,6 +60,7 @@
+ 
+ namespace
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -80,6 +84,7 @@
+   MPI_Comm_rank(comm, &rank);
+   return rank;
+ }
++#endif
+ 
+ void WriteBP(const std::string& fileName)
+ {
+@@ -100,7 +105,7 @@
+   std::vector<double> sol(6);
+   std::iota(sol.begin(), sol.end(), 1.);
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+   fs.write("types", 8);
+   fs.write("connectivity", connectivity.data(), {}, {}, { 2, 5 });
+   fs.write("vertices", vertices.data(), {}, {}, { 6, 2 });
+@@ -132,10 +137,14 @@
+ 
+ int TestIOADIOS2VTX_VTU2DRendering(int argc, char* argv[])
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   vtkNew<vtkMPIController> mpiController;
+   mpiController->Initialize(&argc, &argv, 0);
+   vtkMultiProcessController::SetGlobalController(mpiController);
+   const int rank = MPIGetRank();
++#else
++  const int rank = 0;
++#endif
+ 
+   vtkNew<vtkTesting> testing;
+   const std::string rootDirectory(testing->GetTempDirectory());
+@@ -184,7 +193,9 @@
+   renderWindowInteractor->SetRenderWindow(renderWindow);
+   renderWindow->Render();
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   mpiController->Finalize();
++#endif
+ 
+   return EXIT_SUCCESS;
+ }
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU3DRendering.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU3DRendering.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/TestIOADIOS2VTX_VTU3DRendering.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -27,6 +27,7 @@
+  *      Author: William F Godoy godoywf@ornl.gov
+  */
+ 
++#include "ADIOSTestUtilities.h"
+ #include "vtkADIOS2VTXReader.h"
+ 
+ #include <numeric> //std::iota
+@@ -38,9 +39,11 @@
+ #include "vtkDataSetMapper.h"
+ #include "vtkInformation.h"
+ #include "vtkLookupTable.h"
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
+ #include "vtkMPIController.h"
++#endif
+ #include "vtkMultiBlockDataSet.h"
+ #include "vtkMultiPieceDataSet.h"
+ #include "vtkMultiProcessController.h"
+@@ -57,6 +60,7 @@
+ 
+ namespace
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -80,6 +84,7 @@
+   MPI_Comm_rank(comm, &rank);
+   return rank;
+ }
++#endif
+ 
+ void WriteBP(const std::string& fileName)
+ {
+@@ -114,7 +119,7 @@
+   std::vector<double> sol(45);
+   std::iota(sol.begin(), sol.end(), 1.);
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+   fs.write("types", 11);
+   fs.write("connectivity", connectivity.data(), {}, {}, { 16, 9 });
+   fs.write("material", material.data(), {}, {}, { 16 });
+@@ -150,10 +155,14 @@
+ 
+ int TestIOADIOS2VTX_VTU3DRendering(int argc, char* argv[])
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   vtkNew<vtkMPIController> mpiController;
+   mpiController->Initialize(&argc, &argv, 0);
+   vtkMultiProcessController::SetGlobalController(mpiController);
+   const int rank = MPIGetRank();
++#else
++  const int rank = 0;
++#endif
+ 
+   vtkNew<vtkTesting> testing;
+   const std::string rootDirectory(testing->GetTempDirectory());
+@@ -202,7 +211,9 @@
+   renderWindowInteractor->SetRenderWindow(renderWindow);
+   renderWindow->Render();
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   mpiController->Finalize();
++#endif
+ 
+   return EXIT_SUCCESS;
+ }
+Index: paraview/VTK/IO/ADIOS2/Testing/Cxx/UnitTestIOADIOS2VTX.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/Testing/Cxx/UnitTestIOADIOS2VTX.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/Testing/Cxx/UnitTestIOADIOS2VTX.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -26,11 +26,14 @@
+  *      Author: William F Godoy godoywf@ornl.gov
+  */
+ 
++#include "ADIOSTestUtilities.h"
+ #include "vtkADIOS2VTXReader.h"
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
+ #include "vtkMPIController.h"
++#endif
+ #include "vtkMultiProcessController.h"
+ #include "vtkNew.h"
+ #include "vtkTesting.h"
+@@ -41,6 +44,7 @@
+ 
+ namespace
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -56,12 +60,13 @@
+ 
+   return comm;
+ }
++#endif
+ 
+ void WriteBPFileNoSchema(const std::string& fileName)
+ {
+   const std::string extent = "0 10 0 10 0 10";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   for (size_t t = 0; t < 2; ++t)
+   {
+     fw.write("dummy", t);
+@@ -89,7 +94,7 @@
+       </ImageData>
+     </VTKFileWrong>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -113,7 +118,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -137,7 +142,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -161,7 +166,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -188,7 +193,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -217,7 +222,7 @@
+ 
+      <VTKFile type="ImageData" version="0.1" byte_order="LittleEndian" />)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -241,7 +246,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -264,7 +269,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -287,7 +292,7 @@
+       </XXXImageData>
+   </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   for (size_t t = 0; t < 2; ++t)
+   {
+@@ -316,7 +321,7 @@
+     <ImageData />
+   </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   for (size_t t = 0; t < 2; ++t)
+   {
+@@ -347,7 +352,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -373,7 +378,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -399,7 +404,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -426,7 +431,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -443,7 +448,7 @@
+           </ImageData>
+         </VTKFile>)";
+ 
+-  adios2::fstream fw(fileName, adios2::fstream::out, MPIGetComm());
++  ADIOS_OPEN(fw, fileName);
+   fw.write_attribute("vtk.xml", imageSchema);
+   fw.close();
+ }
+@@ -456,7 +461,7 @@
+           </UnstructuredGrid>
+         </VTKFile>)";
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+   fs.write_attribute("vtk.xml", unstructureGridSchema);
+   fs.close();
+ }
+@@ -481,7 +486,7 @@
+           </UnstructuredGrid>
+         </VTKFile>)";
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+ 
+   std::vector<uint32_t> dummyConnectivity(18, 1);
+   std::vector<double> dummyVertices(9, 1.05);
+@@ -531,7 +536,7 @@
+   // clang-format on
+   std::vector<double> dummySol(8, -1);
+ 
+-  adios2::fstream fs(fileName, adios2::fstream::out, MPI_COMM_SELF);
++  ADIOS_OPEN(fs, fileName);
+   fs.write<double>("types", 11.);
+   fs.write("connectivity", dummyConnectivity.data(), {}, {}, { 1, 9 });
+   fs.write("vertices", dummyVertices.data(), {}, {}, { 8, 3 });
+@@ -573,9 +578,11 @@
+     }
+   };
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   vtkNew<vtkMPIController> mpiController;
+   mpiController->Initialize(&argc, &argv, 0);
+   vtkMultiProcessController::SetGlobalController(mpiController);
++#endif
+ 
+   size_t testID = 0;
+   std::string fileName;
+@@ -624,6 +631,8 @@
+       "ERROR: ADIOS2 VTK Reader unit test " + std::to_string(testID) + " failed\n");
+   }
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   mpiController->Finalize();
++#endif
+   return 0;
+ }
+Index: paraview/VTK/IO/ADIOS2/VTX/VTXSchemaManager.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/VTX/VTXSchemaManager.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/VTX/VTXSchemaManager.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -25,6 +25,7 @@
+ #include "schema/vtk/VTXvtkVTI.h"
+ #include "schema/vtk/VTXvtkVTU.h"
+ 
++#include <vtkLogger.h>
+ #include <vtk_pugixml.h>
+ #include <vtksys/SystemTools.hxx>
+ 
+@@ -40,7 +41,11 @@
+   // can't do it in the constructor as it need MPI initialized
+   if (!this->ADIOS)
+   {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+     this->ADIOS.reset(new adios2::ADIOS(helper::MPIGetComm()));
++#else
++    this->ADIOS.reset(new adios2::ADIOS());
++#endif
+   }
+ 
+   if (!this->IO && !this->Engine)
+Index: paraview/VTK/IO/ADIOS2/VTX/common/VTXHelper.cxx
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/VTX/common/VTXHelper.cxx	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/VTX/common/VTXHelper.cxx	2023-12-03 21:28:50.460631903 +0100
+@@ -27,8 +27,10 @@
+ #include <numeric> //std::accumulate
+ #include <sstream>
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include "vtkMPI.h"
+ #include "vtkMPICommunicator.h"
++#endif
+ #include "vtkMultiProcessController.h"
+ 
+ #include <vtksys/FStream.hxx>
+@@ -39,6 +41,7 @@
+ namespace helper
+ {
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ MPI_Comm MPIGetComm()
+ {
+   MPI_Comm comm = MPI_COMM_NULL;
+@@ -53,21 +56,30 @@
+   }
+   return comm;
+ }
++#endif
+ 
+ int MPIGetRank()
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   MPI_Comm comm = MPIGetComm();
+   int rank;
+   MPI_Comm_rank(comm, &rank);
+   return rank;
++#else
++  return 0;
++#endif
+ }
+ 
+ int MPIGetSize()
+ {
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+   MPI_Comm comm = MPIGetComm();
+   int size;
+   MPI_Comm_size(comm, &size);
+   return size;
++#else
++  return 1;
++#endif
+ }
+ 
+ pugi::xml_document XMLDocument(
+Index: paraview/VTK/IO/ADIOS2/VTX/common/VTXHelper.h
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/VTX/common/VTXHelper.h	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/VTX/common/VTXHelper.h	2023-12-03 21:28:50.460631903 +0100
+@@ -31,7 +31,9 @@
+ #include <utility> // std::pair
+ #include <vector>
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ #include <vtk_mpi.h>
++#endif
+ 
+ #include "vtkDataArray.h"
+ #include "vtkIdTypeArray.h"
+@@ -46,8 +48,10 @@
+ namespace helper
+ {
+ 
++#if VTK_MODULE_ENABLE_VTK_ParallelMPI
+ /** Get current MPI global communicator from VTK */
+ MPI_Comm MPIGetComm();
++#endif
+ 
+ /** Get current MPI rank from MPIGetComm */
+ int MPIGetRank();
+Index: paraview/VTK/IO/ADIOS2/vtk.module
+===================================================================
+--- paraview.orig/VTK/IO/ADIOS2/vtk.module	2023-12-03 21:28:50.464631944 +0100
++++ paraview/VTK/IO/ADIOS2/vtk.module	2023-12-03 21:28:50.460631903 +0100
+@@ -11,10 +11,10 @@
+ OPTIONAL_DEPENDS
+   VTK::ParallelMPI
+   VTK::mpi
+-  VTK::vtksys
+-  VTK::pugixml
+ PRIVATE_DEPENDS
+   VTK::CommonDataModel
++  VTK::vtksys
++  VTK::pugixml
+ TEST_DEPENDS
+   VTK::IOLegacy
+   VTK::IOXML

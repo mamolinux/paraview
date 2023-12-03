@@ -9,6 +9,8 @@ paraview (5.11.2+dfsg-1) UNRELEASED; urgency=medium
     - 64-bit architectures only
     - Build-Depends: libadios2-mpi-c++11-dev
     - point the cmake search path at the mpi variant of Adios2
+    - add debian/patches/adios2_v2.9_*.diff applying patches from
+      upstream VTK git repo enabling build with adios2 v2.9
   * Enable GmshIO plugin for reading gmsh files. Closes: #1054159.
     - Build-Depends: libgmsh-dev
 
