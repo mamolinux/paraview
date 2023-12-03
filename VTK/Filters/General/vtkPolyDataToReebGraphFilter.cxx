@@ -22,7 +22,6 @@
 #include "vtkPolyData.h"
 #include "vtkReebGraph.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPolyDataToReebGraphFilter);
 
 //------------------------------------------------------------------------------
@@ -82,12 +81,11 @@ int vtkPolyDataToReebGraphFilter::RequestData(
   {
     vtkElevationFilter* eFilter = vtkElevationFilter::New();
     eFilter->SetInputData(input);
-    eFilter->SetContainerAlgorithm(this);
     eFilter->Update();
     output->Build(vtkPolyData::SafeDownCast(eFilter->GetOutput()), "Elevation");
     eFilter->Delete();
   }
-  else if (!this->CheckAbort())
+  else
   {
     output->Build(input, FieldId);
   }
@@ -100,4 +98,3 @@ int vtkPolyDataToReebGraphFilter::RequestData(
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

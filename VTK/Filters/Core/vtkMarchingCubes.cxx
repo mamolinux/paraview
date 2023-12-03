@@ -40,7 +40,6 @@
 #include "vtkUnsignedLongArray.h"
 #include "vtkUnsignedShortArray.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMarchingCubes);
 
 // Description:
@@ -218,7 +217,7 @@ struct ComputeGradientWorker
     for (k = 0; k < (dims[2] - 1); k++)
     {
       self->UpdateProgress(k / static_cast<double>(dims[2] - 1));
-      if (self->CheckAbort())
+      if (self->GetAbortExecute())
       {
         break;
       }
@@ -607,4 +606,3 @@ void vtkMarchingCubes::PrintSelf(ostream& os, vtkIndent indent)
     os << indent << "Locator: (none)\n";
   }
 }
-VTK_ABI_NAMESPACE_END

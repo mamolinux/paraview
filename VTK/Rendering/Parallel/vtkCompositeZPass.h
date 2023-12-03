@@ -34,7 +34,6 @@
 #include "vtkRenderPass.h"
 #include "vtkRenderingParallelModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkMultiProcessController;
 
 class vtkPixelBufferObject;
@@ -109,5 +108,4 @@ private:
   void operator=(const vtkCompositeZPass&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

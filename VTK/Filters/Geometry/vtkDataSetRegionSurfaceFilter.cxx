@@ -32,7 +32,6 @@
 
 #include <map>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSetRegionSurfaceFilter::Internals
 {
 public:
@@ -147,8 +146,6 @@ int vtkDataSetRegionSurfaceFilter::RequestData(
     vtkPolyData* output = vtkPolyData::GetData(outputVector, 0);
     output->GetPointData()->RemoveArray("vtkOriginalPointIds");
   }
-
-  this->CheckAbort();
 
   return 1;
 }
@@ -307,7 +304,7 @@ int vtkDataSetRegionSurfaceFilter::UnstructuredGridExecute(
   // Traverse cells to extract geometry
   //
   progressCount = 0;
-  bool abort = false;
+  int abort = 0;
   vtkIdType progressInterval = numCells / 20 + 1;
 
   // First insert all points lines in output and 3D geometry in hash.
@@ -323,7 +320,7 @@ int vtkDataSetRegionSurfaceFilter::UnstructuredGridExecute(
     {
       vtkDebugMacro(<< "Process cell #" << cellId);
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->CheckAbort();
+      abort = this->GetAbortExecute();
       progressCount = 0;
     }
     progressCount++;
@@ -1172,4 +1169,3 @@ vtkFastGeomQuad* vtkDataSetRegionSurfaceFilter::GetNextVisibleQuadFromHash()
 
   return quad;
 }
-VTK_ABI_NAMESPACE_END

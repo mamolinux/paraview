@@ -31,7 +31,6 @@
 #include "vtkCommonComputationalGeometryModule.h" // For export macro
 #include "vtkSpline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCOMPUTATIONALGEOMETRY_EXPORT vtkCardinalSpline : public vtkSpline
 {
 public:
@@ -69,5 +68,4 @@ private:
   void operator=(const vtkCardinalSpline&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

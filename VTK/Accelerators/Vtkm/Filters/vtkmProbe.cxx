@@ -28,9 +28,10 @@
 #include "vtkmlib/ArrayConverters.h"
 #include "vtkmlib/DataSetConverters.h"
 
-#include "vtkm/filter/resampling/Probe.h"
+#include "vtkmFilterPolicy.h"
 
-VTK_ABI_NAMESPACE_BEGIN
+#include "vtkm/filter/Probe.h"
+
 vtkStandardNewMacro(vtkmProbe);
 
 //------------------------------------------------------------------------------
@@ -96,7 +97,7 @@ int vtkmProbe::RequestData(vtkInformation* vtkNotUsed(request), vtkInformationVe
       return 0;
     }
 
-    vtkm::filter::resampling::Probe probe;
+    vtkm::filter::Probe probe;
     // The input in VTK is the geometry in VTKM and the source in VTK is the input
     // in VTKM.
     probe.SetGeometry(in);
@@ -262,4 +263,3 @@ void vtkmProbe::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "PassCellArrays: " << this->PassCellArrays << "\n";
   os << indent << "PassFieldArray: " << this->PassFieldArrays << "\n";
 }
-VTK_ABI_NAMESPACE_END

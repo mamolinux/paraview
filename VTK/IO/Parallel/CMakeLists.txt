@@ -18,4 +18,3 @@ vtk_module_add_module(VTK::IOParallel
   CLASSES ${classes}
   SOURCES ${sources}
   PRIVATE_HEADERS ${private_headers})
-vtk_add_test_mangling(VTK::IOParallel)

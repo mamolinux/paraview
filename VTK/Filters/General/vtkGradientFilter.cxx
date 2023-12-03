@@ -52,9 +52,7 @@
 
 //------------------------------------------------------------------------------
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkGradientFilter);
-VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -100,8 +98,7 @@ int GetCellParametricData(
 template <class GridT, class DataT>
 void ComputeGradientsSG(GridT* output, int* dims, DataT* array, DataT* gradients,
   int numberOfInputComponents, int fieldAssociation, DataT* vorticity, DataT* qCriterion,
-  DataT* divergence, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost,
-  vtkGradientFilter* filter);
+  DataT* divergence, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost);
 
 bool vtkGradientFilterHasArray(vtkFieldData* fieldData, vtkDataArray* array)
 {
@@ -166,7 +163,6 @@ int GetOutputDataType(DataT vtkNotUsed(data))
 
 } // end anonymous namespace
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkGradientFilter::vtkGradientFilter()
 {
@@ -406,17 +402,14 @@ struct GradientsBase
   TData* Vorticity;
   TData* QCriterion;
   TData* Divergence;
-  vtkGradientFilter* Filter;
 
-  GradientsBase(
-    TData* a, int numComp, TData* g, TData* v, TData* q, TData* d, vtkGradientFilter* filter)
+  GradientsBase(TData* a, int numComp, TData* g, TData* v, TData* q, TData* d)
     : Array(a)
     , NumComp(numComp)
     , Gradients(g)
     , Vorticity(v)
     , QCriterion(q)
     , Divergence(d)
-    , Filter(filter)
   {
   }
 };
@@ -433,8 +426,8 @@ struct PointGradients : public GradientsBase<TData>
   vtkSMPThreadLocal<std::vector<double>> Gradient;
 
   PointGradients(vtkDataSet* input, vtkStaticCellLinks* links, TData* a, int numComp, TData* g,
-    TData* v, TData* q, TData* d, int highestDim, int cellOption, vtkGradientFilter* filter)
-    : GradientsBase<TData>(a, numComp, g, v, q, d, filter)
+    TData* v, TData* q, TData* d, int highestDim, int cellOption)
+    : GradientsBase<TData>(a, numComp, g, v, q, d)
     , Input(input)
     , Links(links)
     , HighestDim(highestDim)
@@ -463,19 +456,8 @@ struct PointGradients : public GradientsBase<TData>
     // the maximum expected dimension so we can exit out of the check loop quicker
     const int maxCellDimension = input->IsA("vtkPolyData") ? 2 : 3;
 
-    bool isFirst = vtkSMPTools::GetSingleThread();
-
     for (; ptId < endPtId; ptId++)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       double pointcoords[3];
       input->GetPoint(ptId, pointcoords);
       // Get all cells touching this point.
@@ -489,9 +471,8 @@ struct PointGradients : public GradientsBase<TData>
         this->HighestDim = 0;
         for (vtkIdType neighbor = 0; neighbor < numCellNeighbors; neighbor++)
         {
-          const auto cellType =
-            static_cast<unsigned char>(input->GetCellType(cellsOnPoint[neighbor]));
-          int cellDimension = vtkCellTypes::GetDimension(cellType);
+          input->GetCell(cellsOnPoint[neighbor], cell);
+          int cellDimension = cell->GetCellDimension();
           if (cellDimension > this->HighestDim)
           {
             this->HighestDim = cellDimension;
@@ -583,13 +564,13 @@ struct PointGradientsWorker
   template <typename DataT>
   void operator()(DataT* array, vtkDataSet* input, vtkStaticCellLinks* links,
     vtkDataArray* gradients, vtkDataArray* vorticity, vtkDataArray* qCriterion,
-    vtkDataArray* divergence, int highestDim, int cellOption, vtkGradientFilter* filter)
+    vtkDataArray* divergence, int highestDim, int cellOption)
   {
     vtkIdType numPts = input->GetNumberOfPoints();
     int numComp = array->GetNumberOfComponents();
 
     PointGradients<DataT> pg(input, links, array, numComp, (DataT*)gradients, (DataT*)vorticity,
-      (DataT*)qCriterion, (DataT*)divergence, highestDim, cellOption, filter);
+      (DataT*)qCriterion, (DataT*)divergence, highestDim, cellOption);
 
     vtkSMPTools::For(0, numPts, pg);
   }
@@ -603,9 +584,8 @@ struct CellGradients : public GradientsBase<TData>
   vtkSMPThreadLocal<std::vector<double>> Values;
   vtkSMPThreadLocal<std::vector<double>> Gradient;
 
-  CellGradients(vtkDataSet* input, TData* a, int numComp, TData* g, TData* v, TData* q, TData* d,
-    vtkGradientFilter* filter)
-    : GradientsBase<TData>(a, numComp, g, v, q, d, filter)
+  CellGradients(vtkDataSet* input, TData* a, int numComp, TData* g, TData* v, TData* q, TData* d)
+    : GradientsBase<TData>(a, numComp, g, v, q, d)
     , Input(input)
   {
   }
@@ -626,18 +606,9 @@ struct CellGradients : public GradientsBase<TData>
     vtkDataSet* input = this->Input;
     int subId = 0;
     double cellCenter[3], derivative[3];
-    bool isFirst = vtkSMPTools::GetSingleThread();
 
     for (; cellId < endCellId; ++cellId)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       input->GetCell(cellId, cell);
       subId = cell->GetParametricCenter(cellCenter);
       vtkIdType nPts = cell->GetNumberOfPoints();
@@ -692,13 +663,13 @@ struct CellGradientsWorker
 {
   template <typename DataT>
   void operator()(DataT* array, vtkDataSet* input, vtkDataArray* gradients, vtkDataArray* vorticity,
-    vtkDataArray* qCriterion, vtkDataArray* divergence, vtkGradientFilter* filter)
+    vtkDataArray* qCriterion, vtkDataArray* divergence)
   {
     vtkIdType numCells = input->GetNumberOfCells();
     int numComp = array->GetNumberOfComponents();
 
     CellGradients<DataT> cg(input, array, numComp, (DataT*)gradients, (DataT*)vorticity,
-      (DataT*)qCriterion, (DataT*)divergence, filter);
+      (DataT*)qCriterion, (DataT*)divergence);
 
     vtkSMPTools::For(0, numCells, cg);
   }
@@ -711,25 +682,24 @@ struct StructuredGradientsWorker
   template <class DataT>
   void operator()(DataT* array, vtkDataSet* output, int* dims, vtkDataArray* gradients,
     vtkDataArray* vorticity, vtkDataArray* qCriterion, vtkDataArray* divergence,
-    int fieldAssociation, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost,
-    vtkGradientFilter* filter)
+    int fieldAssociation, vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost)
   {
     int numComp = array->GetNumberOfComponents();
 
     if (vtkStructuredGrid* sGrid = vtkStructuredGrid::SafeDownCast(output))
     {
       ComputeGradientsSG(sGrid, dims, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost);
     }
     else if (vtkImageData* image = vtkImageData::SafeDownCast(output))
     {
       ComputeGradientsSG(image, dims, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost);
     }
     else if (vtkRectilinearGrid* rgrid = vtkRectilinearGrid::SafeDownCast(output))
     {
       ComputeGradientsSG(rgrid, dims, array, (DataT*)gradients, numComp, fieldAssociation,
-        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost, filter);
+        (DataT*)vorticity, (DataT*)qCriterion, (DataT*)divergence, ghosts, hiddenGhost);
     }
   }
 };
@@ -835,8 +805,7 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     int maxDimension = input->IsA("vtkPolyData") == 1 ? 2 : 3;
     for (vtkIdType i = 0; i < input->GetNumberOfCells(); i++)
     {
-      const auto cellType = static_cast<unsigned char>(input->GetCellType(i));
-      int dim = vtkCellTypes::GetDimension(cellType);
+      int dim = input->GetCell(i)->GetCellDimension();
       if (dim > highestCellDimension)
       {
         highestCellDimension = dim;
@@ -855,16 +824,15 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       // Make sure that the topological links have been built, since that is not
       // thread safe.
       vtkNew<vtkStaticCellLinks> cellLinks;
-      cellLinks->SetDataSet(input);
-      cellLinks->BuildLinks();
+      cellLinks->BuildLinks(input);
 
       using PointGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
       PointGradientsWorker pgWorker;
       if (!PointGradientsDispatch::Execute(array, pgWorker, input, cellLinks, gradients, vorticity,
-            qCriterion, divergence, highestCellDimension, this->ContributingCellOption, this))
+            qCriterion, divergence, highestCellDimension, this->ContributingCellOption))
       {
         pgWorker(array, input, cellLinks, gradients, vorticity, qCriterion, divergence,
-          highestCellDimension, this->ContributingCellOption, this);
+          highestCellDimension, this->ContributingCellOption);
       }
 
       if (gradients)
@@ -923,10 +891,10 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       // Compute the gradients and any derived information
       using CellGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
       CellGradientsWorker cgWorker;
-      if (!CellGradientsDispatch::Execute(array, cgWorker, output, cellGradients, cellVorticity,
-            cellQCriterion, cellDivergence, this))
+      if (!CellGradientsDispatch::Execute(
+            array, cgWorker, output, cellGradients, cellVorticity, cellQCriterion, cellDivergence))
       {
-        cgWorker(array, input, cellGradients, cellVorticity, cellQCriterion, cellDivergence, this);
+        cgWorker(array, input, cellGradients, cellVorticity, cellQCriterion, cellDivergence);
       }
 
       // We need to convert cell array to points array.
@@ -954,7 +922,6 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
       cd2pd->SetInputData(dummy);
       cd2pd->PassCellDataOff();
       cd2pd->SetContributingCellOption(this->ContributingCellOption);
-      cd2pd->SetContainerAlgorithm(this);
       cd2pd->Update();
 
       // Set the gradients array in the output and cleanup.
@@ -992,7 +959,6 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     cd2pd->SetInputData(dummy);
     cd2pd->PassCellDataOff();
     cd2pd->SetContributingCellOption(this->ContributingCellOption);
-    cd2pd->SetContainerAlgorithm(this);
     cd2pd->Update();
     vtkDataArray* pointScalars = cd2pd->GetOutput()->GetPointData()->GetScalars();
     pointScalars->Register(this);
@@ -1001,9 +967,9 @@ int vtkGradientFilter::ComputeUnstructuredGridGradient(vtkDataArray* array, int 
     using CellGradientsDispatch = vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
     CellGradientsWorker cgWorker;
     if (!CellGradientsDispatch::Execute(
-          pointScalars, cgWorker, input, gradients, vorticity, qCriterion, divergence, this))
+          pointScalars, cgWorker, input, gradients, vorticity, qCriterion, divergence))
     {
-      cgWorker(pointScalars, input, gradients, vorticity, qCriterion, divergence, this);
+      cgWorker(pointScalars, input, gradients, vorticity, qCriterion, divergence);
     }
 
     if (gradients)
@@ -1099,10 +1065,10 @@ int vtkGradientFilter::ComputeRegularGridGradient(vtkDataArray* array, int* dims
     vtkArrayDispatch::DispatchByValueType<vtkArrayDispatch::Reals>;
   StructuredGradientsWorker sgWorker;
   if (!StructuredGradientsDispatch::Execute(array, sgWorker, output, dims, gradients, vorticity,
-        qCriterion, divergence, fieldAssociation, ghosts, hiddenGhost, this))
+        qCriterion, divergence, fieldAssociation, ghosts, hiddenGhost))
   {
     sgWorker(array, output, dims, gradients, vorticity, qCriterion, divergence, fieldAssociation,
-      ghosts, hiddenGhost, this);
+      ghosts, hiddenGhost);
   }
 
   if (fieldAssociation == vtkDataObject::FIELD_ASSOCIATION_POINTS)
@@ -1161,8 +1127,6 @@ int vtkGradientFilter::GetOutputArrayType(vtkDataArray* array)
   }
   return retType;
 }
-
-VTK_ABI_NAMESPACE_END
 
 namespace // anonymous
 {
@@ -1228,8 +1192,8 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
 
   ComputeStructuredSlice(GridT* output, int* dims, DataT* array, DataT* g, int numComp,
     int fieldAssociation, DataT* v, DataT* q, DataT* d, vtkUnsignedCharArray* ghosts,
-    unsigned char hiddenGhost, vtkGradientFilter* filter)
-    : GradientsBase<DataT>(array, numComp, g, v, q, d, filter)
+    unsigned char hiddenGhost)
+    : GradientsBase<DataT>(array, numComp, g, v, q, d)
     , Grid(output)
     , Dims(dims)
     , FieldAssociation(fieldAssociation)
@@ -1268,23 +1232,13 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
     std::vector<double> dValuesdZeta(numComp);
     std::vector<double> localGradients(numComp * 3);
 
-    bool isFirst = vtkSMPTools::GetSingleThread();
-
     // thread over slices
-    for (; k < kEnd && !this->Filter->GetAbortOutput(); k++)
+    for (; k < kEnd; k++)
     {
-      for (int j = 0; j < dims[1] && !this->Filter->GetAbortOutput(); j++)
+      for (int j = 0; j < dims[1]; j++)
       {
         for (int i = 0; i < dims[0]; i++)
         {
-          if (isFirst)
-          {
-            this->Filter->CheckAbort();
-          }
-          if (this->Filter->GetAbortOutput())
-          {
-            break;
-          }
           if (this->Ghosts &&
             (this->Ghosts->GetValue(i + j * dims[0] + k * ijsize) & this->HiddenGhost))
           {
@@ -1563,10 +1517,10 @@ struct ComputeStructuredSlice : public GradientsBase<DataT>
 template <class GridT, class DataT>
 void ComputeGradientsSG(GridT* output, int* dims, DataT* array, DataT* gradients, int numComp,
   int fieldAssociation, DataT* vorticity, DataT* qCriterion, DataT* divergence,
-  vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost, vtkGradientFilter* filter)
+  vtkUnsignedCharArray* ghosts, unsigned char hiddenGhost)
 {
   ComputeStructuredSlice<GridT, DataT> structuredSliceWorker(output, dims, array, gradients,
-    numComp, fieldAssociation, vorticity, qCriterion, divergence, ghosts, hiddenGhost, filter);
+    numComp, fieldAssociation, vorticity, qCriterion, divergence, ghosts, hiddenGhost);
 
   vtkSMPTools::For(0, dims[2], structuredSliceWorker);
 }

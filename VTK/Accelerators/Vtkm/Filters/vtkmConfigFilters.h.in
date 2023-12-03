@@ -12,8 +12,8 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-#ifndef vtkmConfigFilters_h
-#define vtkmConfigFilters_h
+#ifndef vtkConfigFilters_h
+#define vtkConfigFilters_h
 
 /*--------------------------------------------------------------------------*/
 /* Other Configuration Options                                              */
@@ -52,4 +52,4 @@
 #endif
 
 
-#endif // vtkmConfigFilters_h
+#endif // vtkConfigFilters_h

@@ -32,7 +32,6 @@
 #include <numeric>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 template <typename ArrayT>
@@ -45,15 +44,12 @@ private:
 
   using ValueType = typename ArrayT::ValueType;
   vtkSMPThreadLocal<std::vector<ValueType>> Tuple;
-  vtkRemoveUnusedPoints* Filter;
 
 public:
-  RemapPointIdsFunctor(ArrayT* input, vtkDataArray* output, const std::vector<vtkIdType>& pointMap,
-    vtkRemoveUnusedPoints* filter)
+  RemapPointIdsFunctor(ArrayT* input, vtkDataArray* output, const std::vector<vtkIdType>& pointMap)
     : Input(input)
     , Output(vtkArrayDownCast<ArrayT>(output))
     , PointMap(pointMap)
-    , Filter(filter)
   {
   }
 
@@ -66,17 +62,8 @@ public:
   void operator()(vtkIdType begin, vtkIdType end)
   {
     auto& tuple = this->Tuple.Local();
-    bool isFirst = vtkSMPTools::GetSingleThread();
     for (vtkIdType cc = begin; cc < end; ++cc)
     {
-      if (isFirst)
-      {
-        this->Filter->CheckAbort();
-      }
-      if (this->Filter->GetAbortOutput())
-      {
-        break;
-      }
       this->Input->GetTypedTuple(cc, tuple.data());
       std::transform(tuple.begin(), tuple.end(), tuple.begin(),
         [this](vtkIdType id) { return this->PointMap[id]; });
@@ -90,18 +77,17 @@ public:
 struct RemapPointIdsWorker
 {
   template <typename ArrayT>
-  void operator()(ArrayT* input, vtkDataArray* output, const std::vector<vtkIdType>& pointMap,
-    vtkRemoveUnusedPoints* filter)
+  void operator()(ArrayT* input, vtkDataArray* output, const std::vector<vtkIdType>& pointMap)
   {
-    RemapPointIdsFunctor<ArrayT> functor(input, output, pointMap, filter);
+    RemapPointIdsFunctor<ArrayT> functor(input, output, pointMap);
     vtkSMPTools::For(0, input->GetNumberOfTuples(), functor);
   }
 };
 
 // Copies cell connectivity and other related information from input to output
 // while mapping point ids using the pointMap.
-bool CopyConnectivity(vtkUnstructuredGrid* input, vtkUnstructuredGrid* output,
-  const std::vector<vtkIdType>& pointMap, vtkRemoveUnusedPoints* filter)
+bool CopyConnectivity(
+  vtkUnstructuredGrid* input, vtkUnstructuredGrid* output, const std::vector<vtkIdType>& pointMap)
 {
   auto inCellArray = input->GetCells();
   auto inConnectivity = inCellArray->GetConnectivityArray();
@@ -117,7 +103,7 @@ bool CopyConnectivity(vtkUnstructuredGrid* input, vtkUnstructuredGrid* output,
   RemapPointIdsWorker worker;
   using SupportedArrays = vtkCellArray::StorageArrayList;
   using Dispatch = vtkArrayDispatch::DispatchByArray<SupportedArrays>;
-  if (!Dispatch::Execute(inConnectivity, worker, outConnectivity, pointMap, filter))
+  if (!Dispatch::Execute(inConnectivity, worker, outConnectivity, pointMap))
   {
     return false;
   }
@@ -130,7 +116,7 @@ bool CopyConnectivity(vtkUnstructuredGrid* input, vtkUnstructuredGrid* output,
     outFaces->SetNumberOfComponents(inFaces->GetNumberOfComponents());
     outFaces->SetNumberOfTuples(inFaces->GetNumberOfTuples());
     using DispatchFaces = vtkArrayDispatch::DispatchByArray<SupportedFacesArrays>;
-    if (!DispatchFaces::Execute(inFaces, worker, outFaces, pointMap, filter))
+    if (!DispatchFaces::Execute(inFaces, worker, outFaces, pointMap))
     {
       return false;
     }
@@ -234,7 +220,7 @@ int vtkRemoveUnusedPoints::RequestData(vtkInformation* vtkNotUsed(request),
     return 1;
   }
 
-  if (!::CopyConnectivity(input, output, pointMap, this))
+  if (!::CopyConnectivity(input, output, pointMap))
   {
     vtkErrorMacro("Error copy connectivity!");
     return 0;
@@ -283,4 +269,3 @@ void vtkRemoveUnusedPoints::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "OriginalPointIdsArrayName: "
      << (this->OriginalPointIdsArrayName ? this->OriginalPointIdsArrayName : "(null)") << endl;
 }
-VTK_ABI_NAMESPACE_END

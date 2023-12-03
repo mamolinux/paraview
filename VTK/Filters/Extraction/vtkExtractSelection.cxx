@@ -36,14 +36,16 @@
 #include "vtkSignedCharArray.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkTable.h"
+#include "vtkUniformGridAMRDataIterator.h"
 #include "vtkUnstructuredGrid.h"
 #include "vtkValueSelector.h"
 
 #include <cassert>
 #include <map>
+#include <numeric>
+#include <set>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkExtractSelection);
 //------------------------------------------------------------------------------
 vtkExtractSelection::vtkExtractSelection()
@@ -265,21 +267,51 @@ int vtkExtractSelection::RequestData(vtkInformation* vtkNotUsed(request),
     }
   }
 
-  // Check if vtkSelector::ExpandToConnectedElements will be used.
-  // This is useful because we can omit shallow copy of the input data.
-  bool expandToConnectedElements = false;
-  for (unsigned int cc = 0, max = selection->GetNumberOfNodes(); cc < max; ++cc)
-  {
-    auto node = selection->GetNode(cc);
-    int association = vtkSelectionNode::ConvertSelectionFieldToAttributeType(node->GetFieldType());
-    const int layers = node->GetProperties()->Get(vtkSelectionNode::CONNECTED_LAYERS());
-
-    if (layers >= 1 && (association == vtkDataObject::POINT || association == vtkDataObject::CELL))
+  auto evaluate = [&selectors, assoc, &selection](vtkDataObject* dobj) -> bool {
+    auto fieldData = dobj->GetAttributes(assoc);
+    if (!fieldData)
     {
-      expandToConnectedElements = true;
-      break;
+      return true;
     }
-  }
+
+    // Iterate over operators and set up a map from selection node name to insidedness
+    // array.
+    std::map<std::string, vtkSignedCharArray*> arrayMap;
+    for (auto nodeIter = selectors.begin(); nodeIter != selectors.end(); ++nodeIter)
+    {
+      auto name = nodeIter->first;
+      auto insidednessArray = vtkSignedCharArray::SafeDownCast(fieldData->GetArray(name.c_str()));
+      auto node = selection->GetNode(name);
+      if (insidednessArray != nullptr && node->GetProperties()->Has(vtkSelectionNode::INVERSE()) &&
+        node->GetProperties()->Get(vtkSelectionNode::INVERSE()))
+      {
+        ::InvertSelection(insidednessArray);
+      }
+      arrayMap[name] = insidednessArray;
+    }
+
+    // Evaluate the map of insidedness arrays
+    auto blockInsidedness = selection->Evaluate(arrayMap);
+    if (blockInsidedness)
+    {
+      blockInsidedness->SetName("__vtkInsidedness__");
+      fieldData->AddArray(blockInsidedness);
+      return true;
+    }
+    else
+    {
+      return false;
+    }
+  };
+
+  auto extract = [&assoc, this](
+                   vtkDataObject* inpDO, vtkDataObject* opDO) -> vtkSmartPointer<vtkDataObject> {
+    auto fd = opDO->GetAttributes(assoc);
+    auto array =
+      fd ? vtkSignedCharArray::SafeDownCast(fd->GetArray("__vtkInsidedness__")) : nullptr;
+    auto resultDO = array ? this->ExtractElements(inpDO, assoc, array) : nullptr;
+    return (resultDO && resultDO->GetNumberOfElements(assoc) > 0) ? resultDO : nullptr;
+  };
 
   if (auto inputCD = vtkCompositeDataSet::SafeDownCast(input))
   {
@@ -294,149 +326,90 @@ int vtkExtractSelection::RequestData(vtkInformation* vtkNotUsed(request),
     // as the input.
     for (inIter->InitTraversal(); !inIter->IsDoneWithTraversal(); inIter->GoToNextItem())
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       auto blockInput = inIter->GetCurrentDataObject();
       if (blockInput)
       {
-        vtkSmartPointer<vtkDataObject> clone;
-        if (expandToConnectedElements || this->PreserveTopology)
-        {
-          clone.TakeReference(blockInput->NewInstance());
-          clone->ShallowCopy(blockInput);
-        }
-        else
-        {
-          if (assoc != vtkDataObject::ROW)
-          {
-            clone.TakeReference(vtkUnstructuredGrid::New());
-          }
-          else
-          {
-            clone.TakeReference(vtkTable::New());
-          }
-        }
+        auto clone = blockInput->NewInstance();
+        clone->ShallowCopy(blockInput);
         outputCD->SetDataSet(inIter, clone);
+        clone->FastDelete();
       }
     }
 
     // Evaluate the operators.
     vtkLogStartScope(TRACE, "execute selectors");
-    for (const auto& nodeSelector : selectors)
+    for (auto nodeIter = selectors.begin(); nodeIter != selectors.end(); ++nodeIter)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
-      nodeSelector.second->Execute(inputCD, outputCD);
+      auto selector = nodeIter->second;
+      selector->Execute(inputCD, outputCD);
     }
     vtkLogEndScope("execute selectors");
 
-    vtkLogStartScope(TRACE, "evaluate expression and extract output");
+    vtkLogStartScope(TRACE, "evaluate expression");
     // Now iterate again over the composite dataset and evaluate the expression to
-    // combine all the insidedness arrays and then extract the elements.
+    // combine all the insidedness arrays.
     vtkSmartPointer<vtkCompositeDataIterator> outIter;
     outIter.TakeReference(outputCD->NewIterator());
-    bool globalEvaluationResult = true;
-    // input iterator is needed because if inputCD is subclass of vtkUniformGridAMR,
-    // GetDataSet requires the iterator to be vtkUniformGridAMRDataIterator
-    vtkTypeBool isUniformGridAMR = outputCD->IsA("vtkUniformGridAMR");
-    if (isUniformGridAMR)
-    {
-      inIter->GoToFirstItem();
-    }
+    bool evaluateResult = true;
     for (outIter->GoToFirstItem(); !outIter->IsDoneWithTraversal(); outIter->GoToNextItem())
     {
-      if (this->CheckAbort())
+      auto outputBlock = outIter->GetCurrentDataObject();
+      assert(outputBlock != nullptr);
+      // Evaluate the expression.
+      if (!evaluate(outputBlock))
       {
+        evaluateResult = false;
         break;
       }
-      auto outputBlock = outIter->GetCurrentDataObject();
-      if (outputBlock)
-      {
-        // Evaluate the expression.
-        auto evaluationResult = this->EvaluateSelection(outputBlock, assoc, selection, selectors);
-        if (evaluationResult != EvaluationResult::INVALID)
-        {
-          // Extract the elements.
-          auto iter = isUniformGridAMR ? inIter : outIter;
-          auto extractResult =
-            this->ExtractElements(inputCD->GetDataSet(iter), assoc, evaluationResult, outputBlock);
-          outputCD->SetDataSet(outIter, extractResult);
-        }
-        else
-        {
-          globalEvaluationResult = false;
-          break;
-        }
-      }
-      if (isUniformGridAMR)
-      {
-        inIter->GoToNextItem();
-      }
     }
-    vtkLogEndScope("evaluate expression and extract output");
+    vtkLogEndScope("evaluate expression");
     // check for evaluate result errors
-    if (!globalEvaluationResult)
+    if (!evaluateResult)
     {
-      // If the expression evaluation failed, then we need to set all the blocks to null.
-      for (outIter->GoToFirstItem(); !outIter->IsDoneWithTraversal(); outIter->GoToNextItem())
-      {
-        outputCD->SetDataSet(outIter, nullptr);
-      }
       return 0;
     }
+
+    vtkLogStartScope(TRACE, "extract output");
+    // input iterator is needed because if inputCD is subclass of vtkUniformGridAMR,
+    // GetDataSet requires the iterator to be vtkUniformGridAMRDataIterator
+    for (inIter->GoToFirstItem(), outIter->GoToFirstItem(); !outIter->IsDoneWithTraversal();
+         inIter->GoToNextItem(), outIter->GoToNextItem())
+    {
+      outputCD->SetDataSet(
+        outIter, extract(inputCD->GetDataSet(inIter), outIter->GetCurrentDataObject()));
+    }
+    vtkLogEndScope("extract output");
   }
   else
   {
     assert(output != nullptr);
 
     vtkSmartPointer<vtkDataObject> clone;
-    if (expandToConnectedElements || this->PreserveTopology)
-    {
-      clone.TakeReference(input->NewInstance());
-      clone->ShallowCopy(input);
-    }
-    else
-    {
-      if (assoc != vtkDataObject::ROW)
-      {
-        clone.TakeReference(vtkUnstructuredGrid::New());
-      }
-      else
-      {
-        clone.TakeReference(vtkTable::New());
-      }
-    }
+    clone.TakeReference(input->NewInstance());
+    clone->ShallowCopy(input);
 
     // Evaluate the operators.
     vtkLogStartScope(TRACE, "execute selectors");
-    for (const auto& nodeSelector : selectors)
+    for (auto nodeIter = selectors.begin(); nodeIter != selectors.end(); ++nodeIter)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
-      nodeSelector.second->Execute(input, clone);
+      auto selector = nodeIter->second;
+      selector->Execute(input, clone);
     }
     vtkLogEndScope("execute selectors");
 
     vtkLogStartScope(TRACE, "evaluate expression");
-    auto evaluateResult = this->EvaluateSelection(clone, assoc, selection, selectors);
+    bool evaluateResult = evaluate(clone);
     vtkLogEndScope("evaluate expression");
     // check for evaluate result errors
-    if (evaluateResult == EvaluationResult::INVALID)
+    if (!evaluateResult)
     {
-      output->Initialize();
       return 0;
     }
 
     vtkLogStartScope(TRACE, "extract output");
-    if (auto extractResult = this->ExtractElements(input, assoc, evaluateResult, clone))
+    if (auto result = extract(input, clone))
     {
-      output->ShallowCopy(extractResult);
+      output->ShallowCopy(result);
     }
     vtkLogEndScope("extract output");
   }
@@ -475,164 +448,77 @@ vtkSmartPointer<vtkSelector> vtkExtractSelection::NewSelectionOperator(
 }
 
 //------------------------------------------------------------------------------
-vtkExtractSelection::EvaluationResult vtkExtractSelection::EvaluateSelection(
-  vtkDataObject* dataObject, vtkDataObject::AttributeTypes association, vtkSelection* selection,
-  std::map<std::string, vtkSmartPointer<vtkSelector>>& selectors)
+vtkSmartPointer<vtkDataObject> vtkExtractSelection::ExtractElements(
+  vtkDataObject* block, vtkDataObject::AttributeTypes type, vtkSignedCharArray* insidednessArray)
 {
-  auto fieldData = dataObject->GetAttributes(association);
-  if (!fieldData)
-  {
-    return EvaluationResult::NONE;
-  }
-
-  // Iterate over operators and set up a map from selection node name to insidedness
-  // array.
-  std::map<std::string, vtkSignedCharArray*> arrayMap;
-  for (const auto& nodeSelector : selectors)
-  {
-    auto name = nodeSelector.first;
-    auto insidednessArray = vtkSignedCharArray::SafeDownCast(fieldData->GetArray(name.c_str()));
-    auto node = selection->GetNode(name);
-    if (insidednessArray != nullptr && node->GetProperties()->Has(vtkSelectionNode::INVERSE()) &&
-      node->GetProperties()->Get(vtkSelectionNode::INVERSE()))
-    {
-      ::InvertSelection(insidednessArray);
-    }
-    arrayMap[name] = insidednessArray;
-  }
-
-  // Evaluate the map of insidedness arrays
-  std::array<signed char, 2> range;
-  auto blockInsidedness = selection->Evaluate(arrayMap, range);
-  if (blockInsidedness)
-  {
-    blockInsidedness->SetName("__vtkInsidedness__");
-    if (range[0] == 0 && range[1] == 0)
-    {
-      return EvaluationResult::NONE;
-    }
-    else if (range[0] == 1 && range[1] == 1)
-    {
-      fieldData->AddArray(blockInsidedness);
-      return EvaluationResult::ALL;
-    }
-    else
-    {
-      fieldData->AddArray(blockInsidedness);
-      return EvaluationResult::MIXED;
-    }
-  }
-  else
-  {
-    return EvaluationResult::INVALID;
-  }
-}
-
-//------------------------------------------------------------------------------
-vtkSmartPointer<vtkDataObject> vtkExtractSelection::ExtractElements(vtkDataObject* inputBlock,
-  vtkDataObject::AttributeTypes type, EvaluationResult evaluationResult, vtkDataObject* outputBlock)
-{
-  bool extractAll = evaluationResult == EvaluationResult::ALL;
-  bool extractNone = evaluationResult == EvaluationResult::NONE;
-  if (extractNone)
-  {
-    // Assume nothing was selected and return.
-    return nullptr;
-  }
-  auto fd = outputBlock->GetAttributes(type);
-  vtkSmartPointer<vtkSignedCharArray> insidednessArray =
-    fd ? vtkSignedCharArray::SafeDownCast(fd->GetArray("__vtkInsidedness__")) : nullptr;
-  if (!insidednessArray || insidednessArray->GetNumberOfTuples() <= 0)
-  {
-    // No insidedness array
-    return nullptr;
-  }
-  vtkSmartPointer<vtkDataObject> result;
   if (this->PreserveTopology)
   {
+    auto output = block->NewInstance();
+    output->ShallowCopy(block);
     insidednessArray->SetName("vtkInsidedness");
-    outputBlock->GetAttributesAsFieldData(type)->AddArray(insidednessArray);
-    result = outputBlock;
-    return result;
+    output->GetAttributesAsFieldData(type)->AddArray(insidednessArray);
+    return vtkSmartPointer<vtkDataObject>::Take(output);
   }
-  else if (type == vtkDataObject::POINT)
+  if (type == vtkDataObject::POINT)
   {
-    vtkDataSet* input = vtkDataSet::SafeDownCast(inputBlock);
+    vtkDataSet* input = vtkDataSet::SafeDownCast(block);
     if (!input)
     {
       return nullptr;
     }
-    // if output is already a vtkUnstructuredGrid, we can use it directly
-    vtkSmartPointer<vtkUnstructuredGrid> output;
-    if (outputBlock->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
-    {
-      outputBlock->Initialize();
-      output = static_cast<vtkUnstructuredGrid*>(outputBlock);
-    }
-    else
-    {
-      output = vtkSmartPointer<vtkUnstructuredGrid>::New();
-    }
-    this->ExtractSelectedPoints(input, output, insidednessArray, extractAll);
-    result = output;
+    auto output = vtkUnstructuredGrid::New();
+    this->ExtractSelectedPoints(input, output, insidednessArray);
+    return vtkSmartPointer<vtkDataSet>::Take(output);
   }
   else if (type == vtkDataObject::CELL)
   {
-    vtkDataSet* input = vtkDataSet::SafeDownCast(inputBlock);
+    vtkDataSet* input = vtkDataSet::SafeDownCast(block);
     if (!input)
     {
       return nullptr;
     }
-    // if output is already a vtkUnstructuredGrid, we can use it directly
-    vtkSmartPointer<vtkUnstructuredGrid> output;
-    if (outputBlock->GetDataObjectType() == VTK_UNSTRUCTURED_GRID)
-    {
-      outputBlock->Initialize();
-      output = static_cast<vtkUnstructuredGrid*>(outputBlock);
-    }
-    else
-    {
-      output = vtkSmartPointer<vtkUnstructuredGrid>::New();
-    }
-    this->ExtractSelectedCells(input, output, insidednessArray, extractAll);
-    result = output;
+    auto output = vtkUnstructuredGrid::New();
+    this->ExtractSelectedCells(input, output, insidednessArray);
+    return vtkSmartPointer<vtkDataSet>::Take(output);
   }
   else if (type == vtkDataObject::ROW)
   {
-    vtkTable* input = vtkTable::SafeDownCast(inputBlock);
+    vtkTable* input = vtkTable::SafeDownCast(block);
     if (!input)
     {
       return nullptr;
     }
-    // if output is already a vtkTable, we can use it directly
-    vtkSmartPointer<vtkTable> output;
-    if (outputBlock->GetDataObjectType() == VTK_TABLE)
-    {
-      outputBlock->Initialize();
-      output = static_cast<vtkTable*>(outputBlock);
-    }
-    else
-    {
-      output = vtkSmartPointer<vtkTable>::New();
-    }
-    this->ExtractSelectedRows(input, output, insidednessArray, extractAll);
-    result = output;
+    vtkTable* output = vtkTable::New();
+    this->ExtractSelectedRows(input, output, insidednessArray);
+    return vtkSmartPointer<vtkTable>::Take(output);
   }
-  else
-  {
-    outputBlock->Initialize();
-    result = outputBlock;
-  }
-  return result && result->GetNumberOfElements(type) > 0 ? result : nullptr;
+
+  vtkDataObject* output = block->NewInstance();
+  return vtkSmartPointer<vtkDataObject>::Take(output);
 }
 
 //------------------------------------------------------------------------------
 void vtkExtractSelection::ExtractSelectedCells(
-  vtkDataSet* input, vtkUnstructuredGrid* output, vtkSignedCharArray* cellInside, bool extractAll)
+  vtkDataSet* input, vtkUnstructuredGrid* output, vtkSignedCharArray* cellInside)
 {
   vtkLogScopeF(TRACE, "ExtractSelectedCells");
   const vtkIdType numPts = input->GetNumberOfPoints();
   const vtkIdType numCells = input->GetNumberOfCells();
+
+  if (!cellInside || cellInside->GetNumberOfTuples() <= 0)
+  {
+    // Assume nothing was selected and return.
+    return;
+  }
+
+  assert(cellInside->GetNumberOfTuples() == numCells);
+
+  const auto range = cellInside->GetValueRange(0);
+  if (range[0] == 0 && range[1] == 0)
+  {
+    // all elements are being masked out, nothing to do.
+    return;
+  }
 
   // The "input" is a shallow copy of the input to this filter and hence we can
   // modify it. We add original cell ids and point ids arrays.
@@ -640,29 +526,18 @@ void vtkExtractSelection::ExtractSelectedCells(
   originalPointIds->SetNumberOfComponents(1);
   originalPointIds->SetName("vtkOriginalPointIds");
   originalPointIds->SetNumberOfTuples(numPts);
-  vtkSMPTools::For(0, numPts, [&](vtkIdType begin, vtkIdType end) {
-    for (vtkIdType ptId = begin; ptId < end; ++ptId)
-    {
-      originalPointIds->SetValue(ptId, ptId);
-    }
-  });
+  std::iota(originalPointIds->GetPointer(0), originalPointIds->GetPointer(0) + numPts, 0);
   input->GetPointData()->AddArray(originalPointIds);
 
   vtkNew<vtkIdTypeArray> originalCellIds;
   originalCellIds->SetNumberOfComponents(1);
   originalCellIds->SetName("vtkOriginalCellIds");
   originalCellIds->SetNumberOfTuples(numCells);
-  vtkSMPTools::For(0, numCells, [&](vtkIdType begin, vtkIdType end) {
-    for (vtkIdType cellId = begin; cellId < end; ++cellId)
-    {
-      originalCellIds->SetValue(cellId, cellId);
-    }
-  });
+  std::iota(originalCellIds->GetPointer(0), originalCellIds->GetPointer(0) + numCells, 0);
   input->GetCellData()->AddArray(originalCellIds);
 
   vtkNew<vtkExtractCells> extractor;
-  extractor->SetContainerAlgorithm(this);
-  if (extractAll)
+  if (range[0] == 1 && range[1] == 1)
   {
     // all elements are selected, pass all data.
     // we still use the extractor since it does the data conversion, if needed
@@ -671,17 +546,17 @@ void vtkExtractSelection::ExtractSelectedCells(
   else
   {
     // convert insideness array to cell ids to extract.
-    vtkNew<vtkIdList> ids;
-    ids->Allocate(numCells);
+    std::vector<vtkIdType> ids;
+    ids.reserve(numCells);
     for (vtkIdType cc = 0; cc < numCells; ++cc)
     {
       if (cellInside->GetValue(cc) != 0)
       {
-        ids->InsertNextId(cc);
+        ids.push_back(cc);
       }
     }
     extractor->SetAssumeSortedAndUniqueIds(true);
-    extractor->SetCellList(ids);
+    extractor->SetCellIds(&ids.front(), static_cast<vtkIdType>(ids.size()));
   }
 
   extractor->SetInputDataObject(input);
@@ -691,8 +566,14 @@ void vtkExtractSelection::ExtractSelectedCells(
 
 //------------------------------------------------------------------------------
 void vtkExtractSelection::ExtractSelectedPoints(
-  vtkDataSet* input, vtkUnstructuredGrid* output, vtkSignedCharArray* pointInside, bool extractAll)
+  vtkDataSet* input, vtkUnstructuredGrid* output, vtkSignedCharArray* pointInside)
 {
+  if (!pointInside || pointInside->GetNumberOfTuples() <= 0)
+  {
+    // Assume nothing was selected and return.
+    return;
+  }
+
   vtkIdType numPts = input->GetNumberOfPoints();
 
   vtkPointData* pd = input->GetPointData();
@@ -701,118 +582,59 @@ void vtkExtractSelection::ExtractSelectedPoints(
   // To copy points in a type agnostic way later
   auto pointSet = vtkPointSet::SafeDownCast(input);
 
+  vtkNew<vtkPoints> newPts;
+  if (pointSet)
+  {
+    newPts->SetDataType(pointSet->GetPoints()->GetDataType());
+  }
+  newPts->Allocate(numPts / 4, numPts);
+
+  vtkNew<vtkIdList> newCellPts;
+  newCellPts->Allocate(VTK_CELL_SIZE);
+
   outputPD->SetCopyGlobalIds(1);
   outputPD->CopyFieldOff("vtkOriginalPointIds");
   outputPD->CopyAllocate(pd);
+
+  double x[3];
 
   vtkNew<vtkIdTypeArray> originalPointIds;
   originalPointIds->SetNumberOfComponents(1);
   originalPointIds->SetName("vtkOriginalPointIds");
   outputPD->AddArray(originalPointIds);
 
-  vtkNew<vtkPoints> newPts;
-  if (!extractAll)
+  for (vtkIdType ptId = 0; ptId < numPts; ++ptId)
   {
-    if (pointSet)
+    signed char isInside;
+    assert(ptId < pointInside->GetNumberOfValues());
+    pointInside->GetTypedTuple(ptId, &isInside);
+    if (isInside)
     {
-      newPts->SetDataType(pointSet->GetPoints()->GetDataType());
+      vtkIdType newPointId = -1;
+      if (pointSet)
+      {
+        newPointId = newPts->GetNumberOfPoints();
+        newPts->InsertPoints(newPointId, 1, ptId, pointSet->GetPoints());
+      }
+      else
+      {
+        input->GetPoint(ptId, x);
+        newPointId = newPts->InsertNextPoint(x);
+      }
+      assert(newPointId >= 0);
+      outputPD->CopyData(pd, ptId, newPointId);
+      originalPointIds->InsertNextValue(ptId);
     }
-    vtkNew<vtkIdList> ids;
-    ids->Allocate(numPts);
-    for (vtkIdType cc = 0; cc < numPts; ++cc)
-    {
-      if (pointInside->GetValue(cc) != 0)
-      {
-        ids->InsertNextId(cc);
-      }
-    }
-    const vtkIdType numNewPts = ids->GetNumberOfIds();
-    // copy points
-    newPts->SetNumberOfPoints(numNewPts);
-    vtkSMPTools::For(0, numNewPts, [&](vtkIdType begin, vtkIdType end) {
-      double point[3];
-      auto idsPtr = ids->GetPointer(0);
-      for (vtkIdType ptId = begin; ptId < end; ++ptId)
-      {
-        input->GetPoint(idsPtr[ptId], point);
-        newPts->SetPoint(ptId, point);
-      }
-    });
-    // copy point data
-    outputPD->SetNumberOfTuples(numNewPts);
-    outputPD->CopyData(pd, ids);
-    // set original point ids
-    originalPointIds->SetNumberOfTuples(numNewPts);
-    vtkSMPTools::For(0, numNewPts, [&](vtkIdType begin, vtkIdType end) {
-      auto idsPtr = ids->GetPointer(0);
-      for (vtkIdType ptId = begin; ptId < end; ++ptId)
-      {
-        originalPointIds->SetValue(ptId, idsPtr[ptId]);
-      }
-    });
   }
-  else
-  {
-    // copy points
-    if (pointSet)
-    {
-      newPts->ShallowCopy(pointSet->GetPoints());
-    }
-    else
-    {
-      newPts->SetNumberOfPoints(numPts);
-      vtkSMPTools::For(0, numPts, [&](vtkIdType beginPtId, vtkIdType endPtId) {
-        double x[3];
-        for (vtkIdType ptId = beginPtId; ptId < endPtId; ++ptId)
-        {
-          input->GetPoint(ptId, x);
-          newPts->SetPoint(ptId, x);
-        }
-      });
-    }
-    // copy point data
-    outputPD->PassData(pd);
-    // set original point ids
-    originalPointIds->SetNumberOfTuples(numPts);
-    vtkSMPTools::For(0, numPts, [&](vtkIdType beginPtId, vtkIdType endPtId) {
-      for (vtkIdType ptId = beginPtId; ptId < endPtId; ++ptId)
-      {
-        originalPointIds->SetValue(ptId, ptId);
-      }
-    });
-  }
-  output->SetPoints(newPts);
 
   // produce a new vtk_vertex cell for each accepted point
-  vtkIdType newNumPts = output->GetNumberOfPoints();
-  // create connectivity array
-  vtkNew<vtkIdTypeArray> connectivity;
-  connectivity->SetNumberOfValues(newNumPts);
-  vtkSMPTools::For(0, newNumPts, [&](vtkIdType beginPtId, vtkIdType endPtId) {
-    for (vtkIdType ptId = beginPtId; ptId < endPtId; ++ptId)
-    {
-      connectivity->SetValue(ptId, ptId);
-    }
-  });
-  // create offsets array
-  vtkNew<vtkIdTypeArray> offsets;
-  offsets->SetNumberOfValues(newNumPts + 1);
-  vtkSMPTools::For(0, newNumPts + 1, [&](vtkIdType begin, vtkIdType end) {
-    for (vtkIdType i = begin; i < end; i++)
-    {
-      offsets->SetValue(i, i);
-    }
-  });
-  // create cell array
-  vtkNew<vtkCellArray> cells;
-  cells->SetData(offsets, connectivity);
-  // create cell types
-  vtkNew<vtkUnsignedCharArray> cellTypes;
-  cellTypes->SetNumberOfValues(newNumPts);
-  static constexpr unsigned char cellType = VTK_VERTEX;
-  vtkSMPTools::Fill(cellTypes->GetPointer(0), cellTypes->GetPointer(newNumPts), cellType);
-  // set cells
-  output->SetCells(cellTypes, cells);
+  for (vtkIdType ptId = 0; ptId < newPts->GetNumberOfPoints(); ++ptId)
+  {
+    newCellPts->Reset();
+    newCellPts->InsertId(0, ptId);
+    output->InsertNextCell(VTK_VERTEX, newCellPts);
+  }
+  output->SetPoints(newPts);
 
   // Copy field data
   output->GetFieldData()->ShallowCopy(input->GetFieldData());
@@ -820,7 +642,7 @@ void vtkExtractSelection::ExtractSelectedPoints(
 
 //------------------------------------------------------------------------------
 void vtkExtractSelection::ExtractSelectedRows(
-  vtkTable* input, vtkTable* output, vtkSignedCharArray* rowsInside, bool extractAll)
+  vtkTable* input, vtkTable* output, vtkSignedCharArray* rowsInside)
 {
   const vtkIdType numRows = input->GetNumberOfRows();
   vtkNew<vtkIdTypeArray> originalRowIds;
@@ -829,29 +651,15 @@ void vtkExtractSelection::ExtractSelectedRows(
   output->GetRowData()->CopyFieldOff("vtkOriginalRowIds");
   output->GetRowData()->CopyStructure(input->GetRowData());
 
-  if (!extractAll)
+  for (vtkIdType rowId = 0; rowId < numRows; ++rowId)
   {
-    for (vtkIdType rowId = 0; rowId < numRows; ++rowId)
+    signed char isInside;
+    rowsInside->GetTypedTuple(rowId, &isInside);
+    if (isInside)
     {
-      signed char isInside;
-      rowsInside->GetTypedTuple(rowId, &isInside);
-      if (isInside)
-      {
-        output->InsertNextRow(input->GetRow(rowId));
-        originalRowIds->InsertNextValue(rowId);
-      }
+      output->InsertNextRow(input->GetRow(rowId));
+      originalRowIds->InsertNextValue(rowId);
     }
-  }
-  else
-  {
-    output->ShallowCopy(input);
-    originalRowIds->SetNumberOfTuples(numRows);
-    vtkSMPTools::For(0, numRows, [&](vtkIdType beginRowId, vtkIdType endRowId) {
-      for (vtkIdType rowId = beginRowId; rowId < endRowId; ++rowId)
-      {
-        originalRowIds->SetValue(rowId, rowId);
-      }
-    });
   }
   output->AddColumn(originalRowIds);
 }
@@ -862,4 +670,3 @@ void vtkExtractSelection::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "PreserveTopology: " << this->PreserveTopology << endl;
 }
-VTK_ABI_NAMESPACE_END

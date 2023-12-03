@@ -50,9 +50,8 @@
 #include <limits>
 #include <sstream>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkObjectFactoryNewMacro(vtkLagrangianParticleTracker);
-vtkCxxSetObjectMacro(vtkLagrangianParticleTracker, Integrator, vtkInitialValueProblemSolver);
+vtkCxxSetSmartPointerMacro(vtkLagrangianParticleTracker, Integrator, vtkInitialValueProblemSolver);
 
 struct IntegratingFunctor
 {
@@ -109,17 +108,8 @@ struct IntegratingFunctor
 
   void operator()(vtkIdType partId, vtkIdType endPartId)
   {
-    bool isFirst = vtkSMPTools::GetSingleThread();
     for (vtkIdType id = partId; id < endPartId; id++)
     {
-      if (isFirst)
-      {
-        this->Tracker->CheckAbort();
-      }
-      if (this->Tracker->GetAbortOutput())
-      {
-        break;
-      }
       vtkLagrangianParticle* particle = this->ParticlesVec[id];
       vtkLagrangianThreadedData* localData = this->LocalData.Local();
 
@@ -232,7 +222,7 @@ static constexpr double MAX_REINTEGRATION_FACTOR = 1.0e10;
 //------------------------------------------------------------------------------
 vtkLagrangianParticleTracker::vtkLagrangianParticleTracker()
   : IntegrationModel(vtkSmartPointer<vtkLagrangianMatidaIntegrationModel>::New())
-  , Integrator(vtkRungeKutta2::New())
+  , Integrator(vtkSmartPointer<vtkRungeKutta2>::New())
   , CellLengthComputationMode(STEP_CUR_CELL_LENGTH)
   , StepFactor(1.0)
   , StepFactorMin(0.5)
@@ -257,10 +247,7 @@ vtkLagrangianParticleTracker::vtkLagrangianParticleTracker()
 }
 
 //------------------------------------------------------------------------------
-vtkLagrangianParticleTracker::~vtkLagrangianParticleTracker()
-{
-  this->SetIntegrator(nullptr);
-}
+vtkLagrangianParticleTracker::~vtkLagrangianParticleTracker() = default;
 
 //------------------------------------------------------------------------------
 void vtkLagrangianParticleTracker::PrintSelf(ostream& os, vtkIndent indent)
@@ -342,6 +329,18 @@ void vtkLagrangianParticleTracker::SetIntegrationModel(vtkLagrangianBasicIntegra
     this->FlowCacheInvalid = true;
     this->Modified();
   }
+}
+
+//------------------------------------------------------------------------------
+vtkLagrangianBasicIntegrationModel* vtkLagrangianParticleTracker::GetIntegrationModel()
+{
+  return this->IntegrationModel;
+}
+
+//------------------------------------------------------------------------------
+vtkInitialValueProblemSolver* vtkLagrangianParticleTracker::GetIntegrator()
+{
+  return this->Integrator;
 }
 
 //------------------------------------------------------------------------------
@@ -535,7 +534,7 @@ int vtkLagrangianParticleTracker::RequestData(vtkInformation* vtkNotUsed(request
   this->IntegrationModel->PreIntegrate(particlesQueue);
 
   std::vector<vtkLagrangianParticle*> particlesVec;
-  while (!this->CheckAbort())
+  while (!this->GetAbortExecute())
   {
     // Check for particle feed
     this->GetParticleFeed(particlesQueue);
@@ -565,7 +564,7 @@ int vtkLagrangianParticleTracker::RequestData(vtkInformation* vtkNotUsed(request
   this->IntegrationModel->FinalizeThreadedData(this->SerialThreadedData);
 
   // Abort if necessary
-  if (this->CheckAbort())
+  if (this->GetAbortExecute())
   {
     // delete all remaining particle
     while (!particlesQueue.empty())
@@ -1159,7 +1158,7 @@ int vtkLagrangianParticleTracker::Integrate(vtkInitialValueProblemSolver* integr
       stepFactor = stepTime * reintegrationFactor * velocityMagnitude / cellLength;
     }
     if (this->MaximumNumberOfSteps > -1 &&
-      particle->GetNumberOfSteps() == this->MaximumNumberOfSteps &&
+      particle->GetNumberOfSteps() >= this->MaximumNumberOfSteps &&
       particle->GetTermination() == vtkLagrangianParticle::PARTICLE_TERMINATION_NOT_TERMINATED)
     {
       particle->SetTermination(vtkLagrangianParticle::PARTICLE_TERMINATION_OUT_OF_STEPS);
@@ -1385,4 +1384,3 @@ void vtkLagrangianParticleTracker::DeleteParticle(vtkLagrangianParticle* particl
   this->IntegrationModel->ParticleAboutToBeDeleted(particle);
   delete particle;
 }
-VTK_ABI_NAMESPACE_END

@@ -29,7 +29,6 @@
 #include "vtkUnsignedCharArray.h"
 #include <cassert>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkStructuredGridAppend);
 
 //------------------------------------------------------------------------------
@@ -157,26 +156,20 @@ struct AppendWorker
   template <typename InArrayT, typename OutArrayT>
   void operator()(InArrayT* inArray, OutArrayT* outArray, int inExt[6], int outExt[6],
     vtkStructuredGrid* inData, std::vector<int>& validValues, vtkUnsignedCharArray* ghosts,
-    bool forCells, vtkStructuredGridAppend* self)
+    bool forCells)
   {
     const auto inTuples = vtk::DataArrayTupleRange(inArray);
     auto outTuples = vtk::DataArrayTupleRange(outArray);
 
     const int forPoints = forCells ? 0 : 1;
     vtkIdType inCounter = 0;
-    bool abort = false;
 
-    for (int k = inExt[4]; k < inExt[5] + forPoints && !abort; k++)
+    for (int k = inExt[4]; k < inExt[5] + forPoints; k++)
     {
-      for (int j = inExt[2]; j < inExt[3] + forPoints && !abort; j++)
+      for (int j = inExt[2]; j < inExt[3] + forPoints; j++)
       {
         for (int i = inExt[0]; i < inExt[1] + forPoints; i++)
         {
-          if (self->CheckAbort())
-          {
-            abort = true;
-            break;
-          }
           const int ijk[3] = { i, j, k };
           bool skipValue =
             forCells ? !inData->IsCellVisible(inCounter) : !inData->IsPointVisible(inCounter);
@@ -243,10 +236,6 @@ int vtkStructuredGridAppend::RequestData(
 
   for (int idx1 = 0; idx1 < this->GetNumberOfInputConnections(0); ++idx1)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     vtkStructuredGrid* input = vtkStructuredGrid::GetData(inputVector[0], idx1);
     if (input != nullptr)
     {
@@ -311,9 +300,9 @@ int vtkStructuredGridAppend::RequestData(
           }
 
           if (!Dispatcher::Execute(
-                inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, false, this))
+                inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, false))
           { // Fallback for unknown array types:
-            worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, false, this);
+            worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, false);
           }
         }
 
@@ -329,9 +318,9 @@ int vtkStructuredGridAppend::RequestData(
         outArray = output->GetPoints()->GetData();
 
         if (!Dispatcher::Execute(
-              inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, false, this))
+              inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, false))
         { // Fallback for unknown array types:
-          worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, false, this);
+          worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, false);
         }
 
         // note that we are still using validValues but only for the
@@ -383,9 +372,9 @@ int vtkStructuredGridAppend::RequestData(
           }
 
           if (!Dispatcher::Execute(
-                inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, true, this))
+                inArray, outArray, worker, inExt, outExt, input, validValues, ghosts, true))
           { // Fallback for unknown array types:
-            worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, true, this);
+            worker(inArray, outArray, inExt, outExt, input, validValues, ghosts, true);
           }
         }
       }
@@ -407,4 +396,3 @@ void vtkStructuredGridAppend::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

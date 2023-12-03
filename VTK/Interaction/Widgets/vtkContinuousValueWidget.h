@@ -68,7 +68,6 @@
 #include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkContinuousValueWidgetRepresentation;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkContinuousValueWidget : public vtkAbstractWidget
@@ -137,5 +136,4 @@ private:
   void operator=(const vtkContinuousValueWidget&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

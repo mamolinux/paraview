@@ -24,16 +24,20 @@
 namespace details
 {
 // ----------------------------------------------------------------------------
-void PrintArray(vtkDataArray* array)
+void PrintArray(vtkDoubleArray* array)
 {
   std::cerr << "[ ";
-  auto range = vtk::DataArrayTupleRange(array);
-  for (auto tuple : range)
+  for (vtkIdType i = 0; i < array->GetNumberOfTuples(); ++i)
   {
     std::cerr << "{";
-    for (auto value : tuple)
+    double* tuple = array->GetTuple(i);
+    for (int j = 0; j < array->GetNumberOfComponents(); ++j)
     {
-      std::cerr << value << ";";
+      std::cerr << tuple[j];
+      if (j < array->GetNumberOfComponents() - 1)
+      {
+        std::cerr << ";";
+      }
     }
     std::cerr << "} ";
   }
@@ -139,32 +143,23 @@ void InitializeTableReference(vtkTable* table)
 }
 
 // ----------------------------------------------------------------------------
-void AddFieldToTableInput(vtkTable* table)
+bool FuzzyCompare(vtkDoubleArray* inArray, vtkDoubleArray* expected, double epsilon)
 {
-  vtkNew<vtkDoubleArray> columnFieldData;
-  columnFieldData->SetNumberOfTuples(Length);
-  columnFieldData->SetNumberOfComponents(1);
-  columnFieldData->SetArray(const_cast<double*>(col2.data()), Length, /*save*/ 1);
-  columnFieldData->SetName("vtkDummyData");
-  table->AddColumn(columnFieldData);
-}
+  bool status = true;
 
-// ----------------------------------------------------------------------------
-bool FuzzyCompare(vtkDataArray* inArray, vtkDataArray* expected, double epsilon)
-{
-  auto inRange = vtk::DataArrayValueRange(inArray);
-  auto expRange = vtk::DataArrayValueRange(expected);
-  using ValueT = decltype(inRange)::ValueType;
-  bool status = std::equal(inRange.cbegin(), inRange.cend(), expRange.cbegin(),
-    [epsilon](ValueT x, ValueT y) { return vtkMathUtilities::NearlyEqual(x, y, epsilon); });
-
-  if (!status)
+  for (vtkIdType i = 0; i < inArray->GetNumberOfValues(); ++i)
   {
-    std::cerr << "[TestTableFFT] FAILURE for column <" << inArray->GetName() << ">" << std::endl;
-    std::cerr << "Expected : ";
-    PrintArray(expected);
-    std::cerr << "But got  : ";
-    PrintArray(inArray);
+    if (!vtkMathUtilities::NearlyEqual(inArray->GetValue(i), expected->GetValue(i), epsilon))
+    {
+      status = false;
+
+      std::cerr << "[TestTableFFT] FAILURE for column <" << inArray->GetName() << ">" << std::endl;
+      std::cerr << "Expected : ";
+      PrintArray(expected);
+      std::cerr << "But got  : ";
+      PrintArray(inArray);
+      break;
+    }
   }
 
   return status;
@@ -177,8 +172,8 @@ bool FuzzyCompare(vtkTable* in, vtkTable* expected, double epsilon)
 
   for (vtkIdType col = 0; col < in->GetNumberOfColumns(); ++col)
   {
-    vtkDataArray* inArray = vtkArrayDownCast<vtkDataArray>(in->GetColumn(col));
-    vtkDataArray* expArray = vtkArrayDownCast<vtkDataArray>(expected->GetColumn(col));
+    vtkDoubleArray* inArray = vtkDoubleArray::SafeDownCast(in->GetColumn(col));
+    vtkDoubleArray* expArray = vtkDoubleArray::SafeDownCast(expected->GetColumn(col));
 
     status = status && FuzzyCompare(inArray, expArray, epsilon);
   }
@@ -218,8 +213,8 @@ int TestTableFFT(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   fftFilter->SetInputData(input);
   fftFilter->SetDefaultSampleRate(10);
   fftFilter->Update();
-  auto* result = vtkDataArray::SafeDownCast(fftFilter->GetOutput()->GetColumnByName("Frequency"));
-  auto* expected = vtkDataArray::SafeDownCast(reference->GetColumnByName("Frequency2"));
+  auto* result = vtkDoubleArray::SafeDownCast(fftFilter->GetOutput()->GetColumnByName("Frequency"));
+  auto* expected = vtkDoubleArray::SafeDownCast(reference->GetColumnByName("Frequency2"));
   status += static_cast<int>(!details::FuzzyCompare(result, expected, 1.0e-6));
 
   // Test with complex numbers input
@@ -227,19 +222,12 @@ int TestTableFFT(int vtkNotUsed(argc), char* vtkNotUsed(argv)[])
   reference->RemoveAllColumns();
   details::InitializeTableComplex(input, reference);
   fftFilter->SetInputData(input);
-  fftFilter->ReturnOnesidedOff();
+  fftFilter->OptimizeForRealInputOff();
   fftFilter->CreateFrequencyColumnOff();
   fftFilter->Update();
-  result = vtkDataArray::SafeDownCast(fftFilter->GetOutput()->GetColumn(0));
-  expected = vtkDataArray::SafeDownCast(reference->GetColumnByName("Data"));
+  result = vtkDoubleArray::SafeDownCast(fftFilter->GetOutput()->GetColumn(0));
+  expected = vtkDoubleArray::SafeDownCast(reference->GetColumnByName("Data"));
   status += static_cast<int>(!details::FuzzyCompare(result, expected, 1.0e-6));
-
-  // Test with output column size different from the input
-  details::AddFieldToTableInput(input);
-  fftFilter->ReturnOnesidedOff();
-  fftFilter->SetAverageFft(true);
-  fftFilter->SetBlockSize(5);
-  fftFilter->Update();
 
   return status;
 }

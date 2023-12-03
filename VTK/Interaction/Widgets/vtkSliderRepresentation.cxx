@@ -19,13 +19,12 @@
 #include "vtkRenderer.h"
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkSliderRepresentation::vtkSliderRepresentation()
 {
   this->MinimumValue = 0.0;
   this->Value = 0.0;
   this->MaximumValue = 1.0;
-  this->CurrentT = 0;
+  this->CurrentT = 0.0;
   this->PickedT = 0.0;
 
   this->SliderLength = 0.05;
@@ -69,16 +68,20 @@ void vtkSliderRepresentation::SetMinimumValue(double minValue)
   if (this->Value < this->MinimumValue)
   {
     this->Value = this->MinimumValue;
+    this->CurrentT = 0.0;
   }
   else if (this->Value > this->MaximumValue)
   {
     this->Value = this->MaximumValue;
+    this->CurrentT = 1.0;
   }
-  this->CurrentT = (this->Value - this->MinimumValue) / (this->MaximumValue - this->MinimumValue);
 
-  this->Modified();
   this->InvokeEvent(vtkCommand::WidgetValueChangedEvent, nullptr);
-  this->BuildRepresentation();
+  if (this->Renderer)
+  {
+    this->BuildRepresentation();
+  }
+  this->Modified();
 }
 
 //------------------------------------------------------------------------------
@@ -99,16 +102,20 @@ void vtkSliderRepresentation::SetMaximumValue(double maxValue)
   if (this->Value < this->MinimumValue)
   {
     this->Value = this->MinimumValue;
+    this->CurrentT = 0.0;
   }
   else if (this->Value > this->MaximumValue)
   {
     this->Value = this->MaximumValue;
+    this->CurrentT = 1.0;
   }
-  this->CurrentT = (this->Value - this->MinimumValue) / (this->MaximumValue - this->MinimumValue);
 
-  this->Modified();
   this->InvokeEvent(vtkCommand::WidgetValueChangedEvent, nullptr);
-  this->BuildRepresentation();
+  if (this->Renderer)
+  {
+    this->BuildRepresentation();
+  }
+  this->Modified();
 }
 
 //------------------------------------------------------------------------------
@@ -132,9 +139,12 @@ void vtkSliderRepresentation::SetValue(double value)
   this->Value = value;
   this->CurrentT = (value - this->MinimumValue) / (this->MaximumValue - this->MinimumValue);
 
-  this->Modified();
   this->InvokeEvent(vtkCommand::WidgetValueChangedEvent, nullptr);
-  this->BuildRepresentation();
+  if (this->Renderer)
+  {
+    this->BuildRepresentation();
+  }
+  this->Modified();
 }
 
 //------------------------------------------------------------------------------
@@ -158,4 +168,3 @@ void vtkSliderRepresentation::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Label Height: " << this->LabelHeight << "\n";
   os << indent << "Title Height: " << this->TitleHeight << "\n";
 }
-VTK_ABI_NAMESPACE_END

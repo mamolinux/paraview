@@ -24,7 +24,6 @@
 #include "vtkSmartPointer.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkShrinkFilter);
 
 //------------------------------------------------------------------------------
@@ -186,4 +185,3 @@ int vtkShrinkFilter::RequestData(
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

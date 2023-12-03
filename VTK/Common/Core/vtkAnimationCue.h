@@ -41,7 +41,6 @@
 #include "vtkCommonCoreModule.h" // For export macro
 #include "vtkObject.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONCORE_EXPORT vtkAnimationCue : public vtkObject
 {
 public:
@@ -243,5 +242,4 @@ private:
   void operator=(const vtkAnimationCue&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

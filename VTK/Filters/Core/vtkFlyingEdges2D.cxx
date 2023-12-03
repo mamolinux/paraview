@@ -29,7 +29,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFlyingEdges2D);
 
 // This templated class is the heart of the algorithm. Templated across
@@ -234,29 +233,18 @@ public:
   class Pass1
   {
   public:
-    Pass1(vtkFlyingEdges2DAlgorithm<TT>* algo, double value, vtkFlyingEdges2D* filter)
-      : Filter(filter)
+    Pass1(vtkFlyingEdges2DAlgorithm<TT>* algo, double value)
     {
       this->Algo = algo;
       this->Value = value;
     }
     vtkFlyingEdges2DAlgorithm<TT>* Algo;
-    vtkFlyingEdges2D* Filter;
     double Value;
     void operator()(vtkIdType row, vtkIdType end)
     {
       TT* rowPtr = this->Algo->Scalars + row * this->Algo->Inc1;
-      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
-        if (isFirst)
-        {
-          this->Filter->CheckAbort();
-        }
-        if (this->Filter->GetAbortOutput())
-        {
-          break;
-        }
         this->Algo->ProcessXEdge(this->Value, rowPtr, row);
         rowPtr += this->Algo->Inc1;
       } // for all rows in this batch
@@ -266,26 +254,12 @@ public:
   class Pass2
   {
   public:
-    Pass2(vtkFlyingEdges2DAlgorithm<TT>* algo, vtkFlyingEdges2D* filter)
-      : Filter(filter)
-    {
-      this->Algo = algo;
-    }
+    Pass2(vtkFlyingEdges2DAlgorithm<TT>* algo) { this->Algo = algo; }
     vtkFlyingEdges2DAlgorithm<TT>* Algo;
-    vtkFlyingEdges2D* Filter;
     void operator()(vtkIdType row, vtkIdType end)
     {
-      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
-        if (isFirst)
-        {
-          this->Filter->CheckAbort();
-        }
-        if (this->Filter->GetAbortOutput())
-        {
-          break;
-        }
         this->Algo->ProcessYEdges(row);
       } // for all rows in this batch
     }
@@ -294,29 +268,18 @@ public:
   class Pass4
   {
   public:
-    Pass4(vtkFlyingEdges2DAlgorithm<TT>* algo, double value, vtkFlyingEdges2D* filter)
-      : Filter(filter)
+    Pass4(vtkFlyingEdges2DAlgorithm<TT>* algo, double value)
     {
       this->Algo = algo;
       this->Value = value;
     }
     vtkFlyingEdges2DAlgorithm<TT>* Algo;
     double Value;
-    vtkFlyingEdges2D* Filter;
     void operator()(vtkIdType row, vtkIdType end)
     {
       T* rowPtr = this->Algo->Scalars + row * this->Algo->Inc1;
-      bool isFirst = vtkSMPTools::GetSingleThread();
       for (; row < end; ++row)
       {
-        if (isFirst)
-        {
-          this->Filter->CheckAbort();
-        }
-        if (this->Filter->GetAbortOutput())
-        {
-          break;
-        }
         this->Algo->GenerateOutput(this->Value, rowPtr, row);
         rowPtr += this->Algo->Inc1;
       } // for all rows in this batch
@@ -833,27 +796,23 @@ void vtkFlyingEdges2DAlgorithm<T>::ContourImage(vtkFlyingEdges2D* self, T* scala
   // Loop across each contour value. This encompasses all three passes.
   for (vidx = 0; vidx < numContours; vidx++)
   {
-    if (self->CheckAbort())
-    {
-      break;
-    }
     value = values[vidx];
 
     // PASS 1: Traverse all rows generating intersection points and building
     // the case table. Also accumulate information necessary for later allocation.
     // For example the number of output points is computed.
-    Pass1<T> pass1(&algo, value, self);
+    Pass1<T> pass1(&algo, value);
     vtkSMPTools::For(0, algo.Dims[1], pass1);
 
     // PASS 2: Traverse all rows and process cell y edges. Continue building
     // case table from y contributions (using computational trimming to reduce
     // work) and keep track of cell y intersections.
-    Pass2<T> pass2(&algo, self);
+    Pass2<T> pass2(&algo);
     vtkSMPTools::For(0, algo.Dims[1] - 1, pass2);
 
     // PASS 3: Now allocate and generate output. First we have to update the
     // x-Edge meta data to partition the output into separate pieces so
-    // independent threads can write into separate memory partitions. Once
+    // independent threads can write into separate memory partititions. Once
     // allocation is complete, process on a row by row basis and produce
     // output points, line primitives, and interpolate point attribute data
     // (if necessary).
@@ -894,7 +853,7 @@ void vtkFlyingEdges2DAlgorithm<T>::ContourImage(vtkFlyingEdges2D* self, T* scala
       }
 
       // PASS 4: Now process each x-row and produce the output primitives.
-      Pass4<T> pass4(&algo, value, self);
+      Pass4<T> pass4(&algo, value);
       vtkSMPTools::For(0, algo.Dims[1] - 1, pass4);
     } // if output generated
 
@@ -1035,4 +994,3 @@ void vtkFlyingEdges2D::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Compute Scalars: " << (this->ComputeScalars ? "On\n" : "Off\n");
   os << indent << "ArrayComponent: " << this->ArrayComponent << endl;
 }
-VTK_ABI_NAMESPACE_END

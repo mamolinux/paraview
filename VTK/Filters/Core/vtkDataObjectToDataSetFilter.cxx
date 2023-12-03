@@ -28,7 +28,6 @@
 #include "vtkStructuredPoints.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDataObjectToDataSetFilter);
 
 //------------------------------------------------------------------------------
@@ -315,8 +314,6 @@ int vtkDataObjectToDataSetFilter::RequestData(vtkInformation* vtkNotUsed(request
   vtkFieldData* outFD = output->GetFieldData();
   outFD->CopyAllOn();
   outFD->PassData(inFD);
-
-  this->CheckAbort();
 
   return 1;
 }
@@ -1406,4 +1403,3 @@ int vtkDataObjectToDataSetFilter::RequestDataObject(
   }
   return 1;
 }
-VTK_ABI_NAMESPACE_END

@@ -25,10 +25,10 @@ PURPOSE.  See the above copyright Nonice for more information.
 
 #include <cassert>
 
-#include "vtkHyperTreeGridNonOrientedMooreSuperCursorData.inl"
-
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridNonOrientedMooreSuperCursor);
+
+// NOLINTNEXTLINE(bugprone-suspicious-include)
+#include "vtkHyperTreeGridNonOrientedMooreSuperCursorData.cxx"
 
 //------------------------------------------------------------------------------
 void vtkHyperTreeGridNonOrientedMooreSuperCursor::Initialize(
@@ -374,4 +374,3 @@ vtkHyperTreeGridNonOrientedMooreSuperCursor::~vtkHyperTreeGridNonOrientedMooreSu
   default;
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_END

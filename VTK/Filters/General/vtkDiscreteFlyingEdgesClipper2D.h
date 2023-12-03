@@ -58,7 +58,6 @@
 #include "vtkFiltersGeneralModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 
 class VTKFILTERSGENERAL_EXPORT vtkDiscreteFlyingEdgesClipper2D : public vtkPolyDataAlgorithm
@@ -168,5 +167,4 @@ private:
   void operator=(const vtkDiscreteFlyingEdgesClipper2D&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

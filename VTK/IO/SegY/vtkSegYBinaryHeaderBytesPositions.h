@@ -16,7 +16,6 @@
 #ifndef vtkSegYBinaryHeaderBytesPositions_h
 #define vtkSegYBinaryHeaderBytesPositions_h
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkSegYBinaryHeaderBytesPositions
 {
 public:
@@ -63,6 +62,5 @@ private:
   }
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkSegYBinaryHeaderBytesPositions_h
 // VTK-HeaderTest-Exclude: vtkSegYBinaryHeaderBytesPositions.h

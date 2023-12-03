@@ -41,7 +41,7 @@ bool DoMapField(vtkm::cont::DataSet& result,
                 const vtkm::cont::Field& field,
                 vtkm::worklet::Clip& worklet)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     auto resolve = [&](const auto& concrete) {
       // use std::decay to remove const ref from the decltype of concrete.
@@ -52,17 +52,17 @@ bool DoMapField(vtkm::cont::DataSet& result,
     };
 
     field.GetData()
-      .CastAndCallForTypesWithFloatFallback<VTKM_DEFAULT_TYPE_LIST, VTKM_DEFAULT_STORAGE_LIST>(
+      .CastAndCallForTypesWithFloatFallback<vtkm::TypeListField, VTKM_DEFAULT_STORAGE_LIST>(
         resolve);
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     // Use the precompiled field permutation function.
     vtkm::cont::ArrayHandle<vtkm::Id> permutation = worklet.GetCellMapOutputToInput();
     return vtkm::filter::MapFieldPermutation(field, permutation, result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;
@@ -78,7 +78,7 @@ bool DoMapField(vtkm::cont::DataSet& result,
 vtkm::cont::DataSet ClipWithField::DoExecute(const vtkm::cont::DataSet& input)
 {
   const auto& field = this->GetFieldFromDataSet(input);
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorFilterExecution("Point field expected.");
   }

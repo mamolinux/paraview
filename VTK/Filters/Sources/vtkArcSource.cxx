@@ -27,7 +27,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkArcSource);
 
 //------------------------------------------------------------------------------
@@ -247,4 +246,3 @@ void vtkArcSource::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

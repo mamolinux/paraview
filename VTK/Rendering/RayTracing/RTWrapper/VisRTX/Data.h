@@ -6,7 +6,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Data : public Object
     {
     public:
@@ -169,5 +168,4 @@ VTK_ABI_NAMESPACE_BEGIN
         bool shared = false;
         bool dirty = true;
     };
-VTK_ABI_NAMESPACE_END
 }

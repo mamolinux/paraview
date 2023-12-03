@@ -10,7 +10,7 @@
 
 set(headers
   CellMeasure.h
-  MeshQualityWorklet.h
+  MeshQuality.h
   )
 
 vtkm_declare_headers(${headers})

@@ -18,14 +18,12 @@
 #include "vtkInformation.h"
 #include "vtkInformationKey.h"
 #include "vtkInformationVector.h"
-#include "vtkLegacy.h"
 #include "vtkMath.h"
 #include "vtkObjectFactory.h"
 #include "vtkType.h"
 #include "vtkUniformGrid.h"
 #include "vtkUniformGridAMRDataIterator.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkUniformGridAMR);
 
 //------------------------------------------------------------------------------
@@ -258,19 +256,19 @@ vtkUniformGridAMR* vtkUniformGridAMR::GetData(vtkInformationVector* v, int i)
 }
 
 //------------------------------------------------------------------------------
-void vtkUniformGridAMR::CompositeShallowCopy(vtkCompositeDataSet* src)
+void vtkUniformGridAMR::ShallowCopy(vtkDataObject* src)
 {
   if (src == this)
   {
     return;
   }
 
-  this->Superclass::CompositeShallowCopy(src);
+  this->Superclass::ShallowCopy(src);
 
   if (vtkUniformGridAMR* hbds = vtkUniformGridAMR::SafeDownCast(src))
   {
     this->SetAMRInfo(hbds->GetAMRInfo());
-    this->AMRData->CompositeShallowCopy(hbds->GetAMRData());
+    this->AMRData->ShallowCopy(hbds->GetAMRData());
     memcpy(this->Bounds, hbds->Bounds, sizeof(double) * 6);
   }
 
@@ -317,7 +315,7 @@ void vtkUniformGridAMR::CopyStructure(vtkCompositeDataSet* src)
 }
 
 //------------------------------------------------------------------------------
-void vtkUniformGridAMR::ShallowCopy(vtkDataObject* src)
+void vtkUniformGridAMR::RecursiveShallowCopy(vtkDataObject* src)
 {
   if (src == this)
   {
@@ -329,18 +327,11 @@ void vtkUniformGridAMR::ShallowCopy(vtkDataObject* src)
   if (vtkUniformGridAMR* hbds = vtkUniformGridAMR::SafeDownCast(src))
   {
     this->SetAMRInfo(hbds->GetAMRInfo());
-    this->AMRData->ShallowCopy(hbds->GetAMRData());
+    this->AMRData->RecursiveShallowCopy(hbds->GetAMRData());
     memcpy(this->Bounds, hbds->Bounds, sizeof(double) * 6);
   }
 
   this->Modified();
-}
-
-//------------------------------------------------------------------------------
-void vtkUniformGridAMR::RecursiveShallowCopy(vtkDataObject* src)
-{
-  VTK_LEGACY_REPLACED_BODY(RecursiveShallowCopy, "VTK 9.3", ShallowCopy);
-  this->ShallowCopy(src);
 }
 
 //------------------------------------------------------------------------------
@@ -376,4 +367,3 @@ void vtkUniformGridAMR::GetMax(double max[3])
   max[1] = bb[3];
   max[2] = bb[5];
 }
-VTK_ABI_NAMESPACE_END

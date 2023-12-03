@@ -13,8 +13,7 @@
 #include <vtkm/exec/FunctorBase.h>
 
 #include <vtkm/cont/ArrayHandle.h>
-#include <vtkm/cont/DeviceAdapter.h>
-#include <vtkm/cont/TryExecute.h>
+#include <vtkm/cont/serial/DeviceAdapterSerial.h>
 
 #include <vtkm/cont/testing/Testing.h>
 
@@ -69,16 +68,15 @@ struct TryArrayInType
 };
 
 template <typename Device>
-bool TryArrayInTransport(Device device)
+void TryArrayInTransport(Device)
 {
-  std::cout << "Trying ArrayIn transport with " << device.GetName() << std::endl;
   vtkm::testing::Testing::TryTypes(TryArrayInType<Device>());
-  return true;
 }
 
 void TestArrayInTransport()
 {
-  VTKM_TEST_ASSERT(vtkm::cont::TryExecute([](auto device) { return TryArrayInTransport(device); }));
+  std::cout << "Trying ArrayIn transport with serial device." << std::endl;
+  TryArrayInTransport(vtkm::cont::DeviceAdapterTagSerial());
 }
 
 } // Anonymous namespace

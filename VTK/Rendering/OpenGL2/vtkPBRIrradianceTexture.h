@@ -27,7 +27,6 @@
 #include "vtkOpenGLTexture.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLFramebufferObject;
 class vtkOpenGLRenderWindow;
 class vtkOpenGLTexture;
@@ -111,5 +110,4 @@ private:
   void operator=(const vtkPBRIrradianceTexture&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

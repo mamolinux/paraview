@@ -45,7 +45,6 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkGraph.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONDATAMODEL_EXPORT vtkUndirectedGraph : public vtkGraph
 {
 public:
@@ -115,5 +114,4 @@ private:
   void operator=(const vtkUndirectedGraph&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

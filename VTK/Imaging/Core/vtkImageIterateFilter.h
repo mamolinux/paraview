@@ -30,7 +30,6 @@
 #include "vtkImagingCoreModule.h" // For export macro
 #include "vtkThreadedImageAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKIMAGINGCORE_EXPORT vtkImageIterateFilter : public vtkThreadedImageAlgorithm
 {
 public:
@@ -81,5 +80,4 @@ private:
   void operator=(const vtkImageIterateFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -32,7 +32,6 @@
 
 namespace vtx
 {
-VTK_ABI_NAMESPACE_BEGIN
 
 // PUBLIC
 void VTXSchemaManager::Update(
@@ -161,5 +160,4 @@ bool VTXSchemaManager::InitReaderXMLVTK()
   return success;
 }
 
-VTK_ABI_NAMESPACE_END
-} // end vtx namespace
+} // end var namespace

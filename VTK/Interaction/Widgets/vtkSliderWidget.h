@@ -70,7 +70,6 @@
 #include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkSliderRepresentation;
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkSliderWidget : public vtkAbstractWidget
@@ -173,5 +172,4 @@ private:
   void operator=(const vtkSliderWidget&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

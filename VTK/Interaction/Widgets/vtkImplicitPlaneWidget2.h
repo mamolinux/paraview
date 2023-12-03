@@ -96,7 +96,6 @@
 #include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkImplicitPlaneRepresentation;
 class vtkImplicitPlaneWidget2InteractionCallback;
 
@@ -197,5 +196,4 @@ private:
   void operator=(const vtkImplicitPlaneWidget2&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

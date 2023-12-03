@@ -86,7 +86,6 @@
 #include "vtkDeprecation.h"              // For VTK_DEPRECATED_IN_9_2_0
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkLineRepresentation;
 class vtkHandleWidget;
 
@@ -179,5 +178,4 @@ private:
   void operator=(const vtkLineWidget2&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

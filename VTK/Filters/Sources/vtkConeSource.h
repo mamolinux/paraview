@@ -35,7 +35,6 @@
 
 #include "vtkCell.h" // Needed for VTK_CELL_SIZE
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSSOURCES_EXPORT vtkConeSource : public vtkPolyDataAlgorithm
 {
 public:
@@ -145,5 +144,4 @@ private:
   void operator=(const vtkConeSource&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

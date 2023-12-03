@@ -44,4 +44,3 @@ set(classes
 
 vtk_module_add_module(VTK::FiltersPoints
   CLASSES ${classes})
-vtk_add_test_mangling(VTK::FiltersPoints)

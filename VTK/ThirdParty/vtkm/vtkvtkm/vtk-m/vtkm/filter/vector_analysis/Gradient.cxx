@@ -40,7 +40,7 @@ namespace vector_analysis
 vtkm::cont::DataSet Gradient::DoExecute(const vtkm::cont::DataSet& inputDataSet)
 {
   const auto& field = this->GetFieldFromDataSet(inputDataSet);
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorFilterExecution("Point field expected.");
   }

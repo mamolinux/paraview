@@ -33,7 +33,6 @@
 #include "vtkVertex.h"
 #include "vtkVoxel.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkUniformGrid);
 
 unsigned char vtkUniformGrid::MASKED_CELL_VALUE =
@@ -1084,4 +1083,3 @@ bool vtkUniformGrid::HasAnyBlankCells()
   int cellBlanking = this->CellData->HasAnyGhostBitSet(vtkDataSetAttributes::HIDDENCELL);
   return cellBlanking || this->HasAnyBlankPoints();
 }
-VTK_ABI_NAMESPACE_END

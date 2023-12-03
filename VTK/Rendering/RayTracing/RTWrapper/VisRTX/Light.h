@@ -11,7 +11,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Light : public Object
     {
         friend class Renderer;
@@ -175,5 +174,4 @@ VTK_ABI_NAMESPACE_BEGIN
     private:
         VisRTX::Light* light = nullptr;
     };
-VTK_ABI_NAMESPACE_END
 }

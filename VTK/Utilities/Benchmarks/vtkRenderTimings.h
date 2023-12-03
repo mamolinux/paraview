@@ -25,7 +25,6 @@
 #include <map>
 #include <vtksys/CommandLineArguments.hxx>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkRTTestResult;
 class vtkRTTestSequence;
 class vtkRenderTimings;
@@ -152,7 +151,7 @@ public:
   int GetSequenceStart() { return this->SequenceStart; }
   int GetSequenceEnd() { return this->SequenceEnd; }
 
-  // get the maximum time allowed per step
+  // get the maxmimum time allowed per step
   double GetSequenceStepTimeLimit() { return this->SequenceStepTimeLimit; }
 
   // get the render size
@@ -190,6 +189,5 @@ private:
   int RenderHeight;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkRenderTimings.h

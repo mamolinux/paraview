@@ -28,7 +28,6 @@
 
 #include <set>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkOpenGLIndexBufferObject);
 
 vtkOpenGLIndexBufferObject::vtkOpenGLIndexBufferObject()
@@ -513,4 +512,3 @@ void vtkOpenGLIndexBufferObject::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

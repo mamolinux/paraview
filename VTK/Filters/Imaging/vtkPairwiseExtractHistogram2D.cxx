@@ -44,7 +44,6 @@ PURPOSE.  See the above copyright notice for more information.
 #include <string>
 #include <vector>
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPairwiseExtractHistogram2D);
 //------------------------------------------------------------------------------
 class vtkPairwiseExtractHistogram2D::Internals
@@ -141,7 +140,6 @@ void vtkPairwiseExtractHistogram2D::Learn(
       f.TakeReference(this->NewHistogramFilter());
       f->SetInputData(inDataCopy);
       f->SetNumberOfBins(this->NumberOfBins);
-      f->SetContainerAlgorithm(this);
       std::pair<std::string, std::string> colpair(
         inData->GetColumn(i)->GetName(), inData->GetColumn(i + 1)->GetName());
       f->AddColumnPair(colpair.first.c_str(), colpair.second.c_str());
@@ -174,11 +172,6 @@ void vtkPairwiseExtractHistogram2D::Learn(
   {
     for (int i = 0; i < numHistograms; i++)
     {
-
-      if (this->CheckAbort())
-      {
-        break;
-      }
 
       vtkExtractHistogram2D* f = this->GetHistogramFilter(i);
 
@@ -235,10 +228,6 @@ void vtkPairwiseExtractHistogram2D::Learn(
   // update the filters as necessary
   for (int i = 0; i < numHistograms; i++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     vtkExtractHistogram2D* f = this->GetHistogramFilter(i);
     if (f &&
       (f->GetMTime() > this->BuildTime || inData->GetColumn(i)->GetMTime() > this->BuildTime ||
@@ -442,4 +431,3 @@ int vtkPairwiseExtractHistogram2D::FillOutputPortInformation(int port, vtkInform
     return this->Superclass::FillOutputPortInformation(port, info);
   }
 }
-VTK_ABI_NAMESPACE_END

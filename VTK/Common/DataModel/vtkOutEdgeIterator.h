@@ -40,7 +40,6 @@
 
 #include "vtkGraph.h" // For edge type definitions
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkGraphEdge;
 
 class VTKCOMMONDATAMODEL_EXPORT vtkOutEdgeIterator : public vtkObject
@@ -110,5 +109,4 @@ private:
   void operator=(const vtkOutEdgeIterator&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -475,6 +475,12 @@ static int isClassWrapped(const char* classname)
       return 0;
     }
 
+    /* Templated classes are not wrapped in Java */
+    if (strchr(classname, '<'))
+    {
+      return 0;
+    }
+
     /* Only the primary class in the header is wrapped in Java */
     return vtkParseHierarchy_IsPrimary(entry);
   }
@@ -1190,11 +1196,6 @@ int VTK_PARSE_MAIN(int argc, char* argv[])
       fclose(tfp);
     }
     free(dir);
-  }
-
-  if (hierarchyInfo)
-  {
-    vtkParseHierarchy_Free(hierarchyInfo);
   }
 
   vtkParse_Free(file_info);

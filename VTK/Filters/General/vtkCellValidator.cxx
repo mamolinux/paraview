@@ -87,7 +87,6 @@
 #include <sstream>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkCellValidator);
 
 //------------------------------------------------------------------------------
@@ -1920,10 +1919,6 @@ int vtkCellValidator::RequestData(vtkInformation* vtkNotUsed(request),
   State state;
   for (it->InitTraversal(); !it->IsDoneWithTraversal(); it->GoToNextCell())
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     it->GetCell(cell);
     state = Check(cell, this->Tolerance);
     stateArray->SetValue(counter, static_cast<short>(state));
@@ -1987,4 +1982,3 @@ void vtkCellValidator::PrintState(vtkCellValidator::State state, ostream& os, vt
     }
   }
 }
-VTK_ABI_NAMESPACE_END

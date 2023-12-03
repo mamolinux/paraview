@@ -9,7 +9,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Instance : public Object
     {
         friend class World;
@@ -34,5 +33,4 @@ VTK_ABI_NAMESPACE_BEGIN
     private:
         Group *group;
     };
-VTK_ABI_NAMESPACE_END
 }

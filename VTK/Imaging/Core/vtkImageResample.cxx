@@ -23,7 +23,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageResample);
 
 //------------------------------------------------------------------------------
@@ -211,4 +210,3 @@ void vtkImageResample::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Dimensionality: " << this->Dimensionality << "\n";
   os << indent << "Interpolate: " << (this->GetInterpolate() ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

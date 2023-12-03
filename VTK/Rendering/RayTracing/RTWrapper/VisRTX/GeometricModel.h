@@ -9,7 +9,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class GeometricModel : public Object
     {
         friend class World;
@@ -61,5 +60,4 @@ VTK_ABI_NAMESPACE_BEGIN
     private:
         Geometry *geometry;
     };
-VTK_ABI_NAMESPACE_END
 }

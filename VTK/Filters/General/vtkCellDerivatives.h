@@ -60,7 +60,6 @@
 #define VTK_TENSOR_MODE_COMPUTE_STRAIN 2
 #define VTK_TENSOR_MODE_COMPUTE_GREEN_LAGRANGE_STRAIN 3
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSGENERAL_EXPORT vtkCellDerivatives : public vtkDataSetAlgorithm
 {
 public:
@@ -127,5 +126,4 @@ private:
   void operator=(const vtkCellDerivatives&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

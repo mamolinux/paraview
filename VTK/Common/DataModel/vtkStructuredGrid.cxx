@@ -29,7 +29,6 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkVertex.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkStructuredGrid);
 vtkStandardExtendedNewMacro(vtkStructuredGrid);
 
@@ -1340,4 +1339,3 @@ bool vtkStructuredGrid::HasAnyBlankCells()
   int cellBlanking = this->CellData->HasAnyGhostBitSet(vtkDataSetAttributes::HIDDENCELL);
   return cellBlanking || this->HasAnyBlankPoints();
 }
-VTK_ABI_NAMESPACE_END

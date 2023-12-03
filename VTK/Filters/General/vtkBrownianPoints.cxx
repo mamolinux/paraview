@@ -24,7 +24,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBrownianPoints);
 
 vtkBrownianPoints::vtkBrownianPoints()
@@ -80,7 +79,7 @@ int vtkBrownianPoints::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(i % tenth))
     {
       this->UpdateProgress(static_cast<double>(i) / numPts);
-      if (this->CheckAbort())
+      if (this->GetAbortExecute())
       {
         break;
       }
@@ -129,4 +128,3 @@ void vtkBrownianPoints::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Minimum Speed: " << this->MinimumSpeed << "\n";
   os << indent << "Maximum Speed: " << this->MaximumSpeed << "\n";
 }
-VTK_ABI_NAMESPACE_END

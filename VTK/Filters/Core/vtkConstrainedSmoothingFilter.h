@@ -18,11 +18,11 @@
  *
  * vtkConstrainedSmoothingFilter is a filter that adjusts point coordinates
  * using a modified Laplacian smoothing approach. The effect is to "relax"
- * or "smooth" the mesh, making the cells better shaped and the points more
- * evenly distributed. Note that this filter operates on any vtkPointSet and
- * derived classes. Cell topology is never modified; note however if the
- * constraints are too lax, cells may self-intersect or otherwise be deformed
- * in unfavorable ways.
+ * the mesh, making the cells better shaped and the points more evenly
+ * distributed. Note that this filter operates on any vtkPointSet and derived
+ * classes. Cell topology is never modified; note however if the constraints
+ * are too lax, cells may self-intersect or otherwise be deformed in
+ * unfavorable ways.
  *
  * A central concept of this filter is the point smoothing stencil. A
  * smoothing stencil for a point pi is the list of points pj which connect to
@@ -49,7 +49,7 @@
  * movement help significantly in preventing shrinkage from happening.
  *
  * @sa
- * vtkWindowedSincPolyDataFilter vtkSmoothPolyDataFilter vtkAttributeSmoothingFilter
+ * vtkWindowedSincPolyDataFilter vtkSmoothPolyDataFilter
  * vtkExtractEdges
  */
 
@@ -60,7 +60,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPointSetAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkConstrainedSmoothingFilter : public vtkPointSetAlgorithm
 {
 public:
@@ -209,6 +208,5 @@ private:
   vtkConstrainedSmoothingFilter(const vtkConstrainedSmoothingFilter&) = delete;
   void operator=(const vtkConstrainedSmoothingFilter&) = delete;
 };
-VTK_ABI_NAMESPACE_END
 
 #endif

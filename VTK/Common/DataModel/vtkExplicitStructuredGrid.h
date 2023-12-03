@@ -54,15 +54,13 @@
 #ifndef vtkExplicitStructuredGrid_h
 #define vtkExplicitStructuredGrid_h
 
-#include "vtkAbstractCellLinks.h"     // For vtkAbstractCellLinks
-#include "vtkCellArray.h"             // For vtkCellArray
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkNew.h"                   // for vtkNew
 #include "vtkPointSet.h"
 #include "vtkStructuredData.h" // For static method usage
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
+class vtkAbstractCellLinks;
 class vtkEmptyCell;
 class vtkHexahedron;
 
@@ -159,22 +157,17 @@ public:
   /**
    * Set/Get the cell array defining hexahedron.
    */
-  vtkSetSmartPointerMacro(Cells, vtkCellArray);
-  vtkGetSmartPointerMacro(Cells, vtkCellArray);
+  void SetCells(vtkCellArray* cells);
+  vtkGetObjectMacro(Cells, vtkCellArray);
   ///@}
-
-  /**
-   * Build topological links from points to lists of cells that use each point.
-   * See vtkAbstractCellLinks for more information.
-   */
-  void BuildLinks();
 
   ///@{
   /**
-   * Set/Get the links that you created possibly without using BuildLinks.
+   * Create/Get upward links from points to cells that use each point.
+   * Enables topologically complex queries.
    */
-  vtkSetSmartPointerMacro(Links, vtkAbstractCellLinks);
-  vtkGetSmartPointerMacro(Links, vtkAbstractCellLinks);
+  void BuildLinks();
+  vtkGetObjectMacro(Links, vtkAbstractCellLinks);
   ///@}
 
   /**
@@ -333,8 +326,6 @@ protected:
   vtkExplicitStructuredGrid();
   ~vtkExplicitStructuredGrid() override;
 
-  void ReportReferences(vtkGarbageCollector*) override;
-
   /**
    * Compute the range of the scalars and cache it into ScalarRange
    * only if the cache became invalid (ScalarRangeComputeTime).
@@ -387,8 +378,8 @@ protected:
   vtkNew<vtkHexahedron> Hexahedron;
   vtkNew<vtkEmptyCell> EmptyCell;
 
-  vtkSmartPointer<vtkCellArray> Cells;
-  vtkSmartPointer<vtkAbstractCellLinks> Links;
+  vtkCellArray* Cells;
+  vtkAbstractCellLinks* Links;
   int Extent[6];
   char* FacesConnectivityFlagsArrayName;
 
@@ -444,5 +435,4 @@ inline vtkIdType vtkExplicitStructuredGrid::ComputeCellId(int i, int j, int k, b
     return vtkStructuredData::ComputeCellId(dims, ijk);
   }
 }
-VTK_ABI_NAMESPACE_END
 #endif

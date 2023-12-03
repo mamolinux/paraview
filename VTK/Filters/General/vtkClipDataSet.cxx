@@ -35,7 +35,6 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkClipDataSet);
 vtkCxxSetObjectMacro(vtkClipDataSet, ClipFunction, vtkImplicitFunction);
 
@@ -629,7 +628,6 @@ void vtkClipDataSet::ClipVolume(vtkDataSet* input, vtkUnstructuredGrid* output)
   clipVolume->SetMergeTolerance(this->MergeTolerance);
   clipVolume->SetDebug(this->Debug);
   clipVolume->SetInputArrayToProcess(0, this->GetInputArrayInformation(0));
-  clipVolume->SetContainerAlgorithm(this);
   clipVolume->Update();
 
   clipVolume->RemoveObserver(this->InternalProgressObserver);
@@ -682,4 +680,3 @@ void vtkClipDataSet::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Precision of the output points: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

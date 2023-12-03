@@ -68,7 +68,6 @@
 #include "vtkDataSetAlgorithm.h"
 #include "vtkFiltersCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkDataArray;
 class vtkDataSet;
@@ -372,5 +371,4 @@ private:
   void operator=(const vtkDataObjectToDataSetFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

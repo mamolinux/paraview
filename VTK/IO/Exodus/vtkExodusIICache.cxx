@@ -16,7 +16,6 @@
   " [" << (cval) << ", " << ((cval) ? (cval)->GetActualMemorySize() / 1024. : 0.) << "]"
 
 #if 0
-VTK_ABI_NAMESPACE_BEGIN
 static void printCache( vtkExodusIICacheSet& cache, vtkExodusIICacheLRU& lru )
 {
   cout << "Cache\n";
@@ -32,11 +31,9 @@ static void printCache( vtkExodusIICacheSet& cache, vtkExodusIICacheLRU& lru )
     cout << VTK_EXO_PRT_KEY( (*lit)->first ) << "\n";
   }
 }
-VTK_ABI_NAMESPACE_END
 #endif // 0
 
 // ============================================================================
-VTK_ABI_NAMESPACE_BEGIN
 vtkExodusIICacheEntry::vtkExodusIICacheEntry()
 {
   this->Value = nullptr;
@@ -292,4 +289,3 @@ void vtkExodusIICache::RecomputeSize()
     }
   }
 }
-VTK_ABI_NAMESPACE_END

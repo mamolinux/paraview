@@ -59,7 +59,6 @@
 #include <sstream>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkCxxSetObjectMacro(vtkXMLReader, ReaderErrorObserver, vtkCommand);
 vtkCxxSetObjectMacro(vtkXMLReader, ParserErrorObserver, vtkCommand);
 
@@ -945,6 +944,17 @@ int vtkXMLReader::ReadArrayValues(vtkXMLDataElement* da, vtkIdType arrayIndex,
   array->Modified();
   this->InReadData = 0;
   return result;
+}
+
+//------------------------------------------------------------------------------
+int vtkXMLReader::ReadArrayTuples(vtkXMLDataElement* da, vtkIdType arrayTupleIndex,
+  vtkAbstractArray* array, vtkIdType startTupleIndex, vtkIdType numTuples, FieldType fieldType)
+{
+  assert(array != nullptr);
+
+  int noc = array->GetNumberOfComponents();
+  return this->ReadArrayValues(
+    da, noc * arrayTupleIndex, array, noc * startTupleIndex, noc * numTuples, fieldType);
 }
 
 //------------------------------------------------------------------------------
@@ -2052,4 +2062,3 @@ vtkInformation* vtkXMLReader::GetCurrentOutputInformation()
 {
   return this->CurrentOutputInformation;
 }
-VTK_ABI_NAMESPACE_END

@@ -556,9 +556,6 @@ vtk_add_test_python(<EXENAME> <VARNAME> <ARG>...)
 #[==[.md INTERNAL
 If the `_vtk_testing_python_exe` variable is not set, the `vtkpython` binary is
 used by default. Additional arguments may be passed in this variable as well.
-
-If the given Python executable supports VTK's `--enable-bt` flag, setting
-`_vtk_testing_python_exe_supports_bt` to `1` is required to enable it.
 #]==]
 
 #[==[.md
@@ -606,7 +603,6 @@ legacy of the conversion of many tests from Tcl to Python.
 function (vtk_add_test_python)
   if (NOT _vtk_testing_python_exe)
     set(_vtk_testing_python_exe "$<TARGET_FILE:VTK::vtkpython>")
-    set(_vtk_testing_python_exe_supports_bt 1)
   endif ()
   set(python_options
     NO_DATA
@@ -619,7 +615,7 @@ function (vtk_add_test_python)
   _vtk_test_parse_args("${python_options}" "py" ${ARGN})
   _vtk_test_set_options("${python_options}" "" ${options})
 
-  set(_vtk_fail_regex "(\n|^)ERROR: " "ERR\\|" "instance(s)? still around|DeprecationWarning")
+  set(_vtk_fail_regex "(\n|^)ERROR: " "ERR\\|" "instance(s)? still around")
 
   set(_vtk_skip_regex
     # Insufficient graphics resources.
@@ -676,14 +672,9 @@ function (vtk_add_test_python)
         "${MPIEXEC_NUMPROC_FLAG}" "1"
         ${MPIEXEC_PREFLAGS})
     endif()
-    set(_vtk_test_python_bt_args)
-    if (_vtk_testing_python_exe_supports_bt)
-      list(APPEND _vtk_test_python_bt_args --enable-bt)
-    endif ()
     set(testArgs NAME "${_vtk_build_test}Python${_vtk_test_python_suffix}-${vtk_test_prefix}${test_name}"
                  COMMAND ${_vtk_test_python_pre_args}
-                         "${_vtk_testing_python_exe}" ${_vtk_test_python_args}
-                         ${_vtk_test_python_bt_args}
+                         "${_vtk_testing_python_exe}" ${_vtk_test_python_args} --enable-bt
                          ${rtImageTest}
                          "${_vtk_build_TEST_FILE_DIRECTORY}/${test_file}"
                          ${args}
@@ -750,38 +741,6 @@ function (vtk_add_test_python_mpi)
 
   if (NOT _vtk_testing_python_exe)
     set(_vtk_testing_python_exe "$<TARGET_FILE:VTK::pvtkpython>")
-    set(_vtk_testing_python_exe_supports_bt 1)
   endif ()
   vtk_add_test_python(${ARGN})
-endfunction ()
-
-function (vtk_add_test_mangling module)
-  if (NOT UNIX)
-    return ()
-  endif ()
-
-  cmake_parse_arguments(_vtk_mangling_test "" "" "EXEMPTIONS" ${ARGN})
-
-  get_property(vtk_abi_namespace_name GLOBAL PROPERTY _vtk_abi_namespace_name)
-  if (NOT vtk_abi_namespace_name STREQUAL "")
-    _vtk_module_real_target(_vtk_test_target "${module}")
-    get_property(has_sources TARGET ${_vtk_test_target} PROPERTY SOURCES)
-    get_property(has_test GLOBAL PROPERTY "${module}_HAS_MANGLING_TEST" SET)
-
-    if (NOT has_test AND has_sources)
-      set_property(GLOBAL PROPERTY "${module}_HAS_MANGLING_TEST" 1)
-      add_test(
-        NAME    "${module}-ManglingTest"
-        COMMAND "${Python${VTK_PYTHON_VERSION}_EXECUTABLE}"
-                # TODO: What to do when using this from a VTK install?
-                "${VTK_SOURCE_DIR}/Testing/Core/CheckSymbolMangling.py"
-                "--files"
-                "$<TARGET_OBJECTS:${_vtk_test_target}>"
-                "--prefix"
-                # TODO: This is not included in vtk-config.
-                "${vtk_abi_namespace_name}"
-                "--exemptions"
-                "${_vtk_mangling_test_EXEMPTIONS}")
-    endif ()
-  endif ()
 endfunction ()

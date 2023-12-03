@@ -92,7 +92,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkBinnedDecimation : public vtkPolyDataAlgorithm
 {
 public:
@@ -259,5 +258,4 @@ private:
   void operator=(const vtkBinnedDecimation&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

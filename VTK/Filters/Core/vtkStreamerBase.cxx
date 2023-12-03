@@ -20,7 +20,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 //=============================================================================
-VTK_ABI_NAMESPACE_BEGIN
 vtkStreamerBase::vtkStreamerBase()
 {
   this->NumberOfPasses = 1;
@@ -88,8 +87,5 @@ int vtkStreamerBase::RequestData(
     this->CurrentIndex = 0;
   }
 
-  this->CheckAbort();
-
   return 1;
 }
-VTK_ABI_NAMESPACE_END

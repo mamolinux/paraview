@@ -896,7 +896,7 @@ public:
     }
     jacMats->resize(npts);
     // jacobian will always be 3 irrespective of cell dimensionality.
-    // for 2d cells, keep an extra row and column with 0. inefficient, but makes code readable.
+    // for 2d cells, keep an extra row and colum with 0. inefficeint, but makes code readable.
     for (size_t ptId = 0; ptId < npts; ++ptId)
     {
       auto& jac = (*jacMats)[ptId];
@@ -1184,8 +1184,6 @@ void InterpolateToNodes(const ::VblpMatrixType& vblpmats, const std::vector<doub
 }
 
 } // end anonymous namespace
-
-VTK_ABI_NAMESPACE_BEGIN
 
 class vtkFiniteElementFieldDistributor::vtkInternals
 {
@@ -2014,7 +2012,7 @@ int vtkFiniteElementFieldDistributor::RequestData(vtkInformation* vtkNotUsed(req
 
         if (c % reportEveryNCells == 0)
         {
-          abortNow = this->CheckAbort();
+          abortNow = this->GetAbortExecute();
           this->UpdateProgress(static_cast<double>(c) / nCells);
         }
       } // for each cell
@@ -2072,4 +2070,3 @@ int vtkFiniteElementFieldDistributor::RequestData(vtkInformation* vtkNotUsed(req
   } // for each element block
   return 1;
 }
-VTK_ABI_NAMESPACE_END

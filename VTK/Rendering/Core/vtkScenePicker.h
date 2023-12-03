@@ -46,7 +46,6 @@
 #include "vtkObject.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkRenderer;
 class vtkProp;
 class vtkHardwareSelector;
@@ -141,5 +140,4 @@ private:
   void operator=(const vtkScenePicker&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

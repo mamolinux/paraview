@@ -45,7 +45,6 @@ Define a test for simple triangle mesh surfaces
 #include "vtkParametricFunctionSource.h"
 #include "vtkParametricTorus.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class surfaceTest : public vtkRTTest
 {
 public:
@@ -146,13 +145,11 @@ protected:
 /*=========================================================================
 Define a test for glyphing
 =========================================================================*/
-VTK_ABI_NAMESPACE_END
 #include "vtkElevationFilter.h"
 #include "vtkGlyph3DMapper.h"
 #include "vtkPlaneSource.h"
 #include "vtkSphereSource.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class glyphTest : public vtkRTTest
 {
 public:
@@ -248,14 +245,12 @@ protected:
 /*=========================================================================
 Define a test for molecules
 =========================================================================*/
-VTK_ABI_NAMESPACE_END
 #include "vtkBoxMuellerRandomSequence.h"
 #include "vtkMath.h"
 #include "vtkMolecule.h"
 #include "vtkMoleculeMapper.h"
 #include "vtkPointLocator.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class moleculeTest : public vtkRTTest
 {
 public:
@@ -397,7 +392,6 @@ protected:
 /*=========================================================================
 Define a test for volume rendering
 =========================================================================*/
-VTK_ABI_NAMESPACE_END
 #include "vtkColorTransferFunction.h"
 #include "vtkGPUVolumeRayCastMapper.h"
 #include "vtkPiecewiseFunction.h"
@@ -406,7 +400,6 @@ VTK_ABI_NAMESPACE_END
 #include "vtkVolumeMapper.h"
 #include "vtkVolumeProperty.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class volumeTest : public vtkRTTest
 {
 public:
@@ -516,13 +509,11 @@ protected:
 /*=========================================================================
 Define a test for depth peeling transluscent geometry.
 =========================================================================*/
-VTK_ABI_NAMESPACE_END
 #include "vtkParametricFunctionSource.h"
 #include "vtkParametricTorus.h"
 #include "vtkProperty.h"
 #include "vtkTransform.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class depthPeelingTest : public vtkRTTest
 {
 public:
@@ -645,12 +636,10 @@ protected:
 /*=========================================================================
 Define a test for simple triangle mesh surfaces
 =========================================================================*/
-VTK_ABI_NAMESPACE_END
 #include "vtkParametricBoy.h"
 #include "vtkParametricFunctionSource.h"
 #include "vtkParametricTorus.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class manyActorTest : public vtkRTTest
 {
 public:
@@ -744,6 +733,5 @@ public:
 protected:
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkRenderTimingTests.h

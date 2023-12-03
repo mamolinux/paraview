@@ -22,7 +22,6 @@ VTK_AOS_DATA_ARRAY_TEMPLATE_INSTANTIATE(float);
 #include "vtkObjectFactory.h"
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkFloatArray);
 vtkStandardExtendedNewMacro(vtkFloatArray);
 
@@ -37,4 +36,3 @@ void vtkFloatArray::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->RealSuperclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

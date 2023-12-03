@@ -52,7 +52,7 @@
  * point set. A locator is then used to identify nearby points: each neighbor
  * in turn generates a clipping line positioned halfway between the
  * generating point and the neighboring point, and orthogonal to the line
- * connecting them. Clips are readily performed by evaluating the vertices
+ * connecting them. Clips are readily performed by evaluationg the vertices
  * of the convex Voronoi tile as being on either side (inside,outside) of the
  * clip line. If two intersections of the Voronoi tile are found, the portion
  * of the tile "outside" the clip line is discarded, resulting in a new
@@ -94,7 +94,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkStaticPointLocator2D;
 class vtkAbstractTransform;
 class vtkPointSet;
@@ -277,5 +276,4 @@ private:
   void operator=(const vtkVoronoi2D&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -32,9 +32,7 @@ protected:
   bool IntersectorValid;
 
   template <typename Precision>
-  void RenderOnDevice(Ray<Precision>& rays,
-                      Precision missScalar,
-                      vtkm::rendering::raytracing::Camera& cam);
+  void RenderOnDevice(Ray<Precision>& rays, Precision missScalar);
 
   template <typename Precision>
   void AddBuffer(Ray<Precision>& rays, Precision missScalar, const std::string name);
@@ -55,14 +53,10 @@ public:
   void AddField(const vtkm::cont::Field& scalarField);
 
   VTKM_CONT
-  void Render(vtkm::rendering::raytracing::Ray<vtkm::Float32>& rays,
-              vtkm::Float32 missScalar,
-              vtkm::rendering::raytracing::Camera& cam);
+  void Render(vtkm::rendering::raytracing::Ray<vtkm::Float32>& rays, vtkm::Float32 missScalar);
 
   VTKM_CONT
-  void Render(vtkm::rendering::raytracing::Ray<vtkm::Float64>& rays,
-              vtkm::Float64 missScalar,
-              vtkm::rendering::raytracing::Camera& cam);
+  void Render(vtkm::rendering::raytracing::Ray<vtkm::Float64>& rays, vtkm::Float64 missScalar);
 
 }; //class RayTracer
 }

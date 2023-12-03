@@ -37,7 +37,6 @@
 #include "vtkAlgorithm.h"
 #include "vtkCommonExecutionModelModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 class vtkImageData;
 class vtkPolyData;
@@ -188,5 +187,4 @@ private:
   void operator=(const vtkDataSetAlgorithm&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

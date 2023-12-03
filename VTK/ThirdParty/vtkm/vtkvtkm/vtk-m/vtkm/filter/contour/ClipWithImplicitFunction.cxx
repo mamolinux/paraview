@@ -41,7 +41,7 @@ bool DoMapField(vtkm::cont::DataSet& result,
                 const vtkm::cont::Field& field,
                 const vtkm::worklet::Clip& Worklet)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     auto resolve = [&](const auto& concrete) {
       // use std::decay to remove const ref from the decltype of concrete.
@@ -52,17 +52,17 @@ bool DoMapField(vtkm::cont::DataSet& result,
     };
 
     field.GetData()
-      .CastAndCallForTypesWithFloatFallback<VTKM_DEFAULT_TYPE_LIST, VTKM_DEFAULT_STORAGE_LIST>(
+      .CastAndCallForTypesWithFloatFallback<vtkm::TypeListField, VTKM_DEFAULT_STORAGE_LIST>(
         resolve);
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     // Use the precompiled field permutation function.
     vtkm::cont::ArrayHandle<vtkm::Id> permutation = Worklet.GetCellMapOutputToInput();
     return vtkm::filter::MapFieldPermutation(field, permutation, result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;
@@ -84,7 +84,7 @@ vtkm::cont::DataSet ClipWithImplicitFunction::DoExecute(const vtkm::cont::DataSe
   vtkm::worklet::Clip worklet;
 
   vtkm::cont::CellSetExplicit<> outputCellSet =
-    worklet.Run(inputCellSet, this->Function, this->Offset, inputCoords, this->Invert);
+    worklet.Run(inputCellSet, this->Function, inputCoords, this->Invert);
 
   auto mapper = [&](auto& result, const auto& f) { DoMapField(result, f, worklet); };
   vtkm::cont::DataSet output = this->CreateResult(input, outputCellSet, mapper);

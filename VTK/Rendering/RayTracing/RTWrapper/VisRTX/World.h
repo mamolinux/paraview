@@ -9,7 +9,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class World : public Object
     {
         friend class Renderer;
@@ -117,5 +116,4 @@ VTK_ABI_NAMESPACE_BEGIN
         VisRTX::Model* model = nullptr;
         std::set<Geometry*> geometries;
     };
-VTK_ABI_NAMESPACE_END
 }

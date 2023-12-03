@@ -4,7 +4,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Backend
     {
     public:
@@ -69,5 +68,4 @@ VTK_ABI_NAMESPACE_BEGIN
         virtual int GetColorTextureGL(RTWFrameBuffer frameBuffer) = 0;
         virtual int GetDepthTextureGL(RTWFrameBuffer frameBuffer) = 0;
     };
-VTK_ABI_NAMESPACE_END
 }

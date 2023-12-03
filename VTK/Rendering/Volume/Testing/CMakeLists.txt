@@ -15,9 +15,7 @@ vtk_module_test_data(
   Data/vase_1comp.vti
   Data/vase_4comp.vti)
 
-if (NOT vtk_testing_cxx_disabled)
-  add_subdirectory(Cxx)
-endif ()
+add_subdirectory(Cxx)
 
 if (VTK_WRAP_PYTHON)
   vtk_module_test_data(

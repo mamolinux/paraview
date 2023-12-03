@@ -30,7 +30,6 @@
 #include "vtkSmartPointer.h"       // for SP ivars
 #include "vtkViewsInfovisModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkApplyColors;
 class vtkProp;
 class vtkRenderView;
@@ -102,5 +101,4 @@ private:
   Internals* Implementation;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

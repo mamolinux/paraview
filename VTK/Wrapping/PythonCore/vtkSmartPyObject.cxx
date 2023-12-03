@@ -14,7 +14,6 @@
 
 =========================================================================*/
 #include "vtkSmartPyObject.h"
-#include "vtkABINamespace.h"
 
 #if defined(_MSC_VER) // Visual studio
 // Ignore "constant expression" warnings from MSVC due to the "while (0)" in
@@ -22,7 +21,6 @@
 #pragma warning(disable : 4127)
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkSmartPyObject::vtkSmartPyObject(PyObject* obj)
   : Object(obj)
@@ -119,4 +117,3 @@ PyObject* vtkSmartPyObject::GetAndIncreaseReferenceCount()
   Py_XINCREF(this->Object);
   return this->Object;
 }
-VTK_ABI_NAMESPACE_END

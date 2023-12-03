@@ -10,19 +10,16 @@
 
 set(unit_tests
   UnitTestControlSignatureTag.cxx
-  UnitTestTypeCheckArray.cxx
-  UnitTestTypeCheckCellSet.cxx
-  UnitTestTypeCheckExecObject.cxx
-  UnitTestTypeCheckKeys.cxx
-  )
-
-set(unit_tests_device
   UnitTestTransportArrayIn.cxx
   UnitTestTransportArrayInOut.cxx
   UnitTestTransportArrayOut.cxx
   UnitTestTransportCellSetIn.cxx
   UnitTestTransportExecObject.cxx
   UnitTestTransportWholeArray.cxx
+  UnitTestTypeCheckArray.cxx
+  UnitTestTypeCheckCellSet.cxx
+  UnitTestTypeCheckExecObject.cxx
+  UnitTestTypeCheckKeys.cxx
   )
 
-vtkm_unit_tests(SOURCES ${unit_tests} DEVICE_SOURCES ${unit_tests_device})
+vtkm_unit_tests(SOURCES ${unit_tests} DEFINES VTKM_NO_ERROR_ON_MIXED_CUDA_CXX_TAG)

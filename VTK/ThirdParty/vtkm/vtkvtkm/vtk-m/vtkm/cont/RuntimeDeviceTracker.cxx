@@ -28,42 +28,8 @@ namespace detail
 
 struct RuntimeDeviceTrackerInternals
 {
-  RuntimeDeviceTrackerInternals() = default;
-
-  RuntimeDeviceTrackerInternals(const RuntimeDeviceTrackerInternals* v) { this->CopyFrom(v); }
-
-  RuntimeDeviceTrackerInternals& operator=(const RuntimeDeviceTrackerInternals* v)
-  {
-    this->CopyFrom(v);
-    return *this;
-  }
-
-  bool GetRuntimeAllowed(std::size_t deviceId) const { return this->RuntimeAllowed[deviceId]; }
-  void SetRuntimeAllowed(std::size_t deviceId, bool flag) { this->RuntimeAllowed[deviceId] = flag; }
-
-  bool GetThreadFriendlyMemAlloc() const { return this->ThreadFriendlyMemAlloc; }
-  void SetThreadFriendlyMemAlloc(bool flag) { this->ThreadFriendlyMemAlloc = flag; }
-
-  void ResetRuntimeAllowed()
-  {
-    std::fill_n(this->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, false);
-  }
-
-  void Reset() { this->ResetRuntimeAllowed(); }
-
-private:
-  void CopyFrom(const RuntimeDeviceTrackerInternals* v)
-  {
-    std::copy(std::cbegin(v->RuntimeAllowed),
-              std::cend(v->RuntimeAllowed),
-              std::begin(this->RuntimeAllowed));
-    this->SetThreadFriendlyMemAlloc(v->GetThreadFriendlyMemAlloc());
-  }
-
   bool RuntimeAllowed[VTKM_MAX_DEVICE_ADAPTER_ID];
-  bool ThreadFriendlyMemAlloc = false;
 };
-
 }
 
 VTKM_CONT
@@ -99,7 +65,7 @@ bool RuntimeDeviceTracker::CanRunOn(vtkm::cont::DeviceAdapterId deviceId) const
   { //If at least a single device is enabled, than any device is enabled
     for (vtkm::Int8 i = 1; i < VTKM_MAX_DEVICE_ADAPTER_ID; ++i)
     {
-      if (this->Internals->GetRuntimeAllowed(static_cast<std::size_t>(i)))
+      if (this->Internals->RuntimeAllowed[static_cast<std::size_t>(i)])
       {
         return true;
       }
@@ -109,14 +75,8 @@ bool RuntimeDeviceTracker::CanRunOn(vtkm::cont::DeviceAdapterId deviceId) const
   else
   {
     this->CheckDevice(deviceId);
-    return this->Internals->GetRuntimeAllowed(deviceId.GetValue());
+    return this->Internals->RuntimeAllowed[deviceId.GetValue()];
   }
-}
-
-VTKM_CONT
-bool RuntimeDeviceTracker::GetThreadFriendlyMemAlloc() const
-{
-  return this->Internals->GetThreadFriendlyMemAlloc();
 }
 
 VTKM_CONT
@@ -124,14 +84,9 @@ void RuntimeDeviceTracker::SetDeviceState(vtkm::cont::DeviceAdapterId deviceId, 
 {
   this->CheckDevice(deviceId);
 
-  this->Internals->SetRuntimeAllowed(deviceId.GetValue(), state);
+  this->Internals->RuntimeAllowed[deviceId.GetValue()] = state;
 }
 
-VTKM_CONT
-void RuntimeDeviceTracker::SetThreadFriendlyMemAlloc(bool state)
-{
-  this->Internals->SetThreadFriendlyMemAlloc(state);
-}
 
 VTKM_CONT void RuntimeDeviceTracker::ResetDevice(vtkm::cont::DeviceAdapterId deviceId)
 {
@@ -151,7 +106,7 @@ VTKM_CONT void RuntimeDeviceTracker::ResetDevice(vtkm::cont::DeviceAdapterId dev
 VTKM_CONT
 void RuntimeDeviceTracker::Reset()
 {
-  this->Internals->Reset();
+  std::fill_n(this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, false);
 
   // We use this instead of calling CheckDevice/SetDeviceState so that
   // when we use logging we get better messages stating we are reseting
@@ -163,7 +118,7 @@ void RuntimeDeviceTracker::Reset()
     if (device.IsValueValid())
     {
       const bool state = runtimeDevice.Exists(device);
-      this->Internals->SetRuntimeAllowed(device.GetValue(), state);
+      this->Internals->RuntimeAllowed[device.GetValue()] = state;
     }
   }
   this->LogEnabledDevices();
@@ -173,7 +128,7 @@ VTKM_CONT void RuntimeDeviceTracker::DisableDevice(vtkm::cont::DeviceAdapterId d
 {
   if (deviceId == vtkm::cont::DeviceAdapterTagAny{})
   {
-    this->Internals->ResetRuntimeAllowed();
+    std::fill_n(this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, false);
   }
   else
   {
@@ -202,15 +157,18 @@ void RuntimeDeviceTracker::ForceDevice(DeviceAdapterId deviceId)
       throw vtkm::cont::ErrorBadValue(message.str());
     }
 
-    this->Internals->ResetRuntimeAllowed();
-    this->Internals->SetRuntimeAllowed(deviceId.GetValue(), runtimeExists);
+    std::fill_n(this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, false);
+
+    this->Internals->RuntimeAllowed[deviceId.GetValue()] = runtimeExists;
     this->LogEnabledDevices();
   }
 }
 
 VTKM_CONT void RuntimeDeviceTracker::CopyStateFrom(const vtkm::cont::RuntimeDeviceTracker& tracker)
 {
-  *(this->Internals) = tracker.Internals;
+  std::copy(std::cbegin(tracker.Internals->RuntimeAllowed),
+            std::cend(tracker.Internals->RuntimeAllowed),
+            std::begin(this->Internals->RuntimeAllowed));
 }
 
 VTKM_CONT
@@ -250,9 +208,11 @@ VTKM_CONT
 ScopedRuntimeDeviceTracker::ScopedRuntimeDeviceTracker(vtkm::cont::DeviceAdapterId device,
                                                        RuntimeDeviceTrackerMode mode)
   : RuntimeDeviceTracker(GetRuntimeDeviceTracker().Internals, false)
-  , SavedState(new detail::RuntimeDeviceTrackerInternals(this->Internals))
+  , SavedState(new detail::RuntimeDeviceTrackerInternals())
 {
   VTKM_LOG_S(vtkm::cont::LogLevel::DevicesEnabled, "Entering scoped runtime region");
+  std::copy_n(
+    this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, this->SavedState->RuntimeAllowed);
 
   if (mode == RuntimeDeviceTrackerMode::Force)
   {
@@ -274,10 +234,11 @@ ScopedRuntimeDeviceTracker::ScopedRuntimeDeviceTracker(
   RuntimeDeviceTrackerMode mode,
   const vtkm::cont::RuntimeDeviceTracker& tracker)
   : RuntimeDeviceTracker(tracker.Internals, false)
-  , SavedState(new detail::RuntimeDeviceTrackerInternals(this->Internals))
+  , SavedState(new detail::RuntimeDeviceTrackerInternals())
 {
   VTKM_LOG_S(vtkm::cont::LogLevel::DevicesEnabled, "Entering scoped runtime region");
-
+  std::copy_n(
+    this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, this->SavedState->RuntimeAllowed);
   if (mode == RuntimeDeviceTrackerMode::Force)
   {
     this->ForceDevice(device);
@@ -296,17 +257,19 @@ VTKM_CONT
 ScopedRuntimeDeviceTracker::ScopedRuntimeDeviceTracker(
   const vtkm::cont::RuntimeDeviceTracker& tracker)
   : RuntimeDeviceTracker(tracker.Internals, false)
-  , SavedState(new detail::RuntimeDeviceTrackerInternals(this->Internals))
+  , SavedState(new detail::RuntimeDeviceTrackerInternals())
 {
   VTKM_LOG_S(vtkm::cont::LogLevel::DevicesEnabled, "Entering scoped runtime region");
+  std::copy_n(
+    this->Internals->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, this->SavedState->RuntimeAllowed);
 }
 
 VTKM_CONT
 ScopedRuntimeDeviceTracker::~ScopedRuntimeDeviceTracker()
 {
   VTKM_LOG_S(vtkm::cont::LogLevel::DevicesEnabled, "Leaving scoped runtime region");
-  *(this->Internals) = this->SavedState.get();
-
+  std::copy_n(
+    this->SavedState->RuntimeAllowed, VTKM_MAX_DEVICE_ADAPTER_ID, this->Internals->RuntimeAllowed);
   this->LogEnabledDevices();
 }
 

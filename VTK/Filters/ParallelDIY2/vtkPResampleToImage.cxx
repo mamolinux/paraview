@@ -49,11 +49,9 @@
 #include <algorithm>
 #include <iterator>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPResampleToImage);
 
 vtkCxxSetObjectMacro(vtkPResampleToImage, Controller, vtkMultiProcessController);
-VTK_ABI_NAMESPACE_END
 
 namespace
 {
@@ -428,7 +426,6 @@ void Redistribute(
 
 } // anonymous namespace
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkPResampleToImage::vtkPResampleToImage()
   : Controller(nullptr)
@@ -535,7 +532,6 @@ int vtkPResampleToImage::RequestData(
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END
 
 //------------------------------------------------------------------------------
 namespace diy

@@ -36,7 +36,6 @@
 #include <map>
 #include <string>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGenericEnSightReader);
 
 vtkCxxSetObjectMacro(vtkGenericEnSightReader, TimeSets, vtkDataArrayCollection);
@@ -288,8 +287,7 @@ int vtkGenericEnSightReader::RequestData(vtkInformation* vtkNotUsed(request),
     vtkNew<vtkDataSetTriangleFilter> tetrahedralizeFilter;
     tetrahedralizeFilter->SetInputData(output);
     tetrahedralizeFilter->Update();
-    output->CompositeShallowCopy(
-      vtkMultiBlockDataSet::SafeDownCast(tetrahedralizeFilter->GetOutputDataObject(0)));
+    output->ShallowCopy(tetrahedralizeFilter->GetOutputDataObject(0));
   }
 
   return 1;
@@ -1620,4 +1618,3 @@ int vtkGenericEnSightReader::FillOutputPortInformation(int vtkNotUsed(port), vtk
   info->Set(vtkDataObject::DATA_TYPE_NAME(), "vtkMultiBlockDataSet");
   return 1;
 }
-VTK_ABI_NAMESPACE_END

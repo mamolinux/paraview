@@ -25,7 +25,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 #include "vtkStructuredPoints.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSubPixelPositionEdgels);
 
 vtkSubPixelPositionEdgels::vtkSubPixelPositionEdgels()
@@ -103,10 +102,6 @@ int vtkSubPixelPositionEdgels::RequestData(vtkInformation* vtkNotUsed(request),
   //
   for (ptId = 0; ptId < inPts->GetNumberOfPoints(); ptId++)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     inPts->GetPoint(ptId, pnt);
     pnt[0] = (pnt[0] - origin[0]) / spacing[0];
     pnt[1] = (pnt[1] - origin[1]) / spacing[1];
@@ -715,4 +710,3 @@ void vtkSubPixelPositionEdgels::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "TargetFlag: " << this->TargetFlag << endl;
   os << indent << "TargetValue: " << this->TargetValue << endl;
 }
-VTK_ABI_NAMESPACE_END

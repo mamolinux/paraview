@@ -34,7 +34,6 @@
 #include "vtkDataReader.h"
 #include "vtkIOLegacyModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkRectilinearGrid;
 
 class VTKIOLEGACY_EXPORT vtkRectilinearGridReader : public vtkDataReader
@@ -74,5 +73,4 @@ private:
   void operator=(const vtkRectilinearGridReader&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

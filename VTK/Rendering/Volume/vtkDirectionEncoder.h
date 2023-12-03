@@ -36,7 +36,6 @@
 #include "vtkObject.h"
 #include "vtkRenderingVolumeModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGVOLUME_EXPORT vtkDirectionEncoder : public vtkObject
 {
 public:
@@ -80,5 +79,4 @@ private:
   void operator=(const vtkDirectionEncoder&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

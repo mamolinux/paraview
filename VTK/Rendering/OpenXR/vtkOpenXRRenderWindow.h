@@ -53,10 +53,10 @@ PURPOSE.  See the above copyright notice for more information.
 #include "vtkVRRenderWindow.h"
 
 #include "vtkEventData.h" // for method sig
+#include "vtkOpenXR.h"
 
 #include <array> // array
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkMatrix4x4;
 
 class VTKRENDERINGOPENXR_EXPORT vtkOpenXRRenderWindow : public vtkVRRenderWindow
@@ -156,7 +156,7 @@ protected:
   bool BindTextureToFramebuffer(FramebufferDesc& framebufferDesc);
   void RenderFramebuffer(FramebufferDesc& framebufferDesc);
 
-  virtual void RenderOneEye(uint32_t eye);
+  void RenderOneEye(const uint32_t eye);
 
   void RenderModels();
 
@@ -171,6 +171,5 @@ private:
   void operator=(const vtkOpenXRRenderWindow&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkOpenXRRenderWindow.h

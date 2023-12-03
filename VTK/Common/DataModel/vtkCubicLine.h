@@ -36,7 +36,6 @@
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkNonLinearCell.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkLine;
 class vtkDoubleArray;
 
@@ -133,5 +132,4 @@ inline int vtkCubicLine::GetParametricCenter(double pcoords[3])
   return 0;
 }
 
-VTK_ABI_NAMESPACE_END
 #endif

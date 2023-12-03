@@ -35,9 +35,7 @@
 
 #include "vtkCommonDataModelModule.h" // For export macro
 #include "vtkCompositeDataSet.h"
-#include "vtkDeprecation.h" // For VTK_DEPRECATED_IN_9_3_0
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCompositeDataIterator;
 class vtkDataObjectTreeIterator;
 class vtkDataObjectTreeInternals;
@@ -126,18 +124,12 @@ public:
 
   ///@{
   /**
-   * CompositeShallow, Shallow and Deep copy.
+   * Shallow and Deep copy.
    */
-  void CompositeShallowCopy(vtkCompositeDataSet* src) override;
   void ShallowCopy(vtkDataObject* src) override;
   void DeepCopy(vtkDataObject* src) override;
-  ///@}
-
-  /**
-   * @deprecated RecursiveShallowCopy method, @see ShallowCopy
-   */
-  VTK_DEPRECATED_IN_9_3_0("Please use ShallowCopy instead.")
   void RecursiveShallowCopy(vtkDataObject* src) override;
+  ///@}
 
   /**
    * Returns the total number of points of all blocks. This will
@@ -232,5 +224,4 @@ private:
   void operator=(const vtkDataObjectTree&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

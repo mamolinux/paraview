@@ -30,7 +30,6 @@
 #include "vtkUnsignedCharArray.h"
 #include "vtkUnstructuredGrid.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDataSetTriangleFilter);
 
 vtkDataSetTriangleFilter::vtkDataSetTriangleFilter()
@@ -130,11 +129,11 @@ void vtkDataSetTriangleFilter::StructuredExecute(vtkDataSet* input, vtkUnstructu
   dimensions[2] = dimensions[2] - 1;
 
   vtkIdType numSlices = (dimensions[2] > 0 ? dimensions[2] : 1);
-  bool abort = false;
+  int abort = 0;
   for (k = 0; k < numSlices && !abort; k++)
   {
     this->UpdateProgress(static_cast<double>(k) / numSlices);
-    abort = this->CheckAbort();
+    abort = this->GetAbortExecute();
 
     for (j = 0; j < dimensions[1]; j++)
     {
@@ -285,7 +284,7 @@ void vtkDataSetTriangleFilter::UnstructuredExecute(
     if (!(cellId % updateTime))
     {
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->CheckAbort();
+      abort = this->GetAbortExecute();
     }
 
     input->GetCell(cellId, cell);
@@ -412,4 +411,3 @@ void vtkDataSetTriangleFilter::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "TetrahedraOnly: " << (this->TetrahedraOnly ? "On" : "Off") << "\n";
 }
-VTK_ABI_NAMESPACE_END

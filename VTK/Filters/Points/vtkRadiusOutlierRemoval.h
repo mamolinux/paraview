@@ -52,7 +52,6 @@
 #include "vtkFiltersPointsModule.h" // For export macro
 #include "vtkPointCloudFilter.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkAbstractPointLocator;
 class vtkPointSet;
 
@@ -113,5 +112,4 @@ private:
   void operator=(const vtkRadiusOutlierRemoval&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

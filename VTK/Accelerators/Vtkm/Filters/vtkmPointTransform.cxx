@@ -34,7 +34,8 @@
 #include "vtkm/cont/Error.h"
 #include "vtkm/filter/field_transform/PointTransform.h"
 
-VTK_ABI_NAMESPACE_BEGIN
+#include "vtkmFilterPolicy.h"
+
 vtkStandardNewMacro(vtkmPointTransform);
 vtkCxxSetObjectMacro(vtkmPointTransform, Transform, vtkHomogeneousTransform);
 
@@ -167,4 +168,3 @@ void vtkmPointTransform::PrintSelf(std::ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Transform: " << this->Transform << "\n";
 }
-VTK_ABI_NAMESPACE_END

@@ -57,19 +57,16 @@
 
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPDistributedDataFilter);
 
 #define TEMP_ELEMENT_ID_NAME "___D3___GlobalCellIds"
 #define TEMP_INSIDE_BOX_FLAG "___D3___WHERE"
 #define TEMP_NODE_ID_NAME "___D3___GlobalNodeIds"
 
-VTK_ABI_NAMESPACE_END
 #include <algorithm>
 #include <map>
 #include <set>
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 class TimeLog // Similar to vtkTimerLogScope, but can be disabled at runtime.
@@ -817,34 +814,29 @@ struct vtkPDistributedDataFilterProcInfo
   int procId;
   vtkIdType has;
 };
-
-VTK_ABI_NAMESPACE_END
-
-namespace
+extern "C"
 {
-int vtkPDistributedDataFilterSortSize(const void* s1, const void* s2)
-{
-  vtkPDistributedDataFilterProcInfo *a, *b;
+  int vtkPDistributedDataFilterSortSize(const void* s1, const void* s2)
+  {
+    vtkPDistributedDataFilterProcInfo *a, *b;
 
-  a = (struct vtkPDistributedDataFilterProcInfo*)s1;
-  b = (struct vtkPDistributedDataFilterProcInfo*)s2;
+    a = (struct vtkPDistributedDataFilterProcInfo*)s1;
+    b = (struct vtkPDistributedDataFilterProcInfo*)s2;
 
-  if (a->has < b->has)
-  {
-    return 1;
-  }
-  else if (a->has == b->has)
-  {
-    return 0;
-  }
-  else
-  {
-    return -1;
+    if (a->has < b->has)
+    {
+      return 1;
+    }
+    else if (a->has == b->has)
+    {
+      return 0;
+    }
+    else
+    {
+      return -1;
+    }
   }
 }
-}
-
-VTK_ABI_NAMESPACE_BEGIN
 
 //------------------------------------------------------------------------------
 vtkDataSet* vtkPDistributedDataFilter::TestFixTooFewInputFiles(
@@ -4353,4 +4345,3 @@ void vtkPDistributedDataFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Timing: " << this->Timing << endl;
   os << indent << "UseMinimalMemory: " << this->UseMinimalMemory << endl;
 }
-VTK_ABI_NAMESPACE_END

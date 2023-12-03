@@ -413,7 +413,7 @@ extend or revise the topic.
 
 2.  Get the new version from gitlab
 
-        $ git gitlab-sync
+        $ git gitlab-sync -f
 
 
 If you do not wish to have the "Kitware Robot" automatically reformat your

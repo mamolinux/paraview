@@ -7,26 +7,44 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
+
 #ifndef vtk_m_filter_Pathline_h
 #define vtk_m_filter_Pathline_h
 
-#include <vtkm/Deprecated.h>
-#include <vtkm/filter/flow/Pathline.h>
+#include <vtkm/filter/FilterTemporalParticleAdvection.h>
 
 namespace vtkm
 {
 namespace filter
 {
+/// \brief generate pathlines from a time sequence of vector fields.
 
-VTKM_DEPRECATED(1.8, "Use vtkm/filter/flow/Pathline.h instead of vtkm/filter/Pathline.h")
-inline void Pathline_deprecated() {}
-
-inline void Pathline_deprecated_warning()
+/// Takes as input a vector field and seed locations and generates the
+/// paths taken by the seeds through the vector field.
+template <typename ParticleType>
+class PathlineBase
+  : public vtkm::filter::FilterTemporalParticleAdvection<PathlineBase<ParticleType>, ParticleType>
 {
-  Pathline_deprecated();
-}
+public:
+  VTKM_CONT
+  PathlineBase();
+
+  template <typename DerivedPolicy>
+  vtkm::cont::PartitionedDataSet PrepareForExecution(
+    const vtkm::cont::PartitionedDataSet& input,
+    const vtkm::filter::PolicyBase<DerivedPolicy>& policy);
+
+protected:
+private:
+};
+
+using Pathline = PathlineBase<vtkm::Particle>;
 
 }
-}
+} // namespace vtkm::filter
 
-#endif //vtk_m_filter_Pathline_h
+#ifndef vtk_m_filter_Pathline_hxx
+#include <vtkm/filter/Pathline.hxx>
+#endif
+
+#endif // vtk_m_filter_Pathline_h

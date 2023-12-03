@@ -81,12 +81,12 @@ private:
 bool DoMapField(vtkm::cont::DataSet& result, const vtkm::cont::Field& field)
 {
   // point data is copied as is because it was not collapsed
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     result.AddField(field);
     return true;
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;
@@ -138,7 +138,7 @@ VTKM_CONT vtkm::cont::DataSet ThresholdPoints::DoExecute(const vtkm::cont::DataS
   const auto& field = this->GetFieldFromDataSet(input);
 
   // field to threshold on must be a point field
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorFilterExecution("Point field expected.");
   }

@@ -28,7 +28,6 @@
 #include <map>
 #include <utility>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkUnstructuredGridQuadricDecimationEdge;
 class vtkUnstructuredGridQuadricDecimationFace;
 class vtkUnstructuredGridQuadricDecimationFaceHash;
@@ -887,7 +886,7 @@ public:
     return Verts[0] == v || Verts[1] == v || Verts[2] == v || Verts[3] == v;
   }
 
-  // check to see if we can change fromV to toV without changing the orientation
+  // check to see if we can change fromV to toV without changing the orietation
   bool Changeable(vtkUnstructuredGridQuadricDecimationVertex* fromV,
     const vtkUnstructuredGridQuadricDecimationVec4& v4)
   {
@@ -1077,7 +1076,6 @@ public:
   float doublingRatio;
   bool noDoubling;
   float boundaryWeight;
-  vtkUnstructuredGridQuadricDecimation* filter;
   void BuildFullMesh();
   int Simplify(int n, int desiredTets);
 
@@ -1173,10 +1171,6 @@ void vtkUnstructuredGridQuadricDecimationTetMesh::BuildFullMesh()
   vtkUnstructuredGridQuadricDecimationFaceHashMap::iterator fi = faces.begin();
   while (fi != faces.end())
   {
-    if (this->filter->CheckAbort())
-    {
-      break;
-    }
     vtkUnstructuredGridQuadricDecimationFace* f = (*fi).second;
     f->UpdateQuadric(boundaryWeight);
     ++fi;
@@ -1258,10 +1252,6 @@ int vtkUnstructuredGridQuadricDecimationTetMesh::Simplify(int n, int desiredTets
   int run = 0;
   while ((count < n || desiredTets < (tCount - unusedTets)) && (run < 1000))
   {
-    if (this->filter->CheckAbort())
-    {
-      break;
-    }
     // as long as we want to collapse
     vtkUnstructuredGridQuadricDecimationQEF Q;
     vtkUnstructuredGridQuadricDecimationEdge e;
@@ -1586,7 +1576,6 @@ int vtkUnstructuredGridQuadricDecimation::RequestData(vtkInformation* vtkNotUsed
   myMesh.doublingRatio = this->AutoAddCandidatesThreshold;
   myMesh.noDoubling = !this->AutoAddCandidates;
   myMesh.boundaryWeight = this->BoundaryWeight;
-  myMesh.filter = this;
   int err = myMesh.LoadUnstructuredGrid((vtkUnstructuredGrid*)(input), this->ScalarsName);
   if (err != vtkUnstructuredGridQuadricDecimation::NON_ERROR)
   {
@@ -1605,4 +1594,3 @@ int vtkUnstructuredGridQuadricDecimation::RequestData(vtkInformation* vtkNotUsed
   myMesh.SaveUnstructuredGrid(output);
   return 1;
 }
-VTK_ABI_NAMESPACE_END

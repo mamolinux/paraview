@@ -4,7 +4,6 @@
 // Bitstream Charter Bold (c0632bt_.pfb)
 // Contributed by Bitstream (XFree86)
 
-VTK_ABI_NAMESPACE_BEGIN
 size_t face_times_bold_buffer_length = 33799;
 
 unsigned char face_times_bold_buffer[] = {
@@ -2424,4 +2423,3 @@ unsigned char face_times_bold_buffer[] = {
    48,  48,  13,  99, 108, 101,  97, 114, 116, 111, 109,  97, 114, 107,
    13, 128,   3,
 };
-VTK_ABI_NAMESPACE_END

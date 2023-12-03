@@ -35,7 +35,6 @@
 #include "vtkHandleRepresentation.h"
 #include "vtkInteractionWidgetsModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkProperty;
 class vtkPolyDataMapper;
 class vtkCellPicker;
@@ -260,5 +259,4 @@ private:
   void operator=(const vtkAbstractPolygonalHandleRepresentation3D&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

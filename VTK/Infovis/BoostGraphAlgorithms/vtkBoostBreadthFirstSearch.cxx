@@ -52,7 +52,6 @@
 
 using namespace boost;
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBoostBreadthFirstSearch);
 
 // Redefine the bfs visitor, the only visitor we
@@ -362,4 +361,3 @@ int vtkBoostBreadthFirstSearch::FillOutputPortInformation(int port, vtkInformati
   }
   return 1;
 }
-VTK_ABI_NAMESPACE_END

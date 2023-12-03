@@ -18,7 +18,6 @@
 
 namespace CGNSRead
 {
-VTK_ABI_NAMESPACE_BEGIN
 //----------------------------------------------------------------------------
 int readNodeStringData(int cgioNum, double nodeId, std::string& data)
 {
@@ -136,13 +135,10 @@ int readBaseIds(int cgioNum, double rootId, std::vector<double>& baseIds)
 
   for (nbases = 0, nc = 0; nc < baseIds.size(); nc++)
   {
-    // Ignore missing or invalid bases
     if (cgio_get_label(cgioNum, baseIds[nc], nodeLabel) != CG_OK)
     {
-      vtkWarningWithObjectMacro(nullptr, "Failed to read node label, ignoring current base.");
-      continue;
+      return 1;
     }
-
     if (strcmp(nodeLabel, "CGNSBase_t") == 0)
     {
       if (nbases < nc)
@@ -795,5 +791,4 @@ void releaseIds(int cgioNum, const std::vector<double>& ids)
     cgio_release_id(cgioNum, *iter);
   }
 }
-VTK_ABI_NAMESPACE_END
 }

@@ -7,7 +7,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     /*
      * Translates OSPRay-ish wrapper API calls to VisRTX
      */
@@ -97,5 +96,4 @@ VTK_ABI_NAMESPACE_BEGIN
         }
 
     };
-VTK_ABI_NAMESPACE_END
 }

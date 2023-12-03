@@ -40,7 +40,6 @@
 
 namespace detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 
 struct vtkWork
 {
@@ -112,7 +111,7 @@ class vtkWorkQueue
       writer->SetQuality(work.Quality);
       writer->Write();
 
-      auto result = vtkSmartPointer<vtkUnsignedCharArray>::New();
+      vtkNew<vtkUnsignedCharArray> result;
       if (work.Encoding)
       {
         vtkUnsignedCharArray* data = writer->GetResult();
@@ -136,7 +135,7 @@ class vtkWorkQueue
         auto& pair = self->Results[work.Key];
         if (pair.first < work.TimeStamp)
         {
-          pair = std::make_pair(work.TimeStamp, result);
+          pair = std::make_pair(work.TimeStamp, vtk::MakeSmartPointer(result.GetPointer()));
           lock.unlock();
           self->ResultsCondition.notify_all();
         }
@@ -222,10 +221,8 @@ public:
     });
   }
 };
-VTK_ABI_NAMESPACE_END
 } // namespace detail
 
-VTK_ABI_NAMESPACE_BEGIN
 //****************************************************************************
 class vtkDataEncoder::vtkInternals
 {
@@ -341,4 +338,3 @@ void vtkDataEncoder::Finalize()
 {
   this->Internals.reset(new vtkDataEncoder::vtkInternals(0));
 }
-VTK_ABI_NAMESPACE_END

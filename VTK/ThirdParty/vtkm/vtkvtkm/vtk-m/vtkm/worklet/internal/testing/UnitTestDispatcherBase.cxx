@@ -12,37 +12,12 @@
 
 #include <vtkm/worklet/internal/WorkletBase.h>
 
-#include <vtkm/cont/internal/Buffer.h>
-
 #include <vtkm/cont/testing/Testing.h>
 
 namespace
 {
 
 static constexpr vtkm::Id ARRAY_SIZE = 10;
-
-struct TestTypeCheckTag
-{
-};
-struct TestTransportTagIn
-{
-};
-struct TestTransportTagOut
-{
-};
-struct TestFetchTagInput
-{
-};
-struct TestFetchTagOutput
-{
-};
-
-} // anonymous namespace
-
-// not anonymous because nvcc sometimes complains about "unused" methods (that
-// are definitely being used)
-namespace ut_db
-{
 
 struct TestExecObjectIn
 {
@@ -110,7 +85,23 @@ struct TestExecObjectTypeBad
   }
 };
 
-} // namespace ut_db
+struct TestTypeCheckTag
+{
+};
+struct TestTransportTagIn
+{
+};
+struct TestTransportTagOut
+{
+};
+struct TestFetchTagInput
+{
+};
+struct TestFetchTagOutput
+{
+};
+
+} // anonymous namespace
 
 namespace vtkm
 {
@@ -120,44 +111,45 @@ namespace arg
 {
 
 template <>
-struct TypeCheck<TestTypeCheckTag, vtkm::cont::internal::Buffer>
+struct TypeCheck<TestTypeCheckTag, std::vector<vtkm::Id>>
 {
   static constexpr bool value = true;
 };
 
 template <typename Device>
-struct Transport<TestTransportTagIn, vtkm::cont::internal::Buffer, Device>
+struct Transport<TestTransportTagIn, std::vector<vtkm::Id>, Device>
 {
-  using ExecObjectType = ut_db::TestExecObjectIn;
+  using ExecObjectType = TestExecObjectIn;
 
   VTKM_CONT
-  ExecObjectType operator()(const vtkm::cont::internal::Buffer& contData,
-                            const vtkm::cont::internal::Buffer&,
+  ExecObjectType operator()(const std::vector<vtkm::Id>& contData,
+                            const std::vector<vtkm::Id>&,
                             vtkm::Id inputRange,
                             vtkm::Id outputRange,
-                            vtkm::cont::Token& token) const
+                            vtkm::cont::Token&) const
   {
     VTKM_TEST_ASSERT(inputRange == ARRAY_SIZE, "Got unexpected size in test transport.");
     VTKM_TEST_ASSERT(outputRange == ARRAY_SIZE, "Got unexpected size in test transport.");
-    return reinterpret_cast<const vtkm::Id*>(contData.ReadPointerDevice(Device{}, token));
+    return ExecObjectType(contData.data());
   }
 };
 
 template <typename Device>
-struct Transport<TestTransportTagOut, vtkm::cont::internal::Buffer, Device>
+struct Transport<TestTransportTagOut, std::vector<vtkm::Id>, Device>
 {
-  using ExecObjectType = ut_db::TestExecObjectOut;
+  using ExecObjectType = TestExecObjectOut;
 
   VTKM_CONT
-  ExecObjectType operator()(const vtkm::cont::internal::Buffer& contData,
-                            const vtkm::cont::internal::Buffer&,
+  ExecObjectType operator()(const std::vector<vtkm::Id>& contData,
+                            const std::vector<vtkm::Id>&,
                             vtkm::Id inputRange,
                             vtkm::Id outputRange,
-                            vtkm::cont::Token& token) const
+                            vtkm::cont::Token&) const
   {
     VTKM_TEST_ASSERT(inputRange == ARRAY_SIZE, "Got unexpected size in test transport.");
     VTKM_TEST_ASSERT(outputRange == ARRAY_SIZE, "Got unexpected size in test transport.");
-    return reinterpret_cast<vtkm::Id*>(contData.WritePointerDevice(Device{}, token));
+    auto ptr = const_cast<vtkm::Id*>(contData.data());
+    return ExecObjectType(ptr);
   }
 };
 }
@@ -172,12 +164,12 @@ namespace internal
 {
 
 template <>
-struct DynamicTransformTraits<ut_db::TestExecObjectType>
+struct DynamicTransformTraits<TestExecObjectType>
 {
   using DynamicTag = vtkm::cont::internal::DynamicTransformTagCastAndCall;
 };
 template <>
-struct DynamicTransformTraits<ut_db::TestExecObjectTypeBad>
+struct DynamicTransformTraits<TestExecObjectTypeBad>
 {
   using DynamicTag = vtkm::cont::internal::DynamicTransformTagCastAndCall;
 };
@@ -193,33 +185,31 @@ namespace arg
 {
 
 template <>
-struct Fetch<TestFetchTagInput, vtkm::exec::arg::AspectTagDefault, ut_db::TestExecObjectIn>
+struct Fetch<TestFetchTagInput, vtkm::exec::arg::AspectTagDefault, TestExecObjectIn>
 {
   using ValueType = vtkm::Id;
 
   VTKM_EXEC
   ValueType Load(const vtkm::exec::arg::ThreadIndicesBasic indices,
-                 const ut_db::TestExecObjectIn& execObject) const
+                 const TestExecObjectIn& execObject) const
   {
     return execObject.Array[indices.GetInputIndex()];
   }
 
   VTKM_EXEC
-  void Store(const vtkm::exec::arg::ThreadIndicesBasic,
-             const ut_db::TestExecObjectIn&,
-             ValueType) const
+  void Store(const vtkm::exec::arg::ThreadIndicesBasic, const TestExecObjectIn&, ValueType) const
   {
     // No-op
   }
 };
 
 template <>
-struct Fetch<TestFetchTagOutput, vtkm::exec::arg::AspectTagDefault, ut_db::TestExecObjectOut>
+struct Fetch<TestFetchTagOutput, vtkm::exec::arg::AspectTagDefault, TestExecObjectOut>
 {
   using ValueType = vtkm::Id;
 
   VTKM_EXEC
-  ValueType Load(const vtkm::exec::arg::ThreadIndicesBasic&, const ut_db::TestExecObjectOut&) const
+  ValueType Load(const vtkm::exec::arg::ThreadIndicesBasic&, const TestExecObjectOut&) const
   {
     // No-op
     return ValueType();
@@ -227,7 +217,7 @@ struct Fetch<TestFetchTagOutput, vtkm::exec::arg::AspectTagDefault, ut_db::TestE
 
   VTKM_EXEC
   void Store(const vtkm::exec::arg::ThreadIndicesBasic& indices,
-             const ut_db::TestExecObjectOut& execObject,
+             const TestExecObjectOut& execObject,
              ValueType value) const
   {
     execObject.Array[indices.GetOutputIndex()] = value;
@@ -268,8 +258,11 @@ public:
   template <typename ExecObjectType>
   VTKM_EXEC vtkm::Id operator()(vtkm::Id value, ExecObjectType execObject, vtkm::Id index) const
   {
-    VTKM_ASSERT(value == TestValue(index, vtkm::Id()));
-    VTKM_ASSERT(execObject.Value == EXPECTED_EXEC_OBJECT_VALUE);
+#ifndef __HIP__
+    VTKM_TEST_ASSERT(value == TestValue(index, vtkm::Id()), "Got bad value in worklet.");
+    VTKM_TEST_ASSERT(execObject.Value == EXPECTED_EXEC_OBJECT_VALUE,
+                     "Got bad exec object in worklet.");
+#endif
     return TestValue(index, vtkm::Id()) + 1000;
   }
 };
@@ -290,13 +283,15 @@ public:
 };
 
 
-inline vtkm::Id SchedulingRange(const vtkm::cont::internal::Buffer& inputDomain)
+template <typename T>
+inline vtkm::Id SchedulingRange(const std::vector<T>& inputDomain)
 {
-  return static_cast<vtkm::Id>(inputDomain.GetNumberOfBytes() / sizeof(vtkm::Id));
+  return static_cast<vtkm::Id>(inputDomain.size());
 }
-inline vtkm::Id SchedulingRange(const vtkm::cont::internal::Buffer* inputDomain)
+template <typename T>
+inline vtkm::Id SchedulingRange(const std::vector<T>* const inputDomain)
 {
-  return static_cast<vtkm::Id>(inputDomain->GetNumberOfBytes() / sizeof(vtkm::Id));
+  return static_cast<vtkm::Id>(inputDomain->size());
 }
 
 template <typename WorkletType>
@@ -350,41 +345,28 @@ void TestBasicInvoke()
 {
   std::cout << "Test basic invoke" << std::endl;
   std::cout << "  Set up data." << std::endl;
-  vtkm::cont::internal::Buffer inputBuffer;
-  vtkm::cont::internal::Buffer outputBuffer;
-  ut_db::TestExecObjectType execObject;
+  std::vector<vtkm::Id> inputArray(ARRAY_SIZE);
+  std::vector<vtkm::Id> outputArray(ARRAY_SIZE);
+  TestExecObjectType execObject;
   execObject.Value = EXPECTED_EXEC_OBJECT_VALUE;
 
+  std::size_t i = 0;
+  for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, i++)
   {
-    vtkm::cont::Token token;
-    inputBuffer.SetNumberOfBytes(
-      static_cast<vtkm::BufferSizeType>(ARRAY_SIZE * sizeof(vtkm::Id)), vtkm::CopyFlag::Off, token);
-    outputBuffer.SetNumberOfBytes(
-      static_cast<vtkm::BufferSizeType>(ARRAY_SIZE * sizeof(vtkm::Id)), vtkm::CopyFlag::Off, token);
-    auto inputArray = reinterpret_cast<vtkm::Id*>(inputBuffer.WritePointerHost(token));
-    auto outputArray = reinterpret_cast<vtkm::Id*>(outputBuffer.WritePointerHost(token));
-    std::size_t i = 0;
-    for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, i++)
-    {
-      inputArray[i] = TestValue(index, vtkm::Id());
-      outputArray[i] = static_cast<vtkm::Id>(0xDEADDEAD);
-    }
+    inputArray[i] = TestValue(index, vtkm::Id());
+    outputArray[i] = static_cast<vtkm::Id>(0xDEADDEAD);
   }
 
   std::cout << "  Create and run dispatcher." << std::endl;
   TestDispatcher<TestWorklet> dispatcher;
-  dispatcher.Invoke(inputBuffer, execObject, &outputBuffer);
+  dispatcher.Invoke(inputArray, execObject, &outputArray);
 
   std::cout << "  Check output of invoke." << std::endl;
+  i = 0;
+  for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, i++)
   {
-    vtkm::cont::Token token;
-    auto outputArray = reinterpret_cast<const vtkm::Id*>(outputBuffer.ReadPointerHost(token));
-    std::size_t i = 0;
-    for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, i++)
-    {
-      VTKM_TEST_ASSERT(outputArray[i] == TestValue(index, vtkm::Id()) + 1000,
-                       "Got bad value from testing.");
-    }
+    VTKM_TEST_ASSERT(outputArray[i] == TestValue(index, vtkm::Id()) + 1000,
+                     "Got bad value from testing.");
   }
 }
 
@@ -392,36 +374,23 @@ void TestInvokeWithError()
 {
   std::cout << "Test invoke with error raised" << std::endl;
   std::cout << "  Set up data." << std::endl;
-  vtkm::cont::internal::Buffer inputBuffer;
-  vtkm::cont::internal::Buffer outputBuffer;
-  ut_db::TestExecObjectType execObject;
+  std::vector<vtkm::Id> inputArray(ARRAY_SIZE);
+  std::vector<vtkm::Id> outputArray(ARRAY_SIZE);
+  TestExecObjectType execObject;
   execObject.Value = EXPECTED_EXEC_OBJECT_VALUE;
 
+  std::size_t i = 0;
+  for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, ++i)
   {
-    vtkm::cont::Token token;
-    inputBuffer.SetNumberOfBytes(
-      static_cast<vtkm::BufferSizeType>(ARRAY_SIZE * sizeof(vtkm::Id)), vtkm::CopyFlag::Off, token);
-    outputBuffer.SetNumberOfBytes(
-      static_cast<vtkm::BufferSizeType>(ARRAY_SIZE * sizeof(vtkm::Id)), vtkm::CopyFlag::Off, token);
-    auto inputArray = reinterpret_cast<vtkm::Id*>(inputBuffer.WritePointerHost(token));
-    auto outputArray = reinterpret_cast<vtkm::Id*>(outputBuffer.WritePointerHost(token));
-    std::size_t i = 0;
-    for (vtkm::Id index = 0; index < ARRAY_SIZE; index++, i++)
-    {
-      inputArray[i] = TestValue(index, vtkm::Id());
-      outputArray[i] = static_cast<vtkm::Id>(0xDEADDEAD);
-    }
+    inputArray[i] = TestValue(index, vtkm::Id());
+    outputArray[i] = static_cast<vtkm::Id>(0xDEADDEAD);
   }
 
   try
   {
     std::cout << "  Create and run dispatcher that raises error." << std::endl;
     TestDispatcher<TestErrorWorklet> dispatcher;
-    dispatcher.Invoke(&inputBuffer, execObject, outputBuffer);
-    // Make sure the invocation finishes by moving data to host. Asynchronous launches
-    // might not throw an error right away.
-    vtkm::cont::Token token;
-    outputBuffer.ReadPointerHost(token);
+    dispatcher.Invoke(&inputArray, execObject, outputArray);
     VTKM_TEST_FAIL("Exception not thrown.");
   }
   catch (vtkm::cont::ErrorExecution& error)
@@ -438,7 +407,7 @@ void TestInvokeWithBadDynamicType()
 
   std::vector<vtkm::Id> inputArray(ARRAY_SIZE);
   std::vector<vtkm::Id> outputArray(ARRAY_SIZE);
-  ut_db::TestExecObjectTypeBad execObject;
+  TestExecObjectTypeBad execObject;
   TestDispatcher<TestWorklet> dispatcher;
 
   try

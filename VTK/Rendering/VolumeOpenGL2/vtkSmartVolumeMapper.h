@@ -77,7 +77,6 @@
 #include "vtkRenderingVolumeOpenGL2Module.h" // For export macro
 #include "vtkVolumeMapper.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkFixedPointVolumeRayCastMapper;
 class vtkGPUVolumeRayCastMapper;
 class vtkImageResample;
@@ -233,17 +232,6 @@ public:
    */
   void CreateCanonicalView(vtkRenderer* ren, vtkVolume* volume, vtkVolume* volume2,
     vtkImageData* image, int blend_mode, double viewDirection[3], double viewUp[3]);
-
-  ///@{
-  /**
-   * If UseJittering is on, each ray traversal direction will be
-   * perturbed slightly using a noise-texture to get rid of wood-grain
-   * effect. This is only used by the GPU mapper.
-   */
-  vtkSetClampMacro(UseJittering, vtkTypeBool, 0, 1);
-  vtkGetMacro(UseJittering, vtkTypeBool);
-  vtkBooleanMacro(UseJittering, vtkTypeBool);
-  ///@}
 
   ///@{
   /**
@@ -503,11 +491,6 @@ public:
   int InitializedBlendMode;
 
   /**
-   * Enable / disable stochastic jittering
-   */
-  vtkTypeBool UseJittering;
-
-  /**
    * The distance between sample points along the ray
    */
   float SampleDistance;
@@ -597,5 +580,4 @@ private:
   vtkOSPRayVolumeInterface* OSPRayMapper;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

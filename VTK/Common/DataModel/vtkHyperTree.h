@@ -141,7 +141,6 @@
 #include <cassert> // Used internally
 #include <memory>  // std::shared_ptr
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkBitArray;
 class vtkIdList;
 class vtkHyperTreeGridScales;
@@ -178,6 +177,7 @@ class VTKCOMMONDATAMODEL_EXPORT vtkHyperTree : public vtkObject
 {
 public:
   vtkTypeMacro(vtkHyperTree, vtkObject);
+
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
   /**
@@ -555,5 +555,4 @@ private:
   void operator=(const vtkHyperTree&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

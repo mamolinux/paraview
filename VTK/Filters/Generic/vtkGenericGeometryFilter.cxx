@@ -43,7 +43,6 @@
 #include "vtkVoxel.h"
 #include "vtkWedge.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGenericGeometryFilter);
 
 vtkCxxSetObjectMacro(vtkGenericGeometryFilter, Locator, vtkIncrementalPointLocator);
@@ -298,7 +297,7 @@ int vtkGenericGeometryFilter::RequestData(vtkInformation* vtkNotUsed(request),
 
   // Traverse cells to extract geometry
   //
-  bool abort = false;
+  int abort = 0;
   vtkIdType progressInterval = numCells / 20 + 1;
 
   vtkIdList* faceList = vtkIdList::New();
@@ -322,7 +321,7 @@ int vtkGenericGeometryFilter::RequestData(vtkInformation* vtkNotUsed(request),
     {
       vtkDebugMacro(<< "Process cell #" << cellId);
       this->UpdateProgress(static_cast<double>(cellId) / numCells);
-      abort = this->CheckAbort();
+      abort = this->GetAbortExecute();
     }
 
     vtkIdType BeginTopOutCId = outputCD->GetNumberOfTuples();
@@ -496,4 +495,3 @@ int vtkGenericGeometryFilter::RequestUpdateExtent(vtkInformation* vtkNotUsed(req
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

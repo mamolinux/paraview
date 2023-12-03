@@ -26,7 +26,6 @@
 #include "vtkPointData.h"
 #include "vtkSmartPointer.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeArrays);
 
 //------------------------------------------------------------------------------
@@ -164,10 +163,6 @@ int vtkMergeArrays::RequestData(vtkInformation* vtkNotUsed(request),
 
   for (int idx = 1; idx < num; ++idx)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     inInfo = inputVector[0]->GetInformationObject(idx);
     input = inInfo->Get(vtkDataObject::DATA_OBJECT());
     if (!this->MergeDataObjectFields(input, idx, output))
@@ -199,4 +194,3 @@ void vtkMergeArrays::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

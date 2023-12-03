@@ -25,12 +25,10 @@
 #define vtkStdString_h
 
 #include "vtkCommonCoreModule.h" // For export macro
-#include "vtkDeprecation.h"      // For VTK_DEPRECATED_IN_9_3_0
 #include "vtkSystemIncludes.h"   // For VTKCOMMONCORE_EXPORT.
 #include <string>                // For the superclass.
 #include <utility>               // For std::move
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkStdString;
 VTKCOMMONCORE_EXPORT ostream& operator<<(ostream&, const vtkStdString&);
 
@@ -74,10 +72,8 @@ public:
   {
   }
 
-  VTK_DEPRECATED_IN_9_3_0("Call `.c_str()` explicitly")
   operator const char*() { return this->c_str(); }
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkStdString.h

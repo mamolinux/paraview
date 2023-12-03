@@ -30,15 +30,12 @@
 #include <stack>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkCellTreeLocator);
-VTK_ABI_NAMESPACE_END
 
 //------------------------------------------------------------------------------
 namespace detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 enum
 {
   POS_X,
@@ -48,7 +45,7 @@ enum
   POS_Z,
   NEG_Z
 };
-#define CELLTREE_MAX_DEPTH 32
+#define CELLTREE_MAX_DEPTH 64
 
 //------------------------------------------------------------------------------
 // Perform locator operations like FindCell. Uses templated subclasses
@@ -1287,10 +1284,8 @@ void CellTree<T>::FindCellsWithinBounds(double* bbox, vtkIdList* cells)
     }
   }
 }
-VTK_ABI_NAMESPACE_END
 } // namespace
 
-VTK_ABI_NAMESPACE_BEGIN
 //------------------------------------------------------------------------------
 vtkCellTreeLocator::vtkCellTreeLocator()
 {
@@ -1493,4 +1488,3 @@ void vtkCellTreeLocator::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "NumberOfBuckets: " << this->NumberOfBuckets << "\n";
   os << indent << "LargeIds: " << this->LargeIds << "\n";
 }
-VTK_ABI_NAMESPACE_END

@@ -50,14 +50,13 @@
 #define VTK_STAT_FUNC stat64
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkEnSight6BinaryReader);
 
 //------------------------------------------------------------------------------
 vtkEnSight6BinaryReader::vtkEnSight6BinaryReader()
 {
   this->NumberOfUnstructuredPoints = 0;
-  this->UnstructuredPoints = nullptr;
+  this->UnstructuredPoints = vtkPoints::New();
   this->UnstructuredNodeIds = nullptr;
 
   this->BinaryIFile = nullptr;
@@ -70,7 +69,13 @@ vtkEnSight6BinaryReader::vtkEnSight6BinaryReader()
 //------------------------------------------------------------------------------
 vtkEnSight6BinaryReader::~vtkEnSight6BinaryReader()
 {
-  this->CleanUpCache();
+  if (this->UnstructuredNodeIds)
+  {
+    this->UnstructuredNodeIds->Delete();
+    this->UnstructuredNodeIds = nullptr;
+  }
+  this->UnstructuredPoints->Delete();
+  this->UnstructuredPoints = nullptr;
 
   if (this->BinaryIFile)
   {
@@ -188,8 +193,6 @@ int vtkEnSight6BinaryReader::ReadGeometryFile(
   this->ReadLine(line);
   this->ReadLine(line);
 
-  this->CleanUpCache();
-
   // Read the node id and element id lines.
   this->ReadLine(line); // node id *
   sscanf(line, " %*s %*s %s", subLine);
@@ -227,7 +230,6 @@ int vtkEnSight6BinaryReader::ReadGeometryFile(
     return 0;
   }
 
-  this->UnstructuredPoints = vtkPoints::New();
   this->UnstructuredPoints->SetNumberOfPoints(this->NumberOfUnstructuredPoints);
 
   if (pointIdsListed)
@@ -2739,16 +2741,24 @@ int vtkEnSight6BinaryReader::ReadIntNumber(int* result)
     vtkByteSwap::Swap4BE(&tmpBE);
 
     // Compare to file size, being careful not to overflow the
-    // multiplication (by doing 64 bit math).
+    // multiplication (by doing 64 bit math). Also check for overflow errors.
     // Use negative value as an indication of bad number.
-    if (tmpLE < 0 || static_cast<unsigned int>(tmpLE * sizeof(int)) > this->FileSize)
-    {
-      tmpLE = -1;
-    }
-    if (tmpBE < 0 || static_cast<unsigned int>(tmpBE * sizeof(int)) > this->FileSize)
-    {
-      tmpBE = -1;
-    }
+    auto checkByteOrderConsistency = [&](int& temporarySize) {
+      if (temporarySize < 0)
+      {
+        temporarySize = -1;
+        return;
+      }
+      unsigned int castedSize = static_cast<unsigned int>(temporarySize);
+      unsigned int orderOfFileSize = castedSize * sizeof(int);
+      if (castedSize > this->FileSize || orderOfFileSize > this->FileSize ||
+        orderOfFileSize < castedSize)
+      {
+        temporarySize = -1;
+      }
+    };
+    checkByteOrderConsistency(tmpLE);
+    checkByteOrderConsistency(tmpBE);
 
     // Just a sanity check. (0, 0 occurs often).
     // This condition would only occur for some really large files.
@@ -2848,21 +2858,3 @@ void vtkEnSight6BinaryReader::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-
-//------------------------------------------------------------------------------
-void vtkEnSight6BinaryReader::CleanUpCache()
-{
-  if (this->UnstructuredPoints)
-  {
-    this->NumberOfUnstructuredPoints = 0;
-    this->UnstructuredPoints->Delete();
-    this->UnstructuredPoints = nullptr;
-  }
-  if (this->UnstructuredNodeIds)
-  {
-    this->UnstructuredNodeIds->Delete();
-    this->UnstructuredNodeIds = nullptr;
-  }
-}
-
-VTK_ABI_NAMESPACE_END

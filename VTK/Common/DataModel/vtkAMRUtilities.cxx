@@ -36,7 +36,6 @@
 #define KMAX(ext) ext[5]
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 void vtkAMRUtilities::PrintSelf(std::ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
@@ -281,7 +280,7 @@ void vtkAMRUtilities::StripGhostLayers(
 
   if (!vtkAMRUtilities::HasPartiallyOverlappingGhostCells(ghostedAMRData))
   {
-    strippedAMRData->CompositeShallowCopy(ghostedAMRData);
+    strippedAMRData->ShallowCopy(ghostedAMRData);
     return;
   }
 
@@ -465,4 +464,3 @@ void vtkAMRUtilities::MergeGhostArrays(vtkDataArray* existingArray, vtkUnsignedC
     }
   }
 }
-VTK_ABI_NAMESPACE_END

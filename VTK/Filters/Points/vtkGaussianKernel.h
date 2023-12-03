@@ -40,7 +40,6 @@
 #include "vtkFiltersPointsModule.h" // For export macro
 #include "vtkGeneralizedKernel.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkIdList;
 class vtkDoubleArray;
 
@@ -106,5 +105,4 @@ private:
   void operator=(const vtkGaussianKernel&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

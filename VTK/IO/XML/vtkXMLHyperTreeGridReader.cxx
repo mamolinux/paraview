@@ -36,7 +36,6 @@
 #include <limits>
 #include <numeric>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkXMLHyperTreeGridReader);
 
 //------------------------------------------------------------------------------
@@ -1039,7 +1038,7 @@ void vtkXMLHyperTreeGridReader::ReadTrees_2(vtkXMLDataElement* element)
 
     for (std::size_t arrayId = 0; arrayId < arrays.size(); ++arrayId)
     {
-      if (!this->ReadArrayValues(
+      if (!this->ReadArrayTuples(
             arrayElements[arrayId], outputOffset, arrays[arrayId], inputOffset, readableTreeSize))
       {
         vtkErrorMacro(<< "Failed reading array " << arrayId << ". Aborting.");
@@ -1053,4 +1052,3 @@ void vtkXMLHyperTreeGridReader::ReadTrees_2(vtkXMLDataElement* element)
     inputOffset += treeSize;
   }
 }
-VTK_ABI_NAMESPACE_END

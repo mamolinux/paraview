@@ -192,10 +192,7 @@ inline vtkm::cont::DataSet CreateExplicitFromStructuredDataSet(const vtkm::Bound
   }
 
   if (addGhost)
-  {
-    output.AddGhostCellField(input.GetGhostCellField());
-  }
-
+    output.AddField(input.GetField("vtkmGhostCells"));
   return output;
 }
 

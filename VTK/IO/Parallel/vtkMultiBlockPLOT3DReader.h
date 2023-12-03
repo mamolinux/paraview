@@ -91,7 +91,6 @@
 #include "vtkParallelReader.h"
 #include <vector> // For holding function-names
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArray;
 class vtkDataSetAttributes;
 class vtkIntArray;
@@ -101,11 +100,9 @@ class vtkStructuredGrid;
 class vtkUnsignedCharArray;
 struct vtkMultiBlockPLOT3DReaderInternals;
 class vtkMultiBlockDataSet;
-VTK_ABI_NAMESPACE_END
 
 namespace Functors
 {
-VTK_ABI_NAMESPACE_BEGIN
 class ComputeFunctor;
 class ComputeTemperatureFunctor;
 class ComputePressureFunctor;
@@ -122,10 +119,7 @@ class ComputeVorticityMagnitudeFunctor;
 class ComputePressureGradientFunctor;
 class ComputeVorticityFunctor;
 class ComputeStrainRateFunctor;
-VTK_ABI_NAMESPACE_END
 }
-
-VTK_ABI_NAMESPACE_BEGIN
 
 class VTKIOPARALLEL_EXPORT vtkMultiBlockPLOT3DReader : public vtkParallelReader
 {
@@ -531,5 +525,4 @@ private:
   void RemoveIntermediateFunctions(vtkDataSetAttributes* dsa);
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

@@ -46,7 +46,6 @@
 #include "vtkCommonExecutionModelModule.h" // For export macro
 #include "vtkGraph.h"                      // makes things a bit easier
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataSet;
 
 class VTKCOMMONEXECUTIONMODEL_EXPORT vtkGraphAlgorithm : public vtkAlgorithm
@@ -109,5 +108,4 @@ private:
   void operator=(const vtkGraphAlgorithm&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

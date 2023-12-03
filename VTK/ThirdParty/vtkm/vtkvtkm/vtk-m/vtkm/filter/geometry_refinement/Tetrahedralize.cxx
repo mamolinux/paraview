@@ -14,24 +14,35 @@
 
 namespace
 {
+struct DeduceCellSet
+{
+  template <typename CellSetType>
+  void operator()(const CellSetType& cellset,
+                  vtkm::worklet::Tetrahedralize& worklet,
+                  vtkm::cont::CellSetSingleType<>& outCellSet) const
+  {
+    outCellSet = worklet.Run(cellset);
+  }
+};
+
 VTKM_CONT bool DoMapField(vtkm::cont::DataSet& result,
                           const vtkm::cont::Field& field,
                           const vtkm::worklet::Tetrahedralize& worklet)
 {
-  if (field.IsPointField())
+  if (field.IsFieldPoint())
   {
     // point data is copied as is because it was not collapsed
     result.AddField(field);
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     // cell data must be scattered to the cells created per input cell
     vtkm::cont::ArrayHandle<vtkm::Id> permutation =
       worklet.GetOutCellScatter().GetOutputToInputMap();
     return vtkm::filter::MapFieldPermutation(field, permutation, result);
   }
-  else if (field.IsWholeDataSetField())
+  else if (field.IsFieldGlobal())
   {
     result.AddField(field);
     return true;
@@ -51,12 +62,11 @@ namespace geometry_refinement
 {
 VTKM_CONT vtkm::cont::DataSet Tetrahedralize::DoExecute(const vtkm::cont::DataSet& input)
 {
-  const vtkm::cont::UnknownCellSet& inCellSet = input.GetCellSet();
+  const vtkm::cont::UnknownCellSet& cells = input.GetCellSet();
 
   vtkm::cont::CellSetSingleType<> outCellSet;
   vtkm::worklet::Tetrahedralize worklet;
-  vtkm::cont::CastAndCall(inCellSet,
-                          [&](const auto& concrete) { outCellSet = worklet.Run(concrete); });
+  vtkm::cont::CastAndCall(cells, DeduceCellSet{}, worklet, outCellSet);
 
   auto mapper = [&](auto& result, const auto& f) { DoMapField(result, f, worklet); };
   // create the output dataset (without a CoordinateSystem).

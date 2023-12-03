@@ -28,7 +28,6 @@
 
 #include "vtkDataObject.h" // Needed for inline methods
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKCOMMONDATAMODEL_EXPORT vtkDataObjectCollection : public vtkCollection
 {
 public:
@@ -73,5 +72,4 @@ private:
   void operator=(const vtkDataObjectCollection&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

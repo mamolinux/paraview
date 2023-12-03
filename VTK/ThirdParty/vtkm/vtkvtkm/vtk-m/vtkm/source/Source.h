@@ -14,7 +14,6 @@
 #include <vtkm/cont/DataSet.h>
 #include <vtkm/cont/Invoker.h>
 #include <vtkm/source/vtkm_source_export.h>
-
 namespace vtkm
 {
 namespace source
@@ -24,13 +23,14 @@ class VTKM_SOURCE_EXPORT Source
 {
 public:
   VTKM_CONT
-  virtual ~Source() = default;
+  Source();
 
-  vtkm::cont::DataSet Execute() const { return this->DoExecute(); }
+  VTKM_CONT
+  virtual ~Source();
+
+  virtual vtkm::cont::DataSet Execute() const = 0;
 
 protected:
-  virtual vtkm::cont::DataSet DoExecute() const = 0;
-
   vtkm::cont::Invoker Invoke;
 };
 

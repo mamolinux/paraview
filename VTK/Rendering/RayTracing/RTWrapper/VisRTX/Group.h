@@ -9,7 +9,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Group : public Object
     {
         friend class World;
@@ -57,5 +56,4 @@ VTK_ABI_NAMESPACE_BEGIN
         std::set<GeometricModel *> geometricModels;
 
     };
-VTK_ABI_NAMESPACE_END
 }

@@ -36,7 +36,6 @@
 #include "vtkIOParallelModule.h" // For export macro
 #include "vtkWriter.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkUnstructuredGrid;
 
 class VTKIOPARALLEL_EXPORT vtkEnSightWriter : public vtkWriter
@@ -150,6 +149,8 @@ protected:
   ~vtkEnSightWriter() override;
 
   int FillInputPortInformation(int port, vtkInformation* info) override;
+  int RequestData(vtkInformation* request, vtkInformationVector** inputVector,
+    vtkInformationVector* outputVector) override;
 
   void WriteData() override; // method to allow this class to be instantiated and delegated to
 
@@ -185,5 +186,4 @@ protected:
   void operator=(const vtkEnSightWriter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

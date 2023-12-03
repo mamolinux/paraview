@@ -12,11 +12,9 @@
      PURPOSE.  See the above copyright notice for more information.
 
 =========================================================================*/
-
 #include "vtkStaticCellLinks.h"
 #include "vtkObjectFactory.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkStaticCellLinks);
 
 //------------------------------------------------------------------------------
@@ -31,28 +29,6 @@ vtkStaticCellLinks::~vtkStaticCellLinks()
 {
   delete this->Impl;
 }
-//------------------------------------------------------------------------------
-void vtkStaticCellLinks::BuildLinks()
-{
-  // don't rebuild if build time is newer than modified and dataset modified time
-  if (this->Impl->GetActualMemorySize() != 0 && this->BuildTime > this->MTime &&
-    this->BuildTime > this->DataSet->GetMTime())
-  {
-    return;
-  }
-  this->Impl->SetSequentialProcessing(this->SequentialProcessing);
-  this->Impl->BuildLinks(this->DataSet);
-  this->BuildTime.Modified();
-}
-
-//------------------------------------------------------------------------------
-void vtkStaticCellLinks::DeepCopy(vtkAbstractCellLinks* src)
-{
-  this->SetDataSet(src->GetDataSet());
-  this->SetSequentialProcessing(src->GetSequentialProcessing());
-  this->Impl->DeepCopy(src);
-  this->BuildTime.Modified();
-}
 
 //------------------------------------------------------------------------------
 void vtkStaticCellLinks::PrintSelf(ostream& os, vtkIndent indent)
@@ -60,4 +36,3 @@ void vtkStaticCellLinks::PrintSelf(ostream& os, vtkIndent indent)
   this->Superclass::PrintSelf(os, indent);
   os << indent << "Implementation: " << this->Impl << "\n";
 }
-VTK_ABI_NAMESPACE_END

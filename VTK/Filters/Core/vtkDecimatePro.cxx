@@ -28,7 +28,6 @@
 #include "vtkPriorityQueue.h"
 #include "vtkTriangle.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDecimatePro);
 
 #define VTK_TOLERANCE 1.0e-05
@@ -150,7 +149,7 @@ int vtkDecimatePro::RequestData(vtkInformation* vtkNotUsed(request),
   vtkPointData* meshPD = nullptr;
   vtkIdType *map, numNewPts, totalPts;
   vtkIdType newCellPts[3];
-  bool abortExecute = false;
+  int abortExecute = 0;
 
   vtkDebugMacro(<< "Executing progressive decimation...");
 
@@ -287,7 +286,7 @@ int vtkDecimatePro::RequestData(vtkInformation* vtkNotUsed(request),
     {
       vtkDebugMacro(<< "Inserting vertex #" << ptId);
       this->UpdateProgress(0.25 * ptId / npts); // 25% spent inserting
-      abortExecute = this->CheckAbort();
+      abortExecute = this->GetAbortExecute();
     }
     this->Insert(ptId);
   }
@@ -310,7 +309,7 @@ int vtkDecimatePro::RequestData(vtkInformation* vtkNotUsed(request),
     {
       vtkDebugMacro(<< "Deleting vertex #" << numPops);
       this->UpdateProgress(0.25 + 0.75 * (reduction / this->TargetReduction));
-      abortExecute = this->CheckAbort();
+      abortExecute = this->GetAbortExecute();
     }
 
     this->Mesh->GetPoint(ptId, this->X);
@@ -1729,4 +1728,3 @@ void vtkDecimatePro::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Output Points Precision: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

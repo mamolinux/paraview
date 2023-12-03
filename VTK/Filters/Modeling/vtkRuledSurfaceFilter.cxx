@@ -23,7 +23,6 @@
 #include "vtkPolyData.h"
 #include "vtkPolyLine.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRuledSurfaceFilter);
 
 //------------------------------------------------------------------------------
@@ -126,7 +125,7 @@ int vtkRuledSurfaceFilter::RequestData(vtkInformation* vtkNotUsed(request),
   {
     // abort/progress methods
     this->UpdateProgress((double)i / numLines);
-    if (this->CheckAbort())
+    if (this->GetAbortExecute())
     {
       break; // out of line loop
     }
@@ -558,4 +557,3 @@ void vtkRuledSurfaceFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Orient Loops: " << (this->OrientLoops ? "On\n" : "Off\n");
   os << indent << "Pass Lines: " << (this->PassLines ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

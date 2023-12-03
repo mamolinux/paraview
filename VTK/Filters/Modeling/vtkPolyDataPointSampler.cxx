@@ -27,7 +27,6 @@
 #include "vtkPolyData.h"
 #include "vtkTriangle.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPolyDataPointSampler);
 
 namespace
@@ -93,7 +92,7 @@ struct GeneratePoints
       this->SamplePoints();
     }
     Self->UpdateProgress(0.1);
-    bool abort = Self->CheckAbort();
+    int abort = Self->GetAbortExecute();
 
     // Now the edge points
     if (Self->GetGenerateEdgePoints() && !abort)
@@ -101,10 +100,6 @@ struct GeneratePoints
       auto iter = vtk::TakeSmartPointer(this->InLines->NewIterator());
       for (iter->GoToFirstCell(); !iter->IsDoneWithTraversal(); iter->GoToNextCell())
       {
-        if (Self->CheckAbort())
-        {
-          break;
-        }
         iter->GetCurrentCell(npts, pts);
         for (auto i = 0; i < (npts - 1); i++)
         {
@@ -116,16 +111,12 @@ struct GeneratePoints
         }
       }
       Self->UpdateProgress(0.2);
-      abort = Self->CheckAbort();
+      abort = Self->GetAbortExecute();
 
       vtkIdType p0, p1;
       iter = vtk::TakeSmartPointer(this->InPolys->NewIterator());
       for (iter->GoToFirstCell(); !iter->IsDoneWithTraversal(); iter->GoToNextCell())
       {
-        if (Self->CheckAbort())
-        {
-          break;
-        }
         iter->GetCurrentCell(npts, pts);
         for (auto i = 0; i < npts; i++)
         {
@@ -139,15 +130,11 @@ struct GeneratePoints
         }
       }
       Self->UpdateProgress(0.3);
-      abort = Self->CheckAbort();
+      abort = Self->GetAbortExecute();
 
       iter = vtk::TakeSmartPointer(this->InStrips->NewIterator());
       for (iter->GoToFirstCell(); !iter->IsDoneWithTraversal(); iter->GoToNextCell())
       {
-        if (Self->CheckAbort())
-        {
-          break;
-        }
         iter->GetCurrentCell(npts, pts);
         // The first triangle
         for (auto i = 0; i < 3; i++)
@@ -181,7 +168,7 @@ struct GeneratePoints
       }
     }
     Self->UpdateProgress(0.5);
-    abort = Self->CheckAbort();
+    abort = Self->GetAbortExecute();
 
     // Finally the interior points on polygons and triangle strips
     if (Self->GetGenerateInteriorPoints() && !abort)
@@ -201,7 +188,7 @@ struct GeneratePoints
         }
       }
       Self->UpdateProgress(0.75);
-      abort = Self->CheckAbort();
+      abort = Self->GetAbortExecute();
 
       // Next the triangle strips
       iter = vtk::TakeSmartPointer(this->InStrips->NewIterator());
@@ -615,7 +602,7 @@ int vtkPolyDataPointSampler::RequestData(vtkInformation* vtkNotUsed(request),
     abort = gen();
   }
   this->UpdateProgress(0.90);
-  abort = this->CheckAbort();
+  abort = this->GetAbortExecute();
 
   // Generate vertex cells if requested
   if (this->GenerateVertices && !abort)
@@ -656,4 +643,3 @@ void vtkPolyDataPointSampler::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Interpolate Point Data: " << (this->GenerateVertices ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

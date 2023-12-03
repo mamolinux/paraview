@@ -50,7 +50,6 @@
 #include <map>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkScatterPlotMatrix::PIMPL
 {
 public:
@@ -220,7 +219,7 @@ public:
 namespace
 {
 
-// This is just here for now - quick and dirty histogram calculations...
+// This is just here for now - quick and dirty historgram calculations...
 bool PopulateHistograms(vtkTable* input, vtkTable* output, vtkStringArray* s, int NumberOfBins)
 {
   // The output table will have the twice the number of columns, they will be
@@ -1976,4 +1975,3 @@ void vtkScatterPlotMatrix::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Title: " << this->Title << endl;
   os << indent << "SelectionMode: " << this->SelectionMode << endl;
 }
-VTK_ABI_NAMESPACE_END

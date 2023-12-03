@@ -34,7 +34,6 @@
 #include <string>           //for string!
 #include <vector>           //for vector!
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkOSPRayMaterialLibraryInternals;
 class vtkTexture;
 struct TextureInfo;
@@ -148,7 +147,7 @@ public:
    * Given a material @c nickname and a shader variable @c varname, set its data
    * to a specific texture @c tex named @c texturename. If not specified the texture
    * is called "unnamedTexture".
-   * The last parameter, filename, is defaulted to empty. If specified, the absolute path
+   * The last parameter, filename, is defaulted to empty. If specified, the absolut path
    * to find the texture will be stored. Useful when writing the library into a file.
    *
    * Replaces any previous content.
@@ -235,5 +234,4 @@ private:
   vtkOSPRayMaterialLibraryInternals* Internal;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

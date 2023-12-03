@@ -11,16 +11,11 @@
 #include <vtkm/filter/entity_extraction/Threshold.h>
 #include <vtkm/filter/entity_extraction/worklet/Threshold.h>
 
-#include <vtkm/BinaryPredicates.h>
-#include <vtkm/Math.h>
-
 namespace
 {
 class ThresholdRange
 {
 public:
-  VTKM_CONT ThresholdRange() = default;
-
   VTKM_CONT
   ThresholdRange(const vtkm::Float64& lower, const vtkm::Float64& upper)
     : Lower(lower)
@@ -31,8 +26,17 @@ public:
   template <typename T>
   VTKM_EXEC bool operator()(const T& value) const
   {
-    return static_cast<vtkm::Float64>(value) >= this->Lower &&
-      static_cast<vtkm::Float64>(value) <= this->Upper;
+
+    return value >= static_cast<T>(this->Lower) && value <= static_cast<T>(this->Upper);
+  }
+
+  //Needed to work with ArrayHandleVirtual
+  template <typename PortalType>
+  VTKM_EXEC bool operator()(
+    const vtkm::internal::ArrayPortalValueReference<PortalType>& value) const
+  {
+    using T = typename PortalType::ValueType;
+    return value.Get() >= static_cast<T>(this->Lower) && value.Get() <= static_cast<T>(this->Upper);
   }
 
 private:
@@ -44,13 +48,13 @@ bool DoMapField(vtkm::cont::DataSet& result,
                 const vtkm::cont::Field& field,
                 const vtkm::worklet::Threshold& worklet)
 {
-  if (field.IsPointField() || field.IsWholeDataSetField())
+  if (field.IsFieldPoint() || field.IsFieldGlobal())
   {
     //we copy the input handle to the result dataset, reusing the metadata
     result.AddField(field);
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     return vtkm::filter::MapFieldPermutation(field, worklet.GetValidCellIds(), result);
   }
@@ -68,25 +72,6 @@ namespace filter
 namespace entity_extraction
 {
 //-----------------------------------------------------------------------------
-VTKM_CONT void Threshold::SetThresholdBelow(vtkm::Float64 value)
-{
-  this->SetLowerThreshold(vtkm::NegativeInfinity<vtkm::Float64>());
-  this->SetUpperThreshold(value);
-}
-
-VTKM_CONT void Threshold::SetThresholdAbove(vtkm::Float64 value)
-{
-  this->SetLowerThreshold(value);
-  this->SetUpperThreshold(vtkm::Infinity<vtkm::Float64>());
-}
-
-VTKM_CONT void Threshold::SetThresholdBetween(vtkm::Float64 value1, vtkm::Float64 value2)
-{
-  this->SetLowerThreshold(value1);
-  this->SetUpperThreshold(value2);
-}
-
-//-----------------------------------------------------------------------------
 vtkm::cont::DataSet Threshold::DoExecute(const vtkm::cont::DataSet& input)
 {
   //get the cells and coordinates of the dataset
@@ -97,55 +82,20 @@ vtkm::cont::DataSet Threshold::DoExecute(const vtkm::cont::DataSet& input)
   vtkm::worklet::Threshold worklet;
   vtkm::cont::UnknownCellSet cellOut;
 
-  auto callWithArrayBaseComponent = [&](auto baseComp) {
-    using ComponentType = decltype(baseComp);
-    if (!field.GetData().IsBaseComponentType<ComponentType>())
-    {
-      return;
-    }
-
-    if (this->ComponentMode == Component::Selected)
-    {
-      auto arrayComponent =
-        field.GetData().ExtractComponent<ComponentType>(this->SelectedComponent);
-      cellOut = worklet.Run(
-        cells, arrayComponent, field.GetAssociation(), predicate, this->AllInRange, this->Invert);
-    }
-    else
-    {
-      for (vtkm::IdComponent i = 0; i < field.GetData().GetNumberOfComponents(); ++i)
-      {
-        auto arrayComponent = field.GetData().ExtractComponent<ComponentType>(i);
-        if (this->ComponentMode == Component::Any)
-        {
-          worklet.RunIncremental(cells,
-                                 arrayComponent,
-                                 field.GetAssociation(),
-                                 predicate,
-                                 this->AllInRange,
-                                 vtkm::LogicalOr{});
-        }
-        else // this->ComponentMode == Component::All
-        {
-          worklet.RunIncremental(cells,
-                                 arrayComponent,
-                                 field.GetAssociation(),
-                                 predicate,
-                                 this->AllInRange,
-                                 vtkm::LogicalAnd{});
-        }
-      }
-
-      if (this->Invert)
-      {
-        worklet.InvertResults();
-      }
-
-      cellOut = worklet.GenerateResultCellSet(cells);
-    }
+  auto resolveArrayType = [&](const auto& concrete) {
+    // Note: there are two overloads of .Run, the first one taking an UncertainCellSet, which is
+    // the desired entry point in the following call. The other is a function template on the input
+    // CellSet. Without the call to .ResetCellSetList to turn an UnknownCellSet to an UncertainCellSet,
+    // the compiler will pick the function template (i.e. wrong overload).
+    cellOut = worklet.Run(cells.ResetCellSetList<VTKM_DEFAULT_CELL_SET_LIST>(),
+                          concrete,
+                          field.GetAssociation(),
+                          predicate,
+                          this->GetAllInRange());
   };
 
-  vtkm::ListForEach(callWithArrayBaseComponent, vtkm::TypeListScalarAll{});
+  field.GetData().CastAndCallForTypes<vtkm::TypeListScalarAll, VTKM_DEFAULT_STORAGE_LIST>(
+    resolveArrayType);
 
   auto mapper = [&](auto& result, const auto& f) { DoMapField(result, f, worklet); };
   return this->CreateResult(input, cellOut, input.GetCoordinateSystems(), mapper);

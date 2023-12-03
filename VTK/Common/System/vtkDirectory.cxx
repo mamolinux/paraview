@@ -20,7 +20,6 @@
 
 #include <vtksys/SystemTools.hxx>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkDirectory);
 
 vtkDirectory::vtkDirectory()
@@ -65,7 +64,6 @@ void vtkDirectory::PrintSelf(ostream& os, vtkIndent indent)
 // First microsoft and borland compilers
 
 #if defined(_MSC_VER) || defined(__BORLANDC__) || defined(__MINGW32__)
-VTK_ABI_NAMESPACE_END
 #include "vtkWindows.h"
 #include <cctype>
 #include <cstdio>
@@ -76,7 +74,6 @@ VTK_ABI_NAMESPACE_END
 #include <io.h>
 #include <sys/types.h>
 
-VTK_ABI_NAMESPACE_BEGIN
 int vtkDirectory::Open(const char* name)
 {
   // clean up from any previous open
@@ -130,7 +127,6 @@ const char* vtkDirectory::GetCurrentWorkingDirectory(char* buf, unsigned int len
 
 // Now the POSIX style directory access
 
-VTK_ABI_NAMESPACE_END
 #include <dirent.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -149,7 +145,6 @@ VTK_ABI_NAMESPACE_END
 #define vtkdirectory_dirent dirent
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 int vtkDirectory::Open(const char* name)
 {
   // clean up from any previous open
@@ -304,4 +299,3 @@ int vtkDirectory::Rename(const char* oldname, const char* newname)
 {
   return 0 == rename(oldname, newname);
 }
-VTK_ABI_NAMESPACE_END

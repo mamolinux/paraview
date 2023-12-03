@@ -16,12 +16,10 @@
 #ifndef vtkPythonCommand_h
 #define vtkPythonCommand_h
 
-#include "vtkABINamespace.h"
 #include "vtkCommand.h"
 #include "vtkPython.h"
 #include "vtkWrappingPythonCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 // To allow Python to use the vtkCommand features
 class VTKWRAPPINGPYTHONCORE_EXPORT vtkPythonCommand : public vtkCommand
 {
@@ -41,7 +39,6 @@ protected:
   vtkPythonCommand();
   ~vtkPythonCommand() override;
 };
-VTK_ABI_NAMESPACE_END
 
 #endif
 // VTK-HeaderTest-Exclude: vtkPythonCommand.h

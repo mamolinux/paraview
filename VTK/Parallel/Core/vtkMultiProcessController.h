@@ -54,7 +54,6 @@
 
 #include "vtkCommunicator.h" // Needed for direct access to communicator
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkBoundingBox;
 class vtkCollection;
 class vtkDataObject;
@@ -633,7 +632,7 @@ public:
    * Gathers vtkMultiProcessStream (\c sendBuffer) from all ranks to the \c
    * destProcessId.
    * @param[in]  sendBuffer - vtkMultiProcessStream to send from local process.
-   * @param[out] recvBuffer - vector of vtkMultiProcessStream instances received
+   * @param[out] recvBuffer - vector of vtkMultiProcessStream instances recevied
    *             on the receiving rank (identified by \c destProcessId).
    * @param[in]  destProcessId - process id to gather on.
    * @return     1 on success, 0 on failure.
@@ -1907,5 +1906,4 @@ inline vtkIdType vtkMultiProcessController::GetCount()
   return 0;
 }
 
-VTK_ABI_NAMESPACE_END
 #endif

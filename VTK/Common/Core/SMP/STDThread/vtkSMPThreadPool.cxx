@@ -17,15 +17,7 @@
 
 #include <iostream>
 
-namespace vtk
-{
-namespace detail
-{
-namespace smp
-{
-VTK_ABI_NAMESPACE_BEGIN
-
-vtkSMPThreadPool::vtkSMPThreadPool(int threadNumber)
+vtk::detail::smp::vtkSMPThreadPool::vtkSMPThreadPool(int threadNumber)
 {
   this->Threads.reserve(threadNumber);
   for (int i = 0; i < threadNumber; ++i)
@@ -34,7 +26,7 @@ vtkSMPThreadPool::vtkSMPThreadPool(int threadNumber)
   }
 }
 
-void vtkSMPThreadPool::Join()
+void vtk::detail::smp::vtkSMPThreadPool::Join()
 {
   {
     std::unique_lock<std::mutex> lock(this->Mutex);
@@ -49,7 +41,7 @@ void vtkSMPThreadPool::Join()
   }
 }
 
-void vtkSMPThreadPool::DoJob(std::function<void(void)> job)
+void vtk::detail::smp::vtkSMPThreadPool::DoJob(std::function<void(void)> job)
 {
   std::unique_lock<std::mutex> lock(this->Mutex);
 
@@ -57,7 +49,7 @@ void vtkSMPThreadPool::DoJob(std::function<void(void)> job)
   this->ConditionVariable.notify_one();
 }
 
-void vtkSMPThreadPool::ThreadJob()
+void vtk::detail::smp::vtkSMPThreadPool::ThreadJob()
 {
   std::function<void(void)> job;
 
@@ -80,12 +72,3 @@ void vtkSMPThreadPool::ThreadJob()
     job();
   }
 }
-
-std::vector<std::thread>* vtk::detail::smp::vtkSMPThreadPool::GetThreads()
-{
-  return &(this->Threads);
-}
-VTK_ABI_NAMESPACE_END
-} // namespace smp
-} // namespace detail
-} // namespace vtk

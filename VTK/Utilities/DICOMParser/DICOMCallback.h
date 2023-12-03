@@ -40,7 +40,6 @@
 // the group, element, type, data, and data length.
 //
 
-VTK_ABI_NAMESPACE_BEGIN
 class DICOM_EXPORT DICOMCallback
 {
 public:
@@ -91,5 +90,4 @@ protected:
 #pragma warning(pop)
 #endif
 
-VTK_ABI_NAMESPACE_END
 #endif

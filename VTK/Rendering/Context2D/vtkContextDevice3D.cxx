@@ -16,7 +16,6 @@
 #include "vtkContextDevice3D.h"
 #include "vtkObjectFactory.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkAbstractObjectFactoryNewMacro(vtkContextDevice3D);
 
 vtkContextDevice3D::vtkContextDevice3D() = default;
@@ -28,4 +27,3 @@ void vtkContextDevice3D::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

@@ -48,7 +48,6 @@
 #include "vtkDataObjectAlgorithm.h"
 #include "vtkInfovisCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKINFOVISCORE_EXPORT vtkGenerateIndexArray : public vtkDataObjectAlgorithm
 {
 public:
@@ -121,5 +120,4 @@ private:
   void operator=(const vtkGenerateIndexArray&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

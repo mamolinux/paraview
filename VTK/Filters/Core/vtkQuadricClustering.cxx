@@ -14,6 +14,8 @@
 =========================================================================*/
 #include "vtkQuadricClustering.h"
 
+#include <cstdint>
+
 #include "vtkCellArray.h"
 #include "vtkCellData.h"
 #include "vtkExecutive.h"
@@ -29,17 +31,15 @@
 
 #include <unordered_set> // keep track of inserted triangles
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadricClustering);
 
 //------------------------------------------------------------------------------
 // PIMPLd STL set for keeping track of inserted cells
-struct vtkQuadricClusteringIdTypeHash
+struct vtkQuadricClusteringIdxHash
 {
-  size_t operator()(vtkIdType val) const { return static_cast<size_t>(val); }
+  size_t operator()(int64_t val) const { return static_cast<size_t>(val); }
 };
-class vtkQuadricClusteringCellSet
-  : public std::unordered_set<vtkIdType, vtkQuadricClusteringIdTypeHash>
+class vtkQuadricClusteringCellSet : public std::unordered_set<int64_t, vtkQuadricClusteringIdxHash>
 {
 };
 typedef vtkQuadricClusteringCellSet::iterator vtkQuadricClusteringCellSetIterator;
@@ -89,7 +89,6 @@ vtkQuadricClustering::vtkQuadricClustering()
   this->FeatureEdges = vtkFeatureEdges::New();
   this->FeatureEdges->FeatureEdgesOff();
   this->FeatureEdges->BoundaryEdgesOn();
-  this->FeatureEdges->SetContainerAlgorithm(this);
   this->FeaturePoints = vtkPoints::New();
 
   this->InCellCount = this->OutCellCount = 0;
@@ -160,7 +159,7 @@ int vtkQuadricClustering::RequestData(vtkInformation* vtkNotUsed(request),
   // (To minimize chance of overflow, force math in vtkIdType type,
   // which is sometimes bigger than int, and never smaller.)
   vtkIdType target = input->GetNumberOfPoints();
-  vtkIdType numDiv = static_cast<vtkIdType>(this->NumberOfXDivisions) * this->NumberOfYDivisions *
+  int64_t numDiv = static_cast<int64_t>(this->NumberOfXDivisions) * this->NumberOfYDivisions *
     this->NumberOfZDivisions / 2;
   if (this->AutoAdjustNumberOfDivisions && numDiv > target)
   {
@@ -391,10 +390,6 @@ void vtkQuadricClustering::AddPolygons(
     ++this->InCellCount;
     if (curr > cstep)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       this->UpdateProgress(.6 + .2 * curr / total);
       cstep += step;
     }
@@ -414,10 +409,6 @@ void vtkQuadricClustering::AddStrips(vtkCellArray* strips, vtkPoints* points, in
 
   for (strips->InitTraversal(); strips->GetNextCell(numPts, ptIds);)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     points->GetPoint(ptIds[0], pts[0]);
     binIds[0] = this->HashPoint(pts[0]);
     points->GetPoint(ptIds[1], pts[1]);
@@ -564,9 +555,11 @@ void vtkQuadricClustering::AddTriangle(vtkIdType* binIds, double* pt0, double* p
             }
             break;
         }
-        // TODO: this arithmetic overflows with the TestQuadricLODActor test.
-        vtkIdType idx = binIds[minIdx] + this->NumberOfBins * binIds[midIdx] +
-          this->NumberOfBins * this->NumberOfBins * binIds[maxIdx];
+        int64_t upsizedBinMin = static_cast<int64_t>(binIds[minIdx]);
+        int64_t upsizedBinMid = static_cast<int64_t>(binIds[midIdx]);
+        int64_t upsizedBinMax = static_cast<int64_t>(binIds[maxIdx]);
+        int64_t idx = upsizedBinMin + this->NumberOfBins * upsizedBinMid +
+          this->NumberOfBins * this->NumberOfBins * upsizedBinMax;
         if (this->CellSet->find(idx) == this->CellSet->end())
         {
           this->CellSet->insert(idx);
@@ -606,10 +599,6 @@ void vtkQuadricClustering::AddEdges(
   edges->InitTraversal();
   for (vtkIdType i = 0; i < numCells; ++i)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     edges->GetNextCell(numPts, ptIds);
     if (numPts != 0)
     {
@@ -758,10 +747,6 @@ void vtkQuadricClustering::AddVertices(
   verts->InitTraversal();
   for (vtkIdType i = 0; i < numCells; ++i)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     verts->GetNextCell(numPts, ptIds);
     // Can there be poly vertices?
     for (vtkIdType j = 0; j < numPts; ++j)
@@ -909,7 +894,7 @@ void vtkQuadricClustering::EndAppend()
   vtkPolyData* output = vtkPolyData::SafeDownCast(outInfo->Get(vtkDataObject::DATA_OBJECT()));
 
   vtkIdType numBuckets;
-  bool abortExecute = false;
+  int abortExecute = 0;
   vtkPoints* outputPoints;
   double newPt[3];
   numBuckets = this->NumberOfDivisions[0] * this->NumberOfDivisions[1] * this->NumberOfDivisions[2];
@@ -943,7 +928,7 @@ void vtkQuadricClustering::EndAppend()
       cstep = 0;
       vtkDebugMacro(<< "Finding point in bin #" << i);
       this->UpdateProgress(0.8 + 0.2 * i / numBuckets);
-      abortExecute = this->CheckAbort();
+      abortExecute = this->GetAbortExecute();
     }
     ++cstep;
 
@@ -1547,4 +1532,3 @@ void vtkQuadricClustering::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Prevent Duplicate Cells : " << (this->PreventDuplicateCells ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

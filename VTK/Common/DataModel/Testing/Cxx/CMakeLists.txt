@@ -37,7 +37,6 @@ vtk_add_test_cxx(vtkCommonDataModelCxxTests tests
   TestGraphAttributes.cxx
   TestHigherOrderCell.cxx
   TestHyperTreeGridBitmask.cxx
-  TestHyperTreeGridCursors.cxx
   TestHyperTreeGridElderChildIndex.cxx
   TestImageDataFindCell.cxx
   TestImageDataInterpolation.cxx
@@ -46,6 +45,7 @@ vtk_add_test_cxx(vtkCommonDataModelCxxTests tests
   TestInterpolationDerivs.cxx
   TestInterpolationFunctions.cxx
   TestMappedGridDeepCopy.cxx
+  TestMappedGridShallowCopy.cxx
   TestPath.cxx
   TestPentagonalPrism.cxx
   TestPiecewiseFunction.cxx
@@ -106,6 +106,7 @@ vtk_add_test_cxx(vtkCommonDataModelCxxTests tests
   )
 vtk_add_test_cxx(vtkCommonDataModelCxxTests data_tests
   TestImageDataOrientation2.cxx,NO_DATA
+  TestLagrangeCurveNonLinearLevel.cxx,NO_DATA
   TestLagrangeTriangle.cxx
   TestLagrangeTetra.cxx
   TestLagrangeWedge.cxx
@@ -134,7 +135,7 @@ vtk_add_test_cxx(vtkCommonDataModelCxxTests output_tests
 ExternalData_add_test(${_vtk_build_TEST_DATA_TARGET}
   NAME VTK::CommonDataModelCxxTests-TestCellLocatorsEdgeCases
   COMMAND vtkCommonDataModelCxxTests TestCellLocatorsEdgeCases
-  DATA{../Data/test_surface.vtp} DATA{../Data/cone.vtp}
+  DATA{../Data/test_surface.vtp}
   )
 ExternalData_add_test(${_vtk_build_TEST_DATA_TARGET}
   NAME VTK::CommonDataModelCxxTests-TestPolyhedron2

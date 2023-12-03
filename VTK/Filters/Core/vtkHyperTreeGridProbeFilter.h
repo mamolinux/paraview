@@ -29,7 +29,6 @@
 #include "vtkNew.h"               //For init in header
 #include "vtkSmartPointer.h"      //For members
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCharArray;
 class vtkIdList;
 class vtkIdTypeArray;
@@ -123,7 +122,7 @@ public:
   ///@{
   /**
    * Get/Set tolerance used when finding points in the HTG source.
-   * Overridden when ComputeTolerance == true.
+   * Overriden when ComputeTolerance == true.
    *
    * Default is 0.0
    */
@@ -133,7 +132,7 @@ public:
 
   ///@{
   /**
-   * Get/Set whether or not to compute the tolerance automatically for
+   * Get/Set wether or not to compute the tolerance automatically for
    * when finding points in the HTG source. If false use the tolerance
    * from SetTolerance .
    *
@@ -181,7 +180,7 @@ protected:
   bool PassAttributeData(vtkDataSet* input, vtkDataSet* output);
 
   /**
-   * Helper method for performing the probing
+   * Helper method for perfoming the probing
    */
   bool DoProbing(
     vtkDataSet* input, vtkHyperTreeGrid* source, vtkDataSet* output, vtkIdList* localPointIds);
@@ -221,5 +220,4 @@ private:
 
 }; // vtkHyperTreeGridProbeFilter
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkHyperTreeGridProbeFilter_h

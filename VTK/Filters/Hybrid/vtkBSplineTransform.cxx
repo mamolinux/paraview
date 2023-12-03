@@ -22,7 +22,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkBSplineTransform);
 
 class vtkBSplineTransformConnectionHolder : public vtkAlgorithm
@@ -909,4 +908,3 @@ vtkImageData* vtkBSplineTransform::GetCoefficientData()
 {
   return vtkImageData::SafeDownCast(this->ConnectionHolder->GetInputDataObject(0, 0));
 }
-VTK_ABI_NAMESPACE_END

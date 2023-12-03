@@ -24,11 +24,8 @@
 #include <iostream>
 
 #define MIN_GLTF_VERSION "2.0"
-namespace vtkGLTFUtils
-{
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
-bool GetBoolValue(const nlohmann::json& root, const std::string& key, bool& value)
+bool vtkGLTFUtils::GetBoolValue(const nlohmann::json& root, const std::string& key, bool& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_boolean())
@@ -40,7 +37,7 @@ bool GetBoolValue(const nlohmann::json& root, const std::string& key, bool& valu
 }
 
 //------------------------------------------------------------------------------
-bool GetIntValue(const nlohmann::json& root, const std::string& key, int& value)
+bool vtkGLTFUtils::GetIntValue(const nlohmann::json& root, const std::string& key, int& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_number_integer())
@@ -52,7 +49,8 @@ bool GetIntValue(const nlohmann::json& root, const std::string& key, int& value)
 }
 
 //------------------------------------------------------------------------------
-bool GetUIntValue(const nlohmann::json& root, const std::string& key, unsigned int& value)
+bool vtkGLTFUtils::GetUIntValue(
+  const nlohmann::json& root, const std::string& key, unsigned int& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_number_unsigned())
@@ -64,7 +62,7 @@ bool GetUIntValue(const nlohmann::json& root, const std::string& key, unsigned i
 }
 
 //------------------------------------------------------------------------------
-bool GetDoubleValue(const nlohmann::json& root, const std::string& key, double& value)
+bool vtkGLTFUtils::GetDoubleValue(const nlohmann::json& root, const std::string& key, double& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_number())
@@ -76,7 +74,8 @@ bool GetDoubleValue(const nlohmann::json& root, const std::string& key, double& 
 }
 
 //------------------------------------------------------------------------------
-bool GetIntArray(const nlohmann::json& root, const std::string& key, std::vector<int>& value)
+bool vtkGLTFUtils::GetIntArray(
+  const nlohmann::json& root, const std::string& key, std::vector<int>& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_array())
@@ -102,7 +101,7 @@ bool GetIntArray(const nlohmann::json& root, const std::string& key, std::vector
 }
 
 //------------------------------------------------------------------------------
-bool GetUIntArray(
+bool vtkGLTFUtils::GetUIntArray(
   const nlohmann::json& root, const std::string& key, std::vector<unsigned int>& value)
 {
   auto it = root.find(key);
@@ -129,7 +128,8 @@ bool GetUIntArray(
 }
 
 //------------------------------------------------------------------------------
-bool GetFloatArray(const nlohmann::json& root, const std::string& key, std::vector<float>& value)
+bool vtkGLTFUtils::GetFloatArray(
+  const nlohmann::json& root, const std::string& key, std::vector<float>& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_array())
@@ -155,7 +155,8 @@ bool GetFloatArray(const nlohmann::json& root, const std::string& key, std::vect
 }
 
 //------------------------------------------------------------------------------
-bool GetDoubleArray(const nlohmann::json& root, const std::string& key, std::vector<double>& value)
+bool vtkGLTFUtils::GetDoubleArray(
+  const nlohmann::json& root, const std::string& key, std::vector<double>& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_array())
@@ -181,7 +182,8 @@ bool GetDoubleArray(const nlohmann::json& root, const std::string& key, std::vec
 }
 
 //------------------------------------------------------------------------------
-bool GetStringValue(const nlohmann::json& root, const std::string& key, std::string& value)
+bool vtkGLTFUtils::GetStringValue(
+  const nlohmann::json& root, const std::string& key, std::string& value)
 {
   auto it = root.find(key);
   if (it == root.end() || !it.value().is_string())
@@ -193,7 +195,7 @@ bool GetStringValue(const nlohmann::json& root, const std::string& key, std::str
 }
 
 //------------------------------------------------------------------------------
-bool CheckVersion(const nlohmann::json& glTFAsset)
+bool vtkGLTFUtils::CheckVersion(const nlohmann::json& glTFAsset)
 {
   auto assetMinVersionIt = glTFAsset.find("minVersion");
   auto assetVersionIt = glTFAsset.find("version");
@@ -220,7 +222,8 @@ bool CheckVersion(const nlohmann::json& glTFAsset)
 }
 
 //------------------------------------------------------------------------------
-std::string GetResourceFullPath(const std::string& resourcePath, const std::string& glTFFilePath)
+std::string vtkGLTFUtils::GetResourceFullPath(
+  const std::string& resourcePath, const std::string& glTFFilePath)
 {
   // Check for relative path
   if (!vtksys::SystemTools::FileIsFullPath(resourcePath.c_str()))
@@ -233,7 +236,7 @@ std::string GetResourceFullPath(const std::string& resourcePath, const std::stri
 }
 
 //------------------------------------------------------------------------------
-std::string GetDataUriMimeType(const std::string& uri)
+std::string vtkGLTFUtils::GetDataUriMimeType(const std::string& uri)
 {
   vtksys::RegularExpression regex("^data:.*;");
   if (regex.find(uri))
@@ -247,7 +250,7 @@ std::string GetDataUriMimeType(const std::string& uri)
 }
 
 //------------------------------------------------------------------------------
-bool GetBinaryBufferFromUri(const std::string& uri, const std::string& glTFFilePath,
+bool vtkGLTFUtils::GetBinaryBufferFromUri(const std::string& uri, const std::string& glTFFilePath,
   std::vector<char>& buffer, size_t bufferSize)
 {
   // Check for data-uri
@@ -290,8 +293,8 @@ bool GetBinaryBufferFromUri(const std::string& uri, const std::string& glTFFileP
 }
 
 //------------------------------------------------------------------------------
-bool ExtractGLBFileInformation(const std::string& fileName, std::string& magic, uint32_t& version,
-  uint32_t& fileLength, std::vector<vtkGLTFUtils::ChunkInfoType>& chunkInfo)
+bool vtkGLTFUtils::ExtractGLBFileInformation(const std::string& fileName, std::string& magic,
+  uint32_t& version, uint32_t& fileLength, std::vector<vtkGLTFUtils::ChunkInfoType>& chunkInfo)
 {
   vtksys::ifstream fin;
   fin.open(fileName.c_str(), std::ios::binary | std::ios::in);
@@ -335,7 +338,7 @@ bool ExtractGLBFileInformation(const std::string& fileName, std::string& magic, 
 }
 
 //------------------------------------------------------------------------------
-bool ValidateGLBFile(const std::string& magic, uint32_t version, uint32_t fileLength,
+bool vtkGLTFUtils::ValidateGLBFile(const std::string& magic, uint32_t version, uint32_t fileLength,
   std::vector<vtkGLTFUtils::ChunkInfoType> chunkInfo)
 {
   // Check header
@@ -364,6 +367,4 @@ bool ValidateGLBFile(const std::string& magic, uint32_t version, uint32_t fileLe
   lengthSum += vtkGLTFUtils::GLBHeaderSize + chunkInfo.size() * vtkGLTFUtils::GLBChunkHeaderSize;
   // Check for inconsistent chunk sizes
   return fileLength == lengthSum;
-}
-VTK_ABI_NAMESPACE_END
 }

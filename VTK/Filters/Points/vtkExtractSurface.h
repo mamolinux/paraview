@@ -105,7 +105,6 @@
 #include "vtkFiltersPointsModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkImageData;
 
 class VTKFILTERSPOINTS_EXPORT vtkExtractSurface : public vtkPolyDataAlgorithm
@@ -186,5 +185,4 @@ private:
   void operator=(const vtkExtractSurface&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

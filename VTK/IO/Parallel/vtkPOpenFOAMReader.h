@@ -33,7 +33,6 @@
 #include "vtkIOParallelModule.h" // For export macro
 #include "vtkOpenFOAMReader.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkMultiProcessController;
 
@@ -84,11 +83,9 @@ private:
   void operator=(const vtkPOpenFOAMReader&) = delete;
 
   void GatherMetaData();
-  void BroadcastStatus(int&);
   void Broadcast(vtkStringArray*);
   void AllGather(vtkStringArray*);
   void AllGather(vtkDataArraySelection*);
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

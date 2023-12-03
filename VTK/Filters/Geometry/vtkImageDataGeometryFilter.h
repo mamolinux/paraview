@@ -41,7 +41,6 @@
 #include "vtkFiltersGeometryModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSGEOMETRY_EXPORT vtkImageDataGeometryFilter : public vtkPolyDataAlgorithm
 {
 public:
@@ -112,5 +111,4 @@ private:
   void operator=(const vtkImageDataGeometryFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

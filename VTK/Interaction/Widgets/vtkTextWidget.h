@@ -31,12 +31,11 @@
 #ifndef vtkTextWidget_h
 #define vtkTextWidget_h
 
-#include "vtkBorderWidget.h"
-#include "vtkInteractionWidgetsModule.h" // For export macro
-
-VTK_ABI_NAMESPACE_BEGIN
 class vtkTextRepresentation;
 class vtkTextActor;
+
+#include "vtkBorderWidget.h"
+#include "vtkInteractionWidgetsModule.h" // For export macro
 
 class VTKINTERACTIONWIDGETS_EXPORT vtkTextWidget : public vtkBorderWidget
 {
@@ -86,5 +85,4 @@ private:
   void operator=(const vtkTextWidget&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

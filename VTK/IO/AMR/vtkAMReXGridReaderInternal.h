@@ -30,7 +30,6 @@
 #include "vtkDataSet.h"
 #include "vtkSOADataArrayTemplate.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkIndent;
 
 //==============================================================================
@@ -80,7 +79,7 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-//                     Class  RealDescriptor ( end )
+//                     Class  RealDecriptor ( end )
 // ----------------------------------------------------------------------------
 
 // ----------------------------------------------------------------------------
@@ -314,6 +313,5 @@ void vtkAMReXGridReaderInternal::CreateVTKAttributeArray(vtkAOSDataArrayTemplate
 // ----------------------------------------------------------------------------
 //                     Class  vtkAMReXGridReaderInternal ( end )
 // ----------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_END
 #endif /* vtkAMReXGridReaderInternal_h */
 // VTK-HeaderTest-Exclude: vtkAMReXGridReaderInternal.h

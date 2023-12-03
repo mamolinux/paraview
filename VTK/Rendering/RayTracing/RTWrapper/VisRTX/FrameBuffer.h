@@ -9,7 +9,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class FrameBuffer : public Object
     {
         friend class Renderer;
@@ -97,5 +96,4 @@ VTK_ABI_NAMESPACE_BEGIN
         RTWFrameBufferFormat format;
         uint32_t channels;
     };
-VTK_ABI_NAMESPACE_END
 }

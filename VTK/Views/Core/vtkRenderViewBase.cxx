@@ -24,7 +24,6 @@
 #include "vtkRenderer.h"
 #include "vtkRendererCollection.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRenderViewBase);
 
 vtkRenderViewBase::vtkRenderViewBase()
@@ -181,4 +180,3 @@ void vtkRenderViewBase::PrintSelf(ostream& os, vtkIndent indent)
     os << "(none)\n";
   }
 }
-VTK_ABI_NAMESPACE_END

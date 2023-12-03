@@ -36,7 +36,6 @@
 #pragma warning(disable : 4800)
 #endif
 
-VTK_ABI_NAMESPACE_BEGIN
 namespace
 {
 int localVerbosity = 0;
@@ -232,7 +231,7 @@ bool tokenGetTexture(size_t& t, std::vector<Token>& tokens, vtkOBJImportedMateri
     // with spaces in them
     current_mtl->texture_filename += tokens[tt].StringValue;
     ++tt;
-    while (tokens[tt].Type != Token::LineEnd)
+    while (tt < tokens.size() && tokens[tt].Type != Token::LineEnd)
     {
       current_mtl->texture_filename += tokens[tt].StringValue;
       ++tt;
@@ -246,10 +245,8 @@ bool tokenGetTexture(size_t& t, std::vector<Token>& tokens, vtkOBJImportedMateri
 }
 }
 
-VTK_ABI_NAMESPACE_END
 // NOLINTNEXTLINE(bugprone-suspicious-include)
 #include "mtlsyntax.cxx"
-VTK_ABI_NAMESPACE_BEGIN
 std::vector<vtkOBJImportedMaterial*> vtkOBJPolyDataProcessor::ParseOBJandMTL(
   std::string Filename, int& result_code)
 {
@@ -555,4 +552,3 @@ vtkOBJImportedMaterial::vtkOBJImportedMaterial()
   this->name = "x";
   obj_set_material_defaults(this);
 }
-VTK_ABI_NAMESPACE_END

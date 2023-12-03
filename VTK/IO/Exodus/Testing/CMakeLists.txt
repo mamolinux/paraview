@@ -3,9 +3,7 @@ vtk_module_test_data(
   Data/can.ex2
   Data/edgeFaceElem.exii)
 
-if (NOT vtk_testing_cxx_disabled)
-  add_subdirectory(Cxx)
-endif ()
+add_subdirectory(Cxx)
 
 if (VTK_WRAP_PYTHON)
   vtk_module_test_data(

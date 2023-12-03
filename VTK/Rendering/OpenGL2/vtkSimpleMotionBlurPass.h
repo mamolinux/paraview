@@ -32,7 +32,6 @@
 #include "vtkDepthImageProcessingPass.h"
 #include "vtkRenderingOpenGL2Module.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkOpenGLFramebufferObject;
 class vtkOpenGLHelper;
 class vtkOpenGLRenderWindow;
@@ -133,5 +132,4 @@ private:
   void operator=(const vtkSimpleMotionBlurPass&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

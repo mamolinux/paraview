@@ -69,10 +69,10 @@ class GraphConnectivity
 {
 public:
   template <typename InputArrayType, typename OutputArrayType>
-  static void Run(const InputArrayType& numIndicesArray,
-                  const InputArrayType& indexOffsetsArray,
-                  const InputArrayType& connectivityArray,
-                  OutputArrayType& componentsOut)
+  void Run(const InputArrayType& numIndicesArray,
+           const InputArrayType& indexOffsetsArray,
+           const InputArrayType& connectivityArray,
+           OutputArrayType& componentsOut) const
   {
     VTKM_IS_ARRAY_HANDLE(InputArrayType);
     VTKM_IS_ARRAY_HANDLE(OutputArrayType);

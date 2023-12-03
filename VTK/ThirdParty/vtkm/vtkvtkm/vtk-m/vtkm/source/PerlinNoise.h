@@ -39,9 +39,9 @@ public:
 
   void SetSeed(vtkm::IdComponent seed) { this->Seed = seed; }
 
-private:
-  vtkm::cont::DataSet DoExecute() const override;
+  vtkm::cont::DataSet Execute() const override;
 
+private:
   vtkm::Id3 Dims;
   vtkm::Vec3f Origin;
   vtkm::IdComponent Seed;

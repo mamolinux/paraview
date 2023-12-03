@@ -37,7 +37,6 @@
 #include "vtkProp3D.h"
 #include "vtkRenderingCoreModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCamera;
 class vtkMapper;
 
@@ -135,5 +134,4 @@ private:
   void operator=(const vtkProp3DFollower&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

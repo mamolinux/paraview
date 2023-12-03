@@ -40,7 +40,6 @@
 #include "vtkInfovisLayoutModule.h" // For export macro
 #include "vtkObject.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkGraph;
 
 class VTKINFOVISLAYOUT_EXPORT vtkGraphLayoutStrategy : public vtkObject
@@ -106,5 +105,4 @@ private:
   void operator=(const vtkGraphLayoutStrategy&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

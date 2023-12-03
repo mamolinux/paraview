@@ -30,7 +30,6 @@
 #include <algorithm>
 #include <vector>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageProbeFilter);
 
 vtkCxxSetObjectMacro(vtkImageProbeFilter, Interpolator, vtkAbstractImageInterpolator);
@@ -322,7 +321,7 @@ void vtkImageProbeFilter::ProbePoints(vtkDataSet* input, vtkImageData* source, v
       interpolator->InterpolateIJK(ijk, value);
       for (int c = 0; c < numToClamp; c++)
       {
-        // Clamping is needed to avoid overflow when output is integer
+        // Clamping is needed to avoid overlow when output is integer
         value[c] = vtkMath::ClampValue(value[c], minVal, maxVal);
       }
       for (int c = 0; c < numToRound; c++)
@@ -399,4 +398,3 @@ void vtkImageProbeFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Source: " << source << "\n";
   os << indent << "Interpolator: " << interpolator << "\n";
 }
-VTK_ABI_NAMESPACE_END

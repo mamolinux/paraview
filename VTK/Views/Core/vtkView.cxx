@@ -38,7 +38,6 @@
 #include <vector>
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 class vtkView::Command : public vtkCommand
 {
 public:
@@ -362,4 +361,3 @@ void vtkView::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

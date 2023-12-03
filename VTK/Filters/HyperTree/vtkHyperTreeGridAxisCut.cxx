@@ -30,7 +30,6 @@
 #include "vtkHyperTreeGridNonOrientedCursor.h"
 #include "vtkHyperTreeGridNonOrientedGeometryCursor.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridAxisCut);
 
 //------------------------------------------------------------------------------
@@ -173,10 +172,6 @@ int vtkHyperTreeGridAxisCut::ProcessTrees(vtkHyperTreeGrid* input, vtkDataObject
   vtkNew<vtkHyperTreeGridNonOrientedCursor> outCursor;
   while (it.GetNextTree(inIndex))
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     // Initialize new geometric cursor at root of current input tree
     input->InitializeNonOrientedGeometryCursor(inCursor, inIndex);
 
@@ -263,10 +258,6 @@ void vtkHyperTreeGridAxisCut::RecursivelyProcessTree(
     int numChildren = inCursor->GetNumberOfChildren();
     for (int inChild = 0; inChild < numChildren; ++inChild)
     {
-      if (this->CheckAbort())
-      {
-        break;
-      }
       inCursor->ToChild(inChild);
 
       // Retrieve normal axis and intercept of plane
@@ -297,4 +288,3 @@ void vtkHyperTreeGridAxisCut::RecursivelyProcessTree(
     } // inChild
   }   // if ( ! cursor->IsLeaf() )
 }
-VTK_ABI_NAMESPACE_END

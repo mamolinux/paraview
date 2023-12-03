@@ -42,12 +42,9 @@ All rights reserved.
 
 #include <vtkMultiBlockDataSetAlgorithm.h>
 
-#include "vtkDeprecation.h"  // For VTK_DEPRECATED_IN_9_3_0
 #include "vtkIOOCCTModule.h" // For export macro
 
 #include <memory> // For std::unique_ptr
-
-VTK_ABI_NAMESPACE_BEGIN
 
 class vtkInformationDoubleVectorKey;
 
@@ -58,34 +55,32 @@ public:
   vtkTypeMacro(vtkOCCTReader, vtkMultiBlockDataSetAlgorithm);
   void PrintSelf(ostream& os, vtkIndent indent) override;
 
-  enum Format : unsigned int
+  enum class Format : unsigned int
   {
     STEP,
     IGES
   };
 
-  ///@{
+  //@{
   /**
    * Set the file format to read.
    * It can be either STEP or IGES.
    * Default is FILE_FORMAT::STEP
    */
-  VTK_DEPRECATED_IN_9_3_0("Use SetFormat with unsigned int instead.")
   vtkSetEnumMacro(FileFormat, Format);
-  vtkSetClampMacro(FileFormat, unsigned int, Format::STEP, Format::IGES);
-  ///@}
+  //@}
 
-  ///@{
+  //@{
   /**
    * Set/Get the linear deflection.
-   * This value limits the distance between a curve and the resulting tessellation.
+   * This value limits the distance between a curve and the resulting tesselation.
    * Default is 0.1
    */
   vtkGetMacro(LinearDeflection, double);
   vtkSetMacro(LinearDeflection, double);
-  ///@}
+  //@}
 
-  ///@{
+  //@{
   /**
    * Set/Get the angular deflection.
    * This value limits the angle between two subsequent segments.
@@ -93,9 +88,9 @@ public:
    */
   vtkGetMacro(AngularDeflection, double);
   vtkSetMacro(AngularDeflection, double);
-  ///@}
+  //@}
 
-  ///@{
+  //@{
   /**
    * Set/Get relative deflection.
    * Determine if the deflection values are relative to object size.
@@ -104,9 +99,9 @@ public:
   vtkGetMacro(RelativeDeflection, bool);
   vtkSetMacro(RelativeDeflection, bool);
   vtkBooleanMacro(RelativeDeflection, bool);
-  ///@}
+  //@}
 
-  ///@{
+  //@{
   /**
    * Enable/Disable 1D cells read. If enabled, surface boundaries are read.
    * Default is false
@@ -114,15 +109,15 @@ public:
   vtkGetMacro(ReadWire, bool);
   vtkSetMacro(ReadWire, bool);
   vtkBooleanMacro(ReadWire, bool);
-  ///@}
+  //@}
 
-  ///@{
+  //@{
   /**
    * Get/Set the file name.
    */
   vtkSetFilePathMacro(FileName);
   vtkGetFilePathMacro(FileName);
-  ///@}
+  //@}
 
 protected:
   vtkOCCTReader();
@@ -141,9 +136,8 @@ private:
   double AngularDeflection = 0.5;
   bool RelativeDeflection = false;
   bool ReadWire = false;
-  unsigned int FileFormat = Format::STEP;
+  Format FileFormat = Format::STEP;
   char* FileName = nullptr;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

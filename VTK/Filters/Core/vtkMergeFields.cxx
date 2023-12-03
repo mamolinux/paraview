@@ -25,7 +25,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkPointData.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeFields);
 
 char vtkMergeFields::FieldLocationNames[3][12] = { "DATA_OBJECT", "POINT_DATA", "CELL_DATA" };
@@ -188,10 +187,6 @@ int vtkMergeFields::RequestData(vtkInformation* vtkNotUsed(request),
   int sameNumTuples = 1;
   do
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     before = cur;
     cur = cur->Next;
     inputArray = fd->GetArray(before->FieldName);
@@ -261,10 +256,6 @@ int vtkMergeFields::RequestData(vtkInformation* vtkNotUsed(request),
   cur = this->GetFirst();
   do
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     before = cur;
     cur = cur->Next;
     inputArray = fd->GetArray(before->FieldName);
@@ -431,4 +422,3 @@ void vtkMergeFields::PrintAllComponents(ostream& os, vtkIndent indent)
     this->PrintComponent(before, os, indent);
   } while (cur);
 }
-VTK_ABI_NAMESPACE_END

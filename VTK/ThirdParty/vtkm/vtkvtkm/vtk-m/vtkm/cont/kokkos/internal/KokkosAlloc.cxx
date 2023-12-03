@@ -39,16 +39,8 @@ void* Allocate(std::size_t size)
 
 void Free(void* ptr)
 {
-  if (Kokkos::is_initialized())
-  {
-    GetExecutionSpaceInstance().fence();
-    Kokkos::kokkos_free<ExecutionSpace::memory_space>(ptr);
-  }
-  else
-  {
-    // It is possible that a Buffer instance might try to free its Kokkos data after
-    // Kokkos has been finalized. If that is the case, silently do nothing.
-  }
+  GetExecutionSpaceInstance().fence();
+  Kokkos::kokkos_free<ExecutionSpace::memory_space>(ptr);
 }
 
 void* Reallocate(void* ptr, std::size_t newSize)

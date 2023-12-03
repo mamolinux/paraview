@@ -32,7 +32,6 @@
 
 #include <memory>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSurfaceNets2D);
 
 //============================================================================
@@ -1383,4 +1382,3 @@ void vtkSurfaceNets2D::PrintSelf(ostream& os, vtkIndent indent)
 
   os << indent << "Data Caching: " << (this->DataCaching ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

@@ -8,7 +8,6 @@
 
 namespace RTW
 {
-VTK_ABI_NAMESPACE_BEGIN
     class Texture : public Object
     {
         friend class Renderer;
@@ -80,5 +79,4 @@ VTK_ABI_NAMESPACE_BEGIN
     private:
         VisRTX::Texture* texture = nullptr;
     };
-VTK_ABI_NAMESPACE_END
 }

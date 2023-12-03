@@ -41,7 +41,10 @@
 #define USE_COMPOSITELESS_PHOTO_PUT_BLOCK
 #include "vtkTk.h"
 
-VTK_ABI_NAMESPACE_BEGIN
+#ifndef VTK_PYTHON_BUILD
+#include "vtkTclUtil.h"
+#endif
+
 struct vtkTkRenderWidget
 {
   Tk_Window TkWin;    /* Tk window structure */
@@ -55,6 +58,5 @@ struct vtkTkRenderWidget
 #endif
 };
 
-VTK_ABI_NAMESPACE_END
 #endif
 // VTK-HeaderTest-Exclude: vtkTkRenderWidget.h

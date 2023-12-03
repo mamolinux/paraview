@@ -529,12 +529,12 @@ private:
       xOffset = static_cast<vtkm::Id>(_x);
     }
 
-    const bool isSupportedField = ScalarField.IsCellField() || ScalarField.IsPointField();
+    const bool isSupportedField = ScalarField.IsFieldCell() || ScalarField.IsFieldPoint();
     if (!isSupportedField)
     {
       throw vtkm::cont::ErrorBadValue("Field not associated with cell set or points");
     }
-    const bool isAssocPoints = ScalarField.IsPointField();
+    const bool isAssocPoints = ScalarField.IsFieldPoint();
 
     {
       vtkm::cont::Token token;

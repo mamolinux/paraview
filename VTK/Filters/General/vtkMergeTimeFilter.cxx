@@ -27,7 +27,6 @@
 
 #include <algorithm>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMergeTimeFilter);
 
 //------------------------------------------------------------------------------
@@ -247,12 +246,10 @@ int vtkMergeTimeFilter::RequestData(vtkInformation* vtkNotUsed(request),
     vtkDataObject* input = inInfo->Get(vtkDataObject::DATA_OBJECT());
     groupInputs->AddInputData(input);
   }
-  groupInputs->SetContainerAlgorithm(this);
   groupInputs->Update();
-  output->CompositeShallowCopy(groupInputs->GetOutput());
+  output->ShallowCopy(groupInputs->GetOutput());
 
   output->GetInformation()->Set(vtkDataObject::DATA_TIME_STEP(), this->RequestedTimeValue);
 
   return 1;
 }
-VTK_ABI_NAMESPACE_END

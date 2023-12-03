@@ -24,7 +24,6 @@
 #include "vtkRenderingUIModule.h" // For export macro
 #include "vtkWindows.h"           // For windows API
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKRENDERINGUI_EXPORT vtkWin32HardwareWindow : public vtkHardwareWindow
 {
 public:
@@ -81,5 +80,4 @@ private:
   void operator=(const vtkWin32HardwareWindow&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

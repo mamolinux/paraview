@@ -24,7 +24,6 @@
 #include "vtkPolygon.h"
 #include "vtkTriangleStrip.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkTriangleFilter);
 
 //-------------------------------------------------------------------------
@@ -51,7 +50,7 @@ int vtkTriangleFilter::RequestData(vtkInformation* vtkNotUsed(request),
   vtkCellArray* cells;
   vtkPoints* inPts = input->GetPoints();
 
-  bool abort = false;
+  int abort = 0;
   updateInterval = numCells / 100 + 1;
   outCD->CopyAllocate(inCD, numCells);
 
@@ -70,7 +69,7 @@ int vtkTriangleFilter::RequestData(vtkInformation* vtkNotUsed(request),
         if (!(cellNum % updateInterval)) // manage progress reports / early abort
         {
           this->UpdateProgress((float)cellNum / numCells);
-          abort = this->CheckAbort();
+          abort = this->GetAbortExecute();
         }
         if (npts > 1)
         {
@@ -108,7 +107,7 @@ int vtkTriangleFilter::RequestData(vtkInformation* vtkNotUsed(request),
         if (!(cellNum % updateInterval)) // manage progress reports / early abort
         {
           this->UpdateProgress((float)cellNum / numCells);
-          abort = this->CheckAbort();
+          abort = this->GetAbortExecute();
         }
         if (npts > 2)
         {
@@ -159,7 +158,7 @@ int vtkTriangleFilter::RequestData(vtkInformation* vtkNotUsed(request),
       if (!(cellNum % updateInterval)) // manage progress reports / early abort
       {
         this->UpdateProgress((float)cellNum / numCells);
-        abort = this->CheckAbort();
+        abort = this->GetAbortExecute();
       }
       if (npts == 0)
       {
@@ -212,7 +211,7 @@ int vtkTriangleFilter::RequestData(vtkInformation* vtkNotUsed(request),
       if (!(cellNum % updateInterval)) // manage progress reports / early abort
       {
         this->UpdateProgress((float)cellNum / numCells);
-        abort = this->CheckAbort();
+        abort = this->GetAbortExecute();
       }
       vtkTriangleStrip::DecomposeStrip(npts, pts, newPolys);
       for (i = 0; i < (npts - 2); i++)
@@ -241,4 +240,3 @@ void vtkTriangleFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Pass Verts: " << (this->PassVerts ? "On\n" : "Off\n");
   os << indent << "Pass Lines: " << (this->PassLines ? "On\n" : "Off\n");
 }
-VTK_ABI_NAMESPACE_END

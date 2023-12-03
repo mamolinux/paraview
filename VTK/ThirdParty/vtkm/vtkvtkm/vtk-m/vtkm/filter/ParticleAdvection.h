@@ -7,28 +7,41 @@
 //  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 //  PURPOSE.  See the above copyright notice for more information.
 //============================================================================
+
 #ifndef vtk_m_filter_ParticleAdvection_h
 #define vtk_m_filter_ParticleAdvection_h
 
-#include <vtkm/Deprecated.h>
-#include <vtkm/filter/flow/ParticleAdvection.h>
+#include <vtkm/Particle.h>
+#include <vtkm/filter/FilterParticleAdvection.h>
 
 namespace vtkm
 {
 namespace filter
 {
+/// \brief Advect particles in a vector field.
 
-VTKM_DEPRECATED(
-  1.8,
-  "Use vtkm/filter/flow/ParticleAdvection.h instead of vtkm/filter/ParticleAdvection.h")
-inline void ParticleAdvection_deprecated() {}
+/// Takes as input a vector field and seed locations and generates the
+/// end points for each seed through the vector field.
 
-inline void ParticleAdvection_deprecated_warning()
+template <typename ParticleType = vtkm::Particle>
+class ParticleAdvectionBase
+  : public vtkm::filter::FilterParticleAdvection<ParticleAdvectionBase<ParticleType>, ParticleType>
 {
-  ParticleAdvection_deprecated();
-}
+public:
+  VTKM_CONT ParticleAdvectionBase();
 
-}
-}
+  template <typename DerivedPolicy>
+  vtkm::cont::PartitionedDataSet PrepareForExecution(
+    const vtkm::cont::PartitionedDataSet& input,
+    const vtkm::filter::PolicyBase<DerivedPolicy>& policy);
+};
 
-#endif //vtk_m_filter_ParticleAdvection_h
+using ParticleAdvection = ParticleAdvectionBase<vtkm::Particle>;
+}
+} // namespace vtkm::filter
+
+#ifndef vtk_m_filter_ParticleAdvection_hxx
+#include <vtkm/filter/ParticleAdvection.hxx>
+#endif
+
+#endif // vtk_m_filter_ParticleAdvection_h

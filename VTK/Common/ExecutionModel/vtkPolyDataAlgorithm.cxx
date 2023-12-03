@@ -21,7 +21,6 @@
 #include "vtkPolyData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkPolyDataAlgorithm);
 
 //------------------------------------------------------------------------------
@@ -174,4 +173,3 @@ void vtkPolyDataAlgorithm::AddInputData(int index, vtkDataObject* input)
 {
   this->AddInputDataInternal(index, input);
 }
-VTK_ABI_NAMESPACE_END

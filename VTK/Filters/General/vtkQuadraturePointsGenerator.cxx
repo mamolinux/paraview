@@ -45,7 +45,6 @@
 using std::ostringstream;
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkQuadraturePointsGenerator);
 
 //------------------------------------------------------------------------------
@@ -101,8 +100,7 @@ struct GenerateWorker
 {
   template <typename OffsetArrayT>
   void operator()(OffsetArrayT* offsetArray, vtkDataArray* data, vtkUnstructuredGrid* usgIn,
-    vtkPolyData* pdOut, std::vector<vtkQuadratureSchemeDefinition*>& dict,
-    vtkQuadraturePointsGenerator* self)
+    vtkPolyData* pdOut, std::vector<vtkQuadratureSchemeDefinition*>& dict)
   {
     const auto offsets = vtk::DataArrayValueRange<1>(offsetArray);
 
@@ -114,10 +112,6 @@ struct GenerateWorker
 
     for (vtkIdType cellId = 0; cellId < numCells; cellId++)
     {
-      if (self->CheckAbort())
-      {
-        break;
-      }
       vtkIdType offset = static_cast<vtkIdType>(offsets[cellId]);
 
       if (offset != previous + 1)
@@ -211,9 +205,9 @@ int vtkQuadraturePointsGenerator::GenerateField(
   using Dispatcher = vtkArrayDispatch::DispatchByValueType<Integrals>;
 
   GenerateWorker worker;
-  if (!Dispatcher::Execute(offsets, worker, data, usgIn, pdOut, dict, this))
+  if (!Dispatcher::Execute(offsets, worker, data, usgIn, pdOut, dict))
   { // Fallback to slow path for other arrays:
-    worker(offsets, data, usgIn, pdOut, dict, this);
+    worker(offsets, data, usgIn, pdOut, dict);
   }
 
   return 1;
@@ -270,9 +264,9 @@ int vtkQuadraturePointsGenerator::Generate(
   // For all cells interpolate.
   using Dispatcher = vtkArrayDispatch::Dispatch;
   vtkQuadraturePointsUtilities::InterpolateWorker worker;
-  if (!Dispatcher::Execute(X, worker, usgIn, nCells, dict, qPts, this))
+  if (!Dispatcher::Execute(X, worker, usgIn, nCells, dict, qPts))
   { // fall back to slow path:
-    worker(X, usgIn, nCells, dict, qPts, this);
+    worker(X, usgIn, nCells, dict, qPts);
   }
 
   // Add the interpolated quadrature points to the output
@@ -304,10 +298,6 @@ int vtkQuadraturePointsGenerator::Generate(
   int nArrays = usgIn->GetFieldData()->GetNumberOfArrays();
   for (int i = 0; i < nArrays; ++i)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     vtkDataArray* array = usgIn->GetFieldData()->GetArray(i);
     if (array == nullptr)
       continue;
@@ -342,4 +332,3 @@ void vtkQuadraturePointsGenerator::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

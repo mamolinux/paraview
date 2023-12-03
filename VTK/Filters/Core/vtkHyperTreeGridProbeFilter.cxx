@@ -41,7 +41,6 @@
 #include <cmath>
 #include <numeric>
 #include <vector>
-VTK_ABI_NAMESPACE_BEGIN
 
 //------------------------------------------------------------------------------
 vtkStandardNewMacro(vtkHyperTreeGridProbeFilter);
@@ -147,8 +146,7 @@ int vtkHyperTreeGridProbeFilter::RequestUpdateExtent(vtkInformation* vtkNotUsed(
   vtkInformation* sourceInfo = inputVector[1]->GetInformationObject(0);
   vtkInformation* outInfo = outputVector->GetInformationObject(0);
 
-  // the updating of output transfers directly into input while the source is entirely updated
-  // always
+  // the updating of ouput transfers directly into input while the source is entirely updated always
   vtkDataObject* output = vtkDataObject::GetData(outInfo);
   if (output && (output->IsA("vtkUnstructuredGrid") || output->IsA("vtkPolyData")))
   {
@@ -518,4 +516,3 @@ vtkIdTypeArray* vtkHyperTreeGridProbeFilter::GetValidPoints()
 
   return this->ValidPoints;
 }
-VTK_ABI_NAMESPACE_END

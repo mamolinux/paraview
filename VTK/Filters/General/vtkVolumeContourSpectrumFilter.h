@@ -47,7 +47,6 @@
 #include "vtkDataObjectAlgorithm.h"
 #include "vtkFiltersGeneralModule.h" // For export macro
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkReebGraph;
 class vtkTable;
 
@@ -105,5 +104,4 @@ private:
   void operator=(const vtkVolumeContourSpectrumFilter&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

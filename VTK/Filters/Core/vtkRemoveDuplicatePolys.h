@@ -31,7 +31,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPolyDataAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkRemoveDuplicatePolys : public vtkPolyDataAlgorithm
 {
 public:
@@ -51,5 +50,4 @@ private:
   void operator=(const vtkRemoveDuplicatePolys&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

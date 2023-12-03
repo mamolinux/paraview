@@ -23,10 +23,10 @@ PURPOSE.  See the above copyright Nonice for more information.
 
 #include <cassert>
 
-#include "vtkHyperTreeGridNonOrientedVonNeumannSuperCursorData.inl"
-
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkHyperTreeGridNonOrientedVonNeumannSuperCursor);
+
+// NOLINTNEXTLINE(bugprone-suspicious-include)
+#include "vtkHyperTreeGridNonOrientedVonNeumannSuperCursorData.cxx"
 
 //------------------------------------------------------------------------------
 void vtkHyperTreeGridNonOrientedVonNeumannSuperCursor::Initialize(
@@ -313,4 +313,3 @@ vtkHyperTreeGridNonOrientedVonNeumannSuperCursor::
   ~vtkHyperTreeGridNonOrientedVonNeumannSuperCursor() = default;
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_END

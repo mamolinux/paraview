@@ -53,14 +53,11 @@
 #include <cassert>
 #include <set>
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkCellArray;
 class vtkDataSet;
-VTK_ABI_NAMESPACE_END
 
 namespace vtkIOSSUtilities
 {
-VTK_ABI_NAMESPACE_BEGIN
 
 enum DatabaseFormatType
 {
@@ -293,9 +290,7 @@ DatabaseFormatType GetFormat(const Ioss::GroupingEntity* entity);
  */
 std::vector<Ioss::StructuredBlock*> GetMatchingStructuredBlocks(
   Ioss::Region* region, const std::string& blockname);
-
-VTK_ABI_NAMESPACE_END
-}
+};
 
 #endif
 // VTK-HeaderTest-Exclude: vtkIOSSUtilities.h

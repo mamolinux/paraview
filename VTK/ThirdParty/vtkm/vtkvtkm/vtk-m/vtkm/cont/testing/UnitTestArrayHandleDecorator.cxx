@@ -21,9 +21,7 @@
 
 #include <vtkm/cont/testing/Testing.h>
 
-// not anonymous because nvcc sometimes complains about "unused" methods (that
-// are definitely being used)
-namespace ut_decorator
+namespace
 {
 
 struct DecoratorTests
@@ -646,9 +644,9 @@ void TestArrayHandleDecorator()
   ResizeTest();
 }
 
-} // namespace ut_decorator
+} // anonymous namespace
 
 int UnitTestArrayHandleDecorator(int argc, char* argv[])
 {
-  return vtkm::cont::testing::Testing::Run(ut_decorator::TestArrayHandleDecorator, argc, argv);
+  return vtkm::cont::testing::Testing::Run(TestArrayHandleDecorator, argc, argv);
 }

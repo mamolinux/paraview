@@ -8,7 +8,6 @@
 #include "vtkIOMySQLModule.h" // For export macro
 #include <mysql.h>            // needed for MYSQL typedefs
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKIOMYSQL_EXPORT vtkMySQLDatabasePrivate
 {
 public:
@@ -22,6 +21,5 @@ public:
   MYSQL* Connection;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif // vtkMySQLDatabasePrivate_h
 // VTK-HeaderTest-Exclude: vtkMySQLDatabasePrivate.h

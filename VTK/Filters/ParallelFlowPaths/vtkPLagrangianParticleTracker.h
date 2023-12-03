@@ -43,7 +43,6 @@
 
 #include <map> // for std::map
 
-VTK_ABI_NAMESPACE_BEGIN
 class ParticleFeedManager;
 class ParticleIdManager;
 class ParticleStreamManager;
@@ -74,7 +73,7 @@ protected:
    * Worker flag working : the worker has at least one particle in it's queue and
       is currently integrating it.
    * Worker flag empty : the worker has no more particle in it's queue and is
-       actively waiting for more particle to integrate from other ranks.
+       activelly waiting for more particle to integrate from other ranks.
    * Worker flag finished : the worker has received a master empty flag and after
        checking one last time, still doesn't have any particle to integrate. It is
        now just waiting for master to send the master finished flag.
@@ -138,5 +137,4 @@ private:
   vtkPLagrangianParticleTracker(const vtkPLagrangianParticleTracker&) = delete;
   void operator=(const vtkPLagrangianParticleTracker&) = delete;
 };
-VTK_ABI_NAMESPACE_END
 #endif

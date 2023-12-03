@@ -30,7 +30,6 @@
 #include "vtkPointData.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkGenericProbeFilter);
 
 //------------------------------------------------------------------------------
@@ -168,7 +167,7 @@ int vtkGenericProbeFilter::RequestData(vtkInformation* vtkNotUsed(request),
   cout << "tol2=" << tol2 << endl;
   // Loop over all input points, interpolating source data
   //
-  bool abort = false;
+  int abort = 0;
 
   // Need to use source to create a cellIt since this class is virtual
   vtkGenericCellIterator* cellIt = source->NewCellIterator();
@@ -179,7 +178,7 @@ int vtkGenericProbeFilter::RequestData(vtkInformation* vtkNotUsed(request),
     if (!(ptId % progressInterval))
     {
       this->UpdateProgress(static_cast<double>(ptId) / numPts);
-      abort = CheckAbort();
+      abort = GetAbortExecute();
     }
 
     // Get the xyz coordinate of the point in the input dataset
@@ -254,4 +253,3 @@ int vtkGenericProbeFilter::FillInputPortInformation(int port, vtkInformation* in
   }
   return 1;
 }
-VTK_ABI_NAMESPACE_END

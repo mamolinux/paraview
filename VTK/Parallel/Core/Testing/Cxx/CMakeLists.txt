@@ -1,7 +1,6 @@
 vtk_add_test_cxx(vtkParallelCoreCxxTests tests
   NO_DATA NO_VALID NO_OUTPUT
   TestFieldDataSerialization.cxx
-  TestThreadedCallbackQueue.cxx
   TestThreadedTaskQueue.cxx
   )
 vtk_test_cxx_executable(vtkParallelCoreCxxTests tests)

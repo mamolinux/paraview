@@ -14,4 +14,10 @@ project(ParticleAdvection CXX)
 find_package(VTKm REQUIRED QUIET)
 
 add_executable(Particle_Advection ParticleAdvection.cxx)
-target_link_libraries(Particle_Advection PRIVATE vtkm_filter_flow vtkm_io)
+target_link_libraries(Particle_Advection PRIVATE vtkm_filter vtkm_io)
+vtkm_add_target_information(Particle_Advection
+                            DROP_UNUSED_SYMBOLS MODIFY_CUDA_FLAGS
+                            DEVICE_SOURCES ParticleAdvection.cxx)
+if(TARGET vtkm::tbb)
+  target_compile_definitions(Particle_Advection PRIVATE BUILDING_TBB_VERSION)
+endif()

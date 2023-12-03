@@ -42,7 +42,6 @@
 
 #include <cmath>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkSynchronizedTemplatesCutter3D);
 vtkCxxSetObjectMacro(vtkSynchronizedTemplatesCutter3D, CutFunction, vtkImplicitFunction);
 
@@ -160,7 +159,6 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D* self, int* exExt, vtkImageDa
   ptr += self->GetArrayComponent();
   vtkPolygonBuilder polyBuilder;
   vtkSmartPointer<vtkIdListCollection> polys = vtkSmartPointer<vtkIdListCollection>::New();
-  bool abort = false;
 
   vtkSynchronizedTemplatesCutter3DInitializeOutput(
     exExt, self->GetOutputPointsPrecision(), data, output);
@@ -228,7 +226,7 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D* self, int* exExt, vtkImageDa
   T* scalars2 = scalars + xdim * ydim;
 
   // for each contour
-  for (vidx = 0; vidx < numContours && !abort; vidx++)
+  for (vidx = 0; vidx < numContours; vidx++)
   {
     value = values[vidx];
     inPtrZ = ptr;
@@ -256,11 +254,6 @@ void ContourImage(vtkSynchronizedTemplatesCutter3D* self, int* exExt, vtkImageDa
     {
       self->UpdateProgress(
         (double)vidx / numContours + (k - zMin) / ((zMax - zMin + 1.0) * numContours));
-      if (self->CheckAbort())
-      {
-        abort = true;
-        break;
-      }
       inPtrY = inPtrZ;
 
       // for each slice compute the scalars
@@ -591,4 +584,3 @@ void vtkSynchronizedTemplatesCutter3D::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Cut Function: " << this->CutFunction << "\n";
   os << indent << "Precision of the output points: " << this->OutputPointsPrecision << "\n";
 }
-VTK_ABI_NAMESPACE_END

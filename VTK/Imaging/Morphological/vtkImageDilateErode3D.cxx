@@ -22,7 +22,6 @@
 
 #include <algorithm>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageDilateErode3D);
 
 //------------------------------------------------------------------------------
@@ -300,4 +299,3 @@ int vtkImageDilateErode3D::RequestData(
   this->Ellipse->Update();
   return this->Superclass::RequestData(request, inputVector, outputVector);
 }
-VTK_ABI_NAMESPACE_END

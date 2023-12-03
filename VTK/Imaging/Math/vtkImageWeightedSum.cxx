@@ -24,7 +24,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageWeightedSum);
 
 vtkCxxSetObjectMacro(vtkImageWeightedSum, Weights, vtkDoubleArray);
@@ -259,4 +258,3 @@ void vtkImageWeightedSum::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "Weights: " << this->Weights << "\n";
   this->Weights->PrintSelf(os, indent.GetNextIndent());
 }
-VTK_ABI_NAMESPACE_END

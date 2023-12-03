@@ -17,13 +17,10 @@
 #include <vtkm/cont/Algorithm.h>
 #include <vtkm/cont/ArrayHandle.h>
 #include <vtkm/cont/ArrayHandleIndex.h>
-#include <vtkm/cont/ArrayHandleTransform.h>
 #include <vtkm/cont/CellSetPermutation.h>
 #include <vtkm/cont/Field.h>
 #include <vtkm/cont/UncertainCellSet.h>
 #include <vtkm/cont/UnknownCellSet.h>
-
-#include <vtkm/UnaryPredicates.h>
 
 namespace vtkm
 {
@@ -33,6 +30,12 @@ namespace worklet
 class Threshold
 {
 public:
+  enum class FieldType
+  {
+    Point,
+    Cell
+  };
+
   template <typename UnaryPredicate>
   class ThresholdByPointField : public vtkm::worklet::WorkletVisitCellsWithPoints
   {
@@ -44,186 +47,165 @@ public:
     VTKM_CONT
     ThresholdByPointField()
       : Predicate()
-      , AllPointsMustPass()
+      , ReturnAllInRange()
     {
     }
 
     VTKM_CONT
-    explicit ThresholdByPointField(const UnaryPredicate& predicate, bool allPointsMustPass)
+    explicit ThresholdByPointField(const UnaryPredicate& predicate, const bool& returnAllInRange)
       : Predicate(predicate)
-      , AllPointsMustPass(allPointsMustPass)
+      , ReturnAllInRange(returnAllInRange)
     {
     }
 
     template <typename ScalarsVecType>
     VTKM_EXEC bool operator()(const ScalarsVecType& scalars, vtkm::Id count) const
     {
-      bool pass = this->AllPointsMustPass ? true : false;
+      bool pass;
+      if (this->ReturnAllInRange)
+        pass = true;
+      else
+        pass = false;
+
       for (vtkm::IdComponent i = 0; i < count; ++i)
       {
-        if (this->AllPointsMustPass)
-        {
+        //Only pass a cell if it meets the validity requirement
+        //"all in range" or "part on range"
+        if (this->ReturnAllInRange)
           pass &= this->Predicate(scalars[i]);
-        }
         else
-        {
           pass |= this->Predicate(scalars[i]);
-        }
       }
-
       return pass;
     }
 
   private:
     UnaryPredicate Predicate;
-    bool AllPointsMustPass;
+    bool ReturnAllInRange;
   };
 
-  template <typename Operator>
-  class CombinePassFlagsWorklet : public vtkm::worklet::WorkletMapField
+  struct ThresholdCopy : public vtkm::worklet::WorkletMapField
   {
-  public:
-    using ControlSignature = void(FieldInOut, FieldIn);
-    using ExecitionSignature = void(_1, _2);
+    using ControlSignature = void(FieldIn, FieldOut, WholeArrayIn);
 
-    VTKM_CONT
-    explicit CombinePassFlagsWorklet(const Operator& combine)
-      : Combine(combine)
+    template <typename ScalarType, typename WholeFieldIn>
+    VTKM_EXEC void operator()(vtkm::Id& index,
+                              ScalarType& output,
+                              const WholeFieldIn& inputField) const
     {
+      output = inputField.Get(index);
     }
-
-    VTKM_EXEC void operator()(bool& combined, bool incoming) const
-    {
-      combined = this->Combine(combined, incoming);
-    }
-
-  private:
-    Operator Combine;
   };
 
-  template <typename Operator>
-  void CombinePassFlags(const vtkm::cont::ArrayHandle<bool>& passFlagsIn, const Operator& combine)
-  {
-    if (this->PassFlags.GetNumberOfValues() == 0) // Is initialization needed?
-    {
-      this->PassFlags = passFlagsIn;
-    }
-    else
-    {
-      DispatcherMapField<CombinePassFlagsWorklet<Operator>> dispatcher(
-        CombinePassFlagsWorklet<Operator>{ combine });
-      dispatcher.Invoke(this->PassFlags, passFlagsIn);
-    }
-    this->PassFlagsModified = true;
-  }
 
-  // special no-op combine operator for combining `PassFlags` results of incremental runs
-  struct NoOp
+  template <typename CellSetType, typename ValueType, typename StorageType, typename UnaryPredicate>
+  vtkm::cont::CellSetPermutation<CellSetType> Run(
+    const CellSetType& cellSet,
+    const vtkm::cont::ArrayHandle<ValueType, StorageType>& field,
+    const vtkm::cont::Field::Association fieldType,
+    const UnaryPredicate& predicate,
+    const bool returnAllInRange = false)
   {
-  };
-
-  void CombinePassFlags(const vtkm::cont::ArrayHandle<bool>& passFlagsIn, NoOp)
-  {
-    this->PassFlags = passFlagsIn;
-    this->PassFlagsModified = true;
-  }
-
-  /// Incrementally run the worklet on the given parameters. Each run should get the
-  /// same `cellSet`. An array of pass/fail flags is maintained internally. The `passFlagsCombine`
-  /// operator is used to combine the current result to the incremental results. Finally, use
-  /// `GenerateResultCellSet` to get the thresholded cellset.
-  template <typename ValueType,
-            typename StorageType,
-            typename UnaryPredicate,
-            typename PassFlagsCombineOp>
-  void RunIncremental(const vtkm::cont::UnknownCellSet& cellSet,
-                      const vtkm::cont::ArrayHandle<ValueType, StorageType>& field,
-                      vtkm::cont::Field::Association fieldType,
-                      const UnaryPredicate& predicate,
-                      bool allPointsMustPass, // only considered when field association is `Points`
-                      const PassFlagsCombineOp& passFlagsCombineOp)
-  {
-    vtkm::cont::ArrayHandle<bool> passFlags;
+    using OutputType = vtkm::cont::CellSetPermutation<CellSetType>;
 
     switch (fieldType)
     {
       case vtkm::cont::Field::Association::Points:
       {
         using ThresholdWorklet = ThresholdByPointField<UnaryPredicate>;
+        vtkm::cont::ArrayHandle<bool> passFlags;
 
-        ThresholdWorklet worklet(predicate, allPointsMustPass);
+        ThresholdWorklet worklet(predicate, returnAllInRange);
         DispatcherMapTopology<ThresholdWorklet> dispatcher(worklet);
         dispatcher.Invoke(cellSet, field, passFlags);
+
+        vtkm::cont::Algorithm::CopyIf(vtkm::cont::ArrayHandleIndex(passFlags.GetNumberOfValues()),
+                                      passFlags,
+                                      this->ValidCellIds);
+
         break;
       }
       case vtkm::cont::Field::Association::Cells:
       {
-        vtkm::cont::Algorithm::Copy(vtkm::cont::make_ArrayHandleTransform(field, predicate),
-                                    passFlags);
+        vtkm::cont::Algorithm::CopyIf(vtkm::cont::ArrayHandleIndex(field.GetNumberOfValues()),
+                                      field,
+                                      this->ValidCellIds,
+                                      predicate);
         break;
       }
+
       default:
         throw vtkm::cont::ErrorBadValue("Expecting point or cell field.");
     }
 
-    this->CombinePassFlags(passFlags, passFlagsCombineOp);
+    return OutputType(this->ValidCellIds, cellSet);
   }
 
-  vtkm::cont::ArrayHandle<vtkm::Id> GetValidCellIds() const
+  template <typename FieldArrayType, typename UnaryPredicate>
+  struct CallWorklet
   {
-    if (this->PassFlagsModified)
+    vtkm::cont::UnknownCellSet& Output;
+    vtkm::worklet::Threshold& Worklet;
+    const FieldArrayType& Field;
+    const vtkm::cont::Field::Association FieldType;
+    const UnaryPredicate& Predicate;
+    const bool ReturnAllInRange;
+
+    CallWorklet(vtkm::cont::UnknownCellSet& output,
+                vtkm::worklet::Threshold& worklet,
+                const FieldArrayType& field,
+                const vtkm::cont::Field::Association fieldType,
+                const UnaryPredicate& predicate,
+                const bool returnAllInRange)
+      : Output(output)
+      , Worklet(worklet)
+      , Field(field)
+      , FieldType(fieldType)
+      , Predicate(predicate)
+      , ReturnAllInRange(returnAllInRange)
     {
-      vtkm::cont::Algorithm::CopyIf(
-        vtkm::cont::ArrayHandleIndex(this->PassFlags.GetNumberOfValues()),
-        this->PassFlags,
-        this->ValidCellIds);
-      this->PassFlagsModified = false;
     }
-    return this->ValidCellIds;
-  }
 
-  vtkm::cont::UnknownCellSet GenerateResultCellSet(const vtkm::cont::UnknownCellSet& cellSet)
+    template <typename CellSetType>
+    void operator()(const CellSetType& cellSet) const
+    {
+      // Copy output to an explicit grid so that other units can guess what this is.
+      this->Output = vtkm::worklet::CellDeepCopy::Run(this->Worklet.Run(
+        cellSet, this->Field, this->FieldType, this->Predicate, this->ReturnAllInRange));
+    }
+  };
+
+  template <typename CellSetList, typename ValueType, typename StorageType, typename UnaryPredicate>
+  vtkm::cont::UnknownCellSet Run(const vtkm::cont::UncertainCellSet<CellSetList>& cellSet,
+                                 const vtkm::cont::ArrayHandle<ValueType, StorageType>& field,
+                                 const vtkm::cont::Field::Association fieldType,
+                                 const UnaryPredicate& predicate,
+                                 const bool returnAllInRange = false)
   {
-    vtkm::cont::UnknownCellSet output;
+    using Worker = CallWorklet<vtkm::cont::ArrayHandle<ValueType, StorageType>, UnaryPredicate>;
 
-    CastAndCall(cellSet, [&](auto concrete) {
-      output = vtkm::worklet::CellDeepCopy::Run(
-        vtkm::cont::make_CellSetPermutation(this->GetValidCellIds(), concrete));
-    });
+    vtkm::cont::UnknownCellSet output;
+    Worker worker(output, *this, field, fieldType, predicate, returnAllInRange);
+    cellSet.CastAndCall(worker);
 
     return output;
   }
 
-  // Invert the results stored in this worklet's state
-  void InvertResults()
+  template <typename ValueType, typename StorageTag>
+  vtkm::cont::ArrayHandle<ValueType> ProcessCellField(
+    const vtkm::cont::ArrayHandle<ValueType, StorageTag>& in) const
   {
-    vtkm::cont::Algorithm::Copy(
-      vtkm::cont::make_ArrayHandleTransform(this->PassFlags, vtkm::LogicalNot{}), this->PassFlags);
-    this->PassFlagsModified = true;
+    vtkm::cont::ArrayHandle<ValueType> result;
+    DispatcherMapField<ThresholdCopy> dispatcher;
+    dispatcher.Invoke(this->ValidCellIds, result, in);
+
+    return result;
   }
 
-  template <typename ValueType, typename StorageType, typename UnaryPredicate>
-  vtkm::cont::UnknownCellSet Run(
-    const vtkm::cont::UnknownCellSet& cellSet,
-    const vtkm::cont::ArrayHandle<ValueType, StorageType>& field,
-    vtkm::cont::Field::Association fieldType,
-    const UnaryPredicate& predicate,
-    bool allPointsMustPass = false, // only considered when field association is `Points`
-    bool invert = false)
-  {
-    this->RunIncremental(cellSet, field, fieldType, predicate, allPointsMustPass, NoOp{});
-    if (invert)
-    {
-      this->InvertResults();
-    }
-    return this->GenerateResultCellSet(cellSet);
-  }
+  vtkm::cont::ArrayHandle<vtkm::Id> GetValidCellIds() const { return this->ValidCellIds; }
 
 private:
-  vtkm::cont::ArrayHandle<bool> PassFlags;
-
-  mutable bool PassFlagsModified = true;
-  mutable vtkm::cont::ArrayHandle<vtkm::Id> ValidCellIds;
+  vtkm::cont::ArrayHandle<vtkm::Id> ValidCellIds;
 };
 }
 } // namespace vtkm::worklet

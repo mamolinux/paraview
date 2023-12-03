@@ -64,7 +64,6 @@ constexpr double BOUNDING_BOX_INFLATION_RATIO = 0.01;
 
 namespace detail
 {
-VTK_ABI_NAMESPACE_BEGIN
 vtkBoundingBox GetBounds(vtkDataObject* dobj, diy::mpi::communicator& comm)
 {
   auto lbounds = vtkDIYUtilities::GetLocalBounds(dobj);
@@ -241,10 +240,8 @@ void SetPartitionCount(vtkPartitionedDataSet* pdc, unsigned int target)
   pdc->SetNumberOfPartitions(target);
 }
 
-VTK_ABI_NAMESPACE_END
 }
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkRedistributeDataSetFilter);
 vtkCxxSetObjectMacro(vtkRedistributeDataSetFilter, Controller, vtkMultiProcessController);
 //------------------------------------------------------------------------------
@@ -499,30 +496,25 @@ int vtkRedistributeDataSetFilter::RequestData(
   // ******************************************************
   // Now, package the result into the output.
   // ******************************************************
-  vtkPartitionedDataSetCollection* outputPDSC =
-    vtkPartitionedDataSetCollection::SafeDownCast(outputDO);
-  vtkPartitionedDataSet* outputPDS = vtkPartitionedDataSet::SafeDownCast(outputDO);
-  vtkMultiBlockDataSet* outputMB = vtkMultiBlockDataSet::SafeDownCast(outputDO);
-
-  if (outputPDSC)
+  if (vtkPartitionedDataSetCollection::SafeDownCast(outputDO))
   {
-    outputPDSC->CompositeShallowCopy(result);
+    outputDO->ShallowCopy(result);
   }
-  else if (outputPDS)
+  else if (vtkPartitionedDataSet::SafeDownCast(outputDO))
   {
     assert(result->GetNumberOfPartitionedDataSets() <= 1);
     if (result->GetNumberOfPartitionedDataSets() == 1)
     {
-      outputPDS->CompositeShallowCopy(result->GetPartitionedDataSet(0));
+      outputDO->ShallowCopy(result->GetPartitionedDataSet(0));
     }
   }
-  else if (outputMB)
+  else if (vtkMultiBlockDataSet::SafeDownCast(outputDO))
   {
     // convert result (vtkPartitionedDataSetCollection) to vtkMultiBlockDataSet.
     if (auto mbresult = vtkDataAssemblyUtilities::GenerateCompositeDataSetFromHierarchy(
           result, result->GetDataAssembly()))
     {
-      outputMB->CompositeShallowCopy(mbresult);
+      outputDO->ShallowCopy(mbresult);
     }
     else
     {
@@ -739,7 +731,7 @@ bool vtkRedistributeDataSetFilter::Redistribute(vtkPartitionedDataSet* inputPDS,
       if (this->GenerateGlobalCellIds)
       {
         auto result = this->AssignGlobalCellIds(outputPDS, mb_offset);
-        outputPDS->CompositeShallowCopy(result);
+        outputPDS->ShallowCopy(result);
       }
       break;
 
@@ -789,7 +781,7 @@ bool vtkRedistributeDataSetFilter::RedistributeDataSet(
 
   auto pieces = vtkDIYKdTreeUtilities::Exchange(parts, this->GetController(), this->Assigner);
   assert(pieces->GetNumberOfPartitions() == parts->GetNumberOfPartitions());
-  outputPDS->CompositeShallowCopy(pieces);
+  outputPDS->ShallowCopy(pieces);
   return true;
 }
 
@@ -911,7 +903,6 @@ vtkSmartPointer<vtkPartitionedDataSet> vtkRedistributeDataSetFilter::SplitDataSe
 
   vtkNew<vtkExtractCells> extractor;
   extractor->SetInputDataObject(clone);
-  extractor->SetOutputPointsPrecision(vtkAlgorithm::DOUBLE_PRECISION);
 
   for (size_t region_idx = 0; region_idx < region_cell_ids.size(); ++region_idx)
   {
@@ -1145,4 +1136,3 @@ void vtkRedistributeDataSetFilter::PrintSelf(ostream& os, vtkIndent indent)
   os << indent << "EnableDebugging: " << this->EnableDebugging << endl;
   os << indent << "LoadBalanceAcrossAllBlocks: " << this->LoadBalanceAcrossAllBlocks << endl;
 }
-VTK_ABI_NAMESPACE_END

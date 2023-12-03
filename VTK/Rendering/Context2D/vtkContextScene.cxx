@@ -39,7 +39,6 @@
 
 //------------------------------------------------------------------------------
 // Minimal storage class for STL containers etc.
-VTK_ABI_NAMESPACE_BEGIN
 class vtkContextScene::Private
 {
 public:
@@ -648,7 +647,7 @@ inline bool vtkContextScene::ProcessItem(
   vtkContextMouseEvent itemEvent = event;
   itemEvent.SetPos(cur->MapFromScene(event.GetPos()));
   itemEvent.SetLastPos(cur->MapFromScene(event.GetLastPos()));
-  while (cur && !(cur->*eventPtr)(itemEvent))
+  while (cur && !(cur->GetInteractive() && (cur->*eventPtr)(itemEvent)))
   {
     cur = cur->GetParent();
     if (cur)
@@ -678,4 +677,3 @@ void vtkContextScene::PrintSelf(ostream& os, vtkIndent indent)
   // Print out the chart's geometry if it has been set
   os << indent << "Widthxheight: " << this->Geometry[0] << "\t" << this->Geometry[1] << endl;
 }
-VTK_ABI_NAMESPACE_END

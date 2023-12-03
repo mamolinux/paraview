@@ -152,7 +152,7 @@ int TestPDBBallAndStickShadowsDOFSSAA(int argc, char* argv[])
 
   vtkOpenGLRenderer* glrenderer = vtkOpenGLRenderer::SafeDownCast(ren);
 
-  // finally add the DOF pass
+  // finally add the DOF passs
   vtkNew<vtkDepthOfFieldPass> dofp;
   // dofp->AutomaticFocalDistanceOff();
   dofp->SetDelegatePass(cameraP);

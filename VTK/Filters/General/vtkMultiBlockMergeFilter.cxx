@@ -22,7 +22,6 @@
 #include "vtkObjectFactory.h"
 #include "vtkStreamingDemandDrivenPipeline.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkMultiBlockMergeFilter);
 //------------------------------------------------------------------------------
 vtkMultiBlockMergeFilter::vtkMultiBlockMergeFilter() = default;
@@ -53,10 +52,6 @@ int vtkMultiBlockMergeFilter::RequestData(vtkInformation* vtkNotUsed(request),
   int first = 1;
   for (int idx = 0; idx < numInputs; ++idx)
   {
-    if (this->CheckAbort())
-    {
-      break;
-    }
     vtkMultiBlockDataSet* input = nullptr;
     vtkInformation* inInfo = inputVector[0]->GetInformationObject(idx);
     if (inInfo)
@@ -69,7 +64,7 @@ int vtkMultiBlockMergeFilter::RequestData(vtkInformation* vtkNotUsed(request),
       {
         // shallow copy first input to output to start off with
         // cerr << "Copy first input" << endl;
-        output->CompositeShallowCopy(vtkMultiBlockDataSet::SafeDownCast(input));
+        output->ShallowCopy(vtkMultiBlockDataSet::SafeDownCast(input));
         first = 0;
       }
       else
@@ -208,4 +203,3 @@ void vtkMultiBlockMergeFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END

@@ -22,7 +22,7 @@ namespace field_conversion
 vtkm::cont::DataSet CellAverage::DoExecute(const vtkm::cont::DataSet& input)
 {
   const auto& field = GetFieldFromDataSet(input);
-  if (!field.IsPointField())
+  if (!field.IsFieldPoint())
   {
     throw vtkm::cont::ErrorFilterExecution("Point field expected.");
   }

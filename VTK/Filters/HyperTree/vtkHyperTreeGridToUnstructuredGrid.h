@@ -43,7 +43,6 @@
 #include "vtkFiltersHyperTreeModule.h" // For export macro
 #include "vtkHyperTreeGridAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class vtkBitArray;
 class vtkCellArray;
 class vtkHyperTreeGrid;
@@ -118,5 +117,4 @@ private:
   void operator=(const vtkHyperTreeGridToUnstructuredGrid&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif /* vtkHyperTreeGridToUnstructuredGrid_h */

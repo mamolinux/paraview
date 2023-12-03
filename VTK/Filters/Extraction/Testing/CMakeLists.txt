@@ -2,9 +2,7 @@ vtk_module_test_data(
   Data/cad_cubes.vtp
   Data/can.ex2)
 
-if (NOT vtk_testing_cxx_disabled)
-  add_subdirectory(Cxx)
-endif ()
+add_subdirectory(Cxx)
 
 if (VTK_WRAP_PYTHON)
   vtk_module_test_data(

@@ -31,7 +31,6 @@
 #include "vtkFiltersCoreModule.h" // For export macro
 #include "vtkPartitionedDataSetCollectionAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSCORE_EXPORT vtkConvertToPartitionedDataSetCollection
   : public vtkPartitionedDataSetCollectionAlgorithm
 {
@@ -53,5 +52,4 @@ private:
   void operator=(const vtkConvertToPartitionedDataSetCollection&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

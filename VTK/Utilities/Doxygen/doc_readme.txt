@@ -134,7 +134,7 @@ Meaning that:
 
     Use --help to display the default value associated to --to.
 
-    Note that you might restrict the conversion to a set of particular
+    Note that you might restrict the conversion to a set of particuliar
     directories or files if you want to document a specific VTK part only:
     just add these parts as parameters. Example:
 

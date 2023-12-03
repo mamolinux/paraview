@@ -25,7 +25,6 @@
 #include "vtkFiltersModelingModule.h" // For export macro
 #include "vtkUnstructuredGridAlgorithm.h"
 
-VTK_ABI_NAMESPACE_BEGIN
 class VTKFILTERSMODELING_EXPORT vtkSubdivideTetra : public vtkUnstructuredGridAlgorithm
 {
 public:
@@ -44,5 +43,4 @@ private:
   void operator=(const vtkSubdivideTetra&) = delete;
 };
 
-VTK_ABI_NAMESPACE_END
 #endif

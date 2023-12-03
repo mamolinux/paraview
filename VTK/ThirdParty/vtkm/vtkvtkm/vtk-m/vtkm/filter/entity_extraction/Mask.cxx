@@ -13,16 +13,36 @@
 
 namespace
 {
+struct CallWorklet
+{
+  vtkm::Id Stride;
+  vtkm::cont::UnknownCellSet& Output;
+  vtkm::worklet::Mask& Worklet;
+
+  CallWorklet(vtkm::Id stride, vtkm::cont::UnknownCellSet& output, vtkm::worklet::Mask& worklet)
+    : Stride(stride)
+    , Output(output)
+    , Worklet(worklet)
+  {
+  }
+
+  template <typename CellSetType>
+  void operator()(const CellSetType& cells) const
+  {
+    this->Output = this->Worklet.Run(cells, this->Stride);
+  }
+};
+
 VTKM_CONT bool DoMapField(vtkm::cont::DataSet& result,
                           const vtkm::cont::Field& field,
                           const vtkm::worklet::Mask& worklet)
 {
-  if (field.IsPointField() || field.IsWholeDataSetField())
+  if (field.IsFieldPoint() || field.IsFieldGlobal())
   {
     result.AddField(field); // pass through
     return true;
   }
-  else if (field.IsCellField())
+  else if (field.IsFieldCell())
   {
     return vtkm::filter::MapFieldPermutation(field, worklet.GetValidCellIds(), result);
   }
@@ -46,8 +66,8 @@ VTKM_CONT vtkm::cont::DataSet Mask::DoExecute(const vtkm::cont::DataSet& input)
   vtkm::cont::UnknownCellSet cellOut;
   vtkm::worklet::Mask worklet;
 
-  cells.CastAndCallForTypes<VTKM_DEFAULT_CELL_SET_LIST>(
-    [&](const auto& concrete) { cellOut = worklet.Run(concrete, this->Stride); });
+  CallWorklet workletCaller(this->Stride, cellOut, worklet);
+  cells.CastAndCallForTypes<VTKM_DEFAULT_CELL_SET_LIST>(workletCaller);
 
   // create the output dataset
   auto mapper = [&](auto& result, const auto& f) { DoMapField(result, f, worklet); };

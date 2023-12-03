@@ -25,7 +25,6 @@
 #include <cmath>
 #include <sstream>
 
-VTK_ABI_NAMESPACE_BEGIN
 vtkStandardNewMacro(vtkImageGradient);
 
 //------------------------------------------------------------------------------
@@ -124,7 +123,7 @@ int vtkImageGradient::RequestUpdateExtent(
     }
   }
 
-  // Store the update extent needed from the input.
+  // Store the update extent needed from the intput.
   inInfo->Set(vtkStreamingDemandDrivenPipeline::UPDATE_EXTENT(), inUExt, 6);
 
   return 1;
@@ -335,4 +334,3 @@ void vtkImageGradient::ThreadedRequestData(vtkInformation*, vtkInformationVector
       return;
   }
 }
-VTK_ABI_NAMESPACE_END

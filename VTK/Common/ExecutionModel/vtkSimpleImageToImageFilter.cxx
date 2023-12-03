@@ -21,7 +21,6 @@
 #include "vtkStreamingDemandDrivenPipeline.h"
 
 //------------------------------------------------------------------------------
-VTK_ABI_NAMESPACE_BEGIN
 vtkSimpleImageToImageFilter::vtkSimpleImageToImageFilter() = default;
 
 //------------------------------------------------------------------------------
@@ -73,4 +72,3 @@ void vtkSimpleImageToImageFilter::PrintSelf(ostream& os, vtkIndent indent)
 {
   this->Superclass::PrintSelf(os, indent);
 }
-VTK_ABI_NAMESPACE_END
