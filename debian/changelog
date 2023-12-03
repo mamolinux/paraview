@@ -5,6 +5,8 @@ paraview (5.11.0+dfsg-3) UNRELEASED; urgency=medium
     - 64-bit architectures only
     - Build-Depends: libadios2-mpi-c++11-dev
     - point the cmake search path at the mpi variant of Adios2
+  * Enable GmshIO plugin for reading gmsh files. Closes: #1054159.
+    - Build-Depends: libgmsh-dev
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 03 Dec 2023 13:42:42 +0100
 
