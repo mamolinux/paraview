@@ -8,3 +8,8 @@ paraview source: dep5-copyright-license-name-not-unique *
 
 #There is a paragraph, don't know why linitian complains
 paraview source: missing-license-paragraph-in-dep5-copyright *
+
+# The problematic source with the JSON licence would be
+# bin/jsonchecker/, but it has already been removed
+# from vtkfides source.
+paraview source: license-problem-json-evil [VTK/ThirdParty/fides/vtkfides/thirdparty/rapidjson/fidesrapidjson/license.txt]
