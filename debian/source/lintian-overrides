@@ -5,11 +5,10 @@ paraview source: no-human-maintainers
 # all would need a unique but useless name
 paraview source: dep5-copyright-license-name-not-unique *
 
-
 #There is a paragraph, don't know why linitian complains
 paraview source: missing-license-paragraph-in-dep5-copyright *
 
-# The problematic source with the JSON licence would be
-# bin/jsonchecker/, but it has already been removed
-# from vtkfides source.
-paraview source: license-problem-json-evil [VTK/ThirdParty/fides/vtkfides/thirdparty/rapidjson/fidesrapidjson/license.txt]
+# The problematic source with the JSON licence would be bin/jsonchecker/,
+# but it has already been removed from vtkfides source.
+# Apply wildcards to work around a broken ftp-master configuration, which does not respect the current lintian syntax
+paraview source: license-problem-json-evil *VTK/ThirdParty/fides/vtkfides/thirdparty/rapidjson/fidesrapidjson/license.txt*
