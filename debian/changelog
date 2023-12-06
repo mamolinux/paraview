@@ -1,5 +1,6 @@
-paraview (5.11.2+dfsg-3) UNRELEASED; urgency=medium
+paraview (5.11.2+dfsg-3) unstable; urgency=medium
 
+  * Team upload.
   * add wildcards to lintian override for json-evil to work around a
     broken ftp-master configuration, which does not respect the current
     lintian syntax
@@ -7,7 +8,7 @@ paraview (5.11.2+dfsg-3) UNRELEASED; urgency=medium
     (naming Kitware) from VTK BSD-3-clause licence (naming Ken Martin,
     Will Schroeder, Bill Lorensen)
 
- -- Drew Parsons <dparsons@debian.org>  Wed, 06 Dec 2023 12:19:27 +0100
+ -- Drew Parsons <dparsons@debian.org>  Wed, 06 Dec 2023 16:05:58 +0100
 
 paraview (5.11.2+dfsg-2) unstable; urgency=medium
 
