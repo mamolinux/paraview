@@ -1,11 +1,12 @@
-paraview (5.11.2+dfsg-4) UNRELEASED; urgency=medium
+paraview (5.11.2+dfsg-4) unstable; urgency=medium
 
+  * Team upload.
   * debian patch GmshIO_signed_char.patch sets GmshPrimitive as
     signed char to enable a negative value (-1) to represent
     unsupported cell types, since char is unsigned on many
     architectures (arm64 etc). See upstream issue #22413.
 
- -- Drew Parsons <dparsons@debian.org>  Thu, 07 Dec 2023 01:58:37 +0100
+ -- Drew Parsons <dparsons@debian.org>  Thu, 07 Dec 2023 12:04:48 +0100
 
 paraview (5.11.2+dfsg-3) unstable; urgency=medium
 
