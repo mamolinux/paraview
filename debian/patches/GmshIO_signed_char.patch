@@ -1,0 +1,37 @@
+Index: paraview/Plugins/GmshIO/IO/gmshCommon.h
+===================================================================
+--- paraview.orig/Plugins/GmshIO/IO/gmshCommon.h	2023-12-03 19:45:00.937086738 +0100
++++ paraview/Plugins/GmshIO/IO/gmshCommon.h	2023-12-07 01:54:22.826521971 +0100
+@@ -4,7 +4,7 @@
+ #include <typeindex>
+ 
+ //-----------------------------------------------------------------------------
+-enum class GmshPrimitive : char
++enum class GmshPrimitive : signed char
+ {
+   Unsupported = -1,
+   POINT = 15,
+@@ -22,7 +22,7 @@
+ template <>
+ struct hash<GmshPrimitive>
+ {
+-  size_t operator()(GmshPrimitive x) const { return hash<char>()(static_cast<char>(x)); }
++  size_t operator()(GmshPrimitive x) const { return hash<signed char>()(static_cast<signed char>(x)); }
+ };
+ }
+ 
+Index: paraview/Plugins/GmshIO/IO/vtkGmshWriter.cxx
+===================================================================
+--- paraview.orig/Plugins/GmshIO/IO/vtkGmshWriter.cxx	2023-12-03 19:45:00.937086738 +0100
++++ paraview/Plugins/GmshIO/IO/vtkGmshWriter.cxx	2023-12-07 01:57:15.906763011 +0100
+@@ -135,8 +135,8 @@
+       continue;
+     }
+ 
+-    char gmshType =
+-      static_cast<char>(GmshWriterInternal::TRANSLATE_CELLS_TYPE.find(currentType)->second);
++    signed char gmshType =
++      static_cast<signed char>(GmshWriterInternal::TRANSLATE_CELLS_TYPE.find(currentType)->second);
+     // If this type is not natively supported, it will be transleted in either lines or triangles
+     if (gmshType < 0)
+     {
