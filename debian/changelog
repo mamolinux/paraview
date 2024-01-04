@@ -5,6 +5,8 @@ paraview (5.11.2+dfsg-5) UNRELEASED; urgency=medium
     in favour of wslink. Note Debian does not provide wslink, so no
     webserver communication via paraview.
   * drop deprecated Build-Depends: python3-six.
+  * paraview-dev Depends: libgdal-dev. Closes: #754968.
+    Needed by cmake config files for find_package(ParaView).
 
  -- Drew Parsons <dparsons@debian.org>  Thu, 04 Jan 2024 11:22:07 +0100
 
