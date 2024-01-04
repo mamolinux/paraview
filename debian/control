@@ -9,7 +9,7 @@ Build-Depends: debhelper-compat (= 13),
                libqt5svg5-dev,
                libxcursor-dev,
                libdouble-conversion-dev,
-	       libopengl-dev,
+               libopengl-dev,
                libqt5opengl5-dev,
                libqt5x11extras5-dev,
                liblz4-dev,
@@ -61,11 +61,8 @@ Build-Depends: debhelper-compat (= 13),
                libxdmf-dev,
                libutfcpp-dev,
                libgmsh-dev,
-               python3-autobahn,
                python3-matplotlib,
-               python3-mpi4py,
-               python3-six,
-               python3-twisted
+               python3-mpi4py
 Standards-Version: 4.6.2
 Vcs-Browser: https://salsa.debian.org/science-team/paraview
 Vcs-Git: https://salsa.debian.org/science-team/paraview.git -b debian/latest
