@@ -1,5 +1,6 @@
-paraview (5.11.2+dfsg-5) UNRELEASED; urgency=medium
+paraview (5.11.2+dfsg-5) unstable; urgency=medium
 
+  * Team upload.
   * drop Build-Depends: python3-autobahn, python3-twisted.
     Use of autobahn/twisted was dropped upstream in MR1630 (v5.4.0)
     in favour of wslink. Note Debian does not provide wslink, so no
@@ -8,7 +9,7 @@ paraview (5.11.2+dfsg-5) UNRELEASED; urgency=medium
   * paraview-dev Depends: libgdal-dev. Closes: #754968.
     Needed by cmake config files for find_package(ParaView).
 
- -- Drew Parsons <dparsons@debian.org>  Thu, 04 Jan 2024 11:22:07 +0100
+ -- Drew Parsons <dparsons@debian.org>  Thu, 04 Jan 2024 13:14:15 +0100
 
 paraview (5.11.2+dfsg-4) unstable; urgency=medium
 
