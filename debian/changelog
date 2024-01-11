@@ -1,3 +1,10 @@
+paraview (5.11.2+dfsg-6) UNRELEASED; urgency=medium
+
+  * drop Depends: python3-autobahn, python3-six, python3-twisted
+    also from the paraview binary package.
+
+ -- Drew Parsons <dparsons@debian.org>  Thu, 11 Jan 2024 16:06:45 +0100
+
 paraview (5.11.2+dfsg-5) unstable; urgency=medium
 
   * Team upload.

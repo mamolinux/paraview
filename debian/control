@@ -74,10 +74,7 @@ Depends: tclsh,
          ${shlibs:Depends},
          ${misc:Depends},
          python3-matplotlib,
-         python3-autobahn,
-         python3-mpi4py,
-         python3-six,
-         python3-twisted
+         python3-mpi4py
 Recommends: mpi-default-bin,
             python3-paraview,
             paraview-doc
