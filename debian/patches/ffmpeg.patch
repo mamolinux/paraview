@@ -11,12 +11,21 @@ Fixes: #18445
  4 files changed, 35 insertions(+), 17 deletions(-)
  create mode 100644 Documentation/release/dev/ffmpeg-5.0.md
 
-Index: paraview/VTK/IO/FFMPEG/CMakeLists.txt
-===================================================================
---- paraview.orig/VTK/IO/FFMPEG/CMakeLists.txt	2024-05-21 23:57:26.275099695 +0200
-+++ paraview/VTK/IO/FFMPEG/CMakeLists.txt	2024-05-21 23:57:26.267099616 +0200
-@@ -34,6 +34,17 @@
-     FFMPEG::swresample)
+--- a/VTK/IO/FFMPEG/CMakeLists.txt
++++ b/VTK/IO/FFMPEG/CMakeLists.txt
+@@ -6,7 +6,9 @@
+     avformat
+     avcodec
+     avutil
+-    swscale)
++    swscale
++  OPTIONAL_COMPONENTS
++    swresample)
+ 
+ set(classes
+   vtkFFMPEGWriter)
+@@ -21,6 +23,17 @@
+     vtkFFMPEGVideoSource)
  endif ()
  
 +set(ffmpeg_libraries)
@@ -33,11 +42,63 @@ Index: paraview/VTK/IO/FFMPEG/CMakeLists.txt
  vtk_module_add_module(VTK::IOFFMPEG
    CLASSES ${classes})
  vtk_module_link(VTK::IOFFMPEG
-Index: paraview/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
-===================================================================
---- paraview.orig/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx	2024-05-21 23:57:26.275099695 +0200
-+++ paraview/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx	2024-05-21 23:57:26.267099616 +0200
-@@ -399,15 +399,9 @@
+@@ -28,4 +41,5 @@
+     FFMPEG::avformat
+     FFMPEG::avcodec
+     FFMPEG::avutil
+-    FFMPEG::swscale)
++    FFMPEG::swscale
++    ${ffmpeg_libraries})
+--- a/VTK/IO/FFMPEG/vtkFFMPEGVideoSource.cxx
++++ b/VTK/IO/FFMPEG/vtkFFMPEGVideoSource.cxx
+@@ -206,7 +206,7 @@
+ 
+   this->Internal->VideoStream = fcontext->streams[this->Internal->VideoStreamIndex];
+ 
+-  AVCodec* dec = avcodec_find_decoder(this->Internal->VideoStream->codecpar->codec_id);
++  const AVCodec* dec = avcodec_find_decoder(this->Internal->VideoStream->codecpar->codec_id);
+   if (!dec)
+   {
+     vtkErrorMacro("Failed to find codec for video");
+@@ -272,7 +272,7 @@
+   {
+     this->Internal->AudioStream = fcontext->streams[this->Internal->AudioStreamIndex];
+ 
+-    AVCodec* adec = avcodec_find_decoder(this->Internal->AudioStream->codecpar->codec_id);
++    const AVCodec* adec = avcodec_find_decoder(this->Internal->AudioStream->codecpar->codec_id);
+     if (!adec)
+     {
+       vtkErrorMacro("Failed to find codec for audio");
+--- a/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
++++ b/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
+@@ -21,10 +21,17 @@
+ 
+ extern "C"
+ {
++#include <libavcodec/avcodec.h>
+ #include <libavformat/avformat.h>
+ #include <libswscale/swscale.h>
+ }
+ 
++#if LIBAVFORMAT_VERSION_MAJOR < 59
++#define vtk_ff_const59
++#else
++#define vtk_ff_const59 const
++#endif
++
+ #if defined(LIBAVFORMAT_VERSION_MAJOR) && LIBAVFORMAT_VERSION_MAJOR >= 57
+ extern "C"
+ {
+@@ -51,7 +58,7 @@
+ 
+   AVFormatContext* avFormatContext;
+ 
+-  AVOutputFormat* avOutputFormat;
++  vtk_ff_const59 AVOutputFormat* avOutputFormat;
+ 
+   AVStream* avStream;
+ 
+@@ -115,15 +122,9 @@
      return 0;
    }
  
@@ -54,5 +115,25 @@ Index: paraview/VTK/IO/FFMPEG/vtkFFMPEGWriter.cxx
 +    ? AV_CODEC_ID_MJPEG // choose a codec that is easily playable on windows
 +    : AV_CODEC_ID_RAWVIDEO;
  
-   // assign the format to the context
-   this->avFormatContext->oformat = this->avOutputFormat;
+   // create the format context that wraps all of the media output structures
+   if (avformat_alloc_output_context2(
+@@ -133,8 +134,8 @@
+     return 0;
+   }
+ 
+-  AVCodec* codec;
+-  if (!(codec = avcodec_find_encoder(this->avOutputFormat->video_codec)))
++  vtk_ff_const59 AVCodec* codec;
++  if (!(codec = avcodec_find_encoder(video_codec)))
+   {
+     vtkGenericWarningMacro(<< "Failed to get video codec.");
+     return 0;
+@@ -155,7 +156,7 @@
+     return 0;
+   }
+ 
+-  this->avStream->codecpar->codec_id = static_cast<AVCodecID>(this->avOutputFormat->video_codec);
++  this->avStream->codecpar->codec_id = video_codec;
+   this->avStream->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
+   this->avStream->codecpar->width = this->Dim[0];
+   this->avStream->codecpar->height = this->Dim[1];

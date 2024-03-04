@@ -5,10 +5,14 @@ Forwarded: no
 
 --- a/VTK/ThirdParty/ioss/vtkioss/Ioss_CodeTypes.h
 +++ b/VTK/ThirdParty/ioss/vtkioss/Ioss_CodeTypes.h
-@@ -14,6 +14,8 @@
- #include <string>
- #include <vector>
- 
+@@ -63,10 +63,11 @@
+ #ifndef MPI_COMM_SELF
+ #define MPI_COMM_SELF 0
+ #endif
+-#ifndef MPI_COMM_WORLD
+-#define MPI_COMM_WORLD 0
+-using MPI_Comm       = int;
+-#endif
 +#include <vtk_mpi.h>
 +
  #if defined(WIN32) || defined(__WIN32__) || defined(_WIN32) || defined(_MSC_VER) ||                \
