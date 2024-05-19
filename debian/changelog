@@ -1,3 +1,11 @@
+paraview (5.11.2+dfsg-7) UNRELEASED; urgency=medium
+
+  * debian patch VTK_XML_append_with_newer_expat.patch applies
+    upstream patch (vtk9 09_newer_expat.patch) to re-enable handling
+    of appended data. See Bug#1064762. Closes: #1065270.
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 19 May 2024 20:11:28 +0200
+
 paraview (5.11.2+dfsg-6) unstable; urgency=medium
 
   * Team upload.

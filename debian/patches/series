@@ -18,3 +18,4 @@ adios2_v2.9_c92863ae.diff
 adios2_v2.9_a83a0af0.diff
 g++13.patch
 GmshIO_signed_char.patch
+VTK_XML_append_with_newer_expat.patch
