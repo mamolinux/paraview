@@ -63,7 +63,7 @@ Build-Depends: debhelper-compat (= 13),
                libgmsh-dev,
                python3-matplotlib,
                python3-mpi4py
-Standards-Version: 4.6.2
+Standards-Version: 4.7.0
 Vcs-Browser: https://salsa.debian.org/science-team/paraview
 Vcs-Git: https://salsa.debian.org/science-team/paraview.git -b debian/latest
 Homepage: https://www.paraview.org/
