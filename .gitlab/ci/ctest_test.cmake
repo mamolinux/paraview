@@ -22,6 +22,8 @@ set(test_exclusions)
 list(APPEND test_exclusions
   # see paraview/paraview#21440
   "\\.TraceExodus$"
+  # see https://gitlab.kitware.com/paraview/paraview/-/issues/22349
+  "\\.SplitViewTrace$"
   )
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "_mpi")
@@ -88,6 +90,18 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "fedora")
 
     # https://gitlab.kitware.com/paraview/paraview/-/issues/21752
     "\\.ComparativeViewOverlay$"
+
+    # https://gitlab.kitware.com/paraview/paraview/-/issues/21774
+    "pvcs\\.CDISimpleRead$"
+
+    # https://gitlab.kitware.com/paraview/paraview/-/issues/22427
+    "pqCoreKeySequences$"
+    "pqWidgetspqTextEditTest$"
+    "pv\\.ComputeArrayMagnitudeSetting$"
+    "TestPythonView$"
+    "pv\\.TooltipCopy$"
+    "pvcs\\.ShaderReplacement"
+    "pvcrs\\.ShaderReplacement"
     )
 endif ()
 
@@ -112,17 +126,17 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_arm64")
     # paraview/paraview/#21397
     "\\.TextSourceBorder$"
     # https://gitlab.kitware.com/paraview/paraview/-/issues/21462
-    "\\.UndoRedo1")
-
+    "\\.UndoRedo1"
+    # https://gitlab.kitware.com/paraview/paraview/-/issues/21768
+    "^pv\\.ServerConnectConfigured$"
+    # https://gitlab.kitware.com/paraview/paraview/-/issues/21786
+    "^pv\\.MultipleColorOnSelection"
+    "^pvcs\\.MultipleColorOnSelection"
+    )
 endif ()
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "windows")
   list(APPEND test_exclusions
-    # Known-bad https://gitlab.kitware.com/paraview/paraview/-/issues/17433
-    "^pv\\.ServerConnectDialog$"
-    # Supposed to become obsolete eventually. Known to be flaky.
-    "^pv\\.FindWidget$"
-
     # See https://gitlab.kitware.com/paraview/paraview/-/issues/20282
     "\\.ColorByCellDataStringArray$"
     "\\.IndexedLookupInitialization$"
@@ -160,8 +174,12 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "windows")
     # Flaky with timeouts
     "^pvcs\\.UndoRedo1"
 
-    # Fails consistently, needs debugging (paraview/paraview#20742)
-    "^pv\\.PythonAlgorithmPlugin$"
+    # Flaky with timeouts paraview/paraview#21591
+    "^pvcrs\\.OctreeImageFilters"
+
+    # Fails on windows-vs2019-qt
+    # See https://gitlab.kitware.com/paraview/paraview/-/issues/21771
+    "^pv\\.HelpWindowHistory$"
 
     # Flaky for some reasons
     # https://gitlab.kitware.com/paraview/paraview/-/issues/21421

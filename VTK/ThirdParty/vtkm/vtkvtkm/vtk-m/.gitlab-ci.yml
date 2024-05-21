@@ -1,50 +1,14 @@
-
-# Docker Images:
-#
-#   * .gitlab/ci/docker/centos7/cuda10.2/
-#     - cuda
-#     - gcc 7.3.1
-#   * .gitlab/ci/docker/centos8/base/
-#     - gcc 8.3.1
-#     - clang 8.0.1
-#     - openmp
-#     - asan, ubsan
-#   * .gitlab/ci/docker/rhel8/cuda10.2/
-#     - cuda
-#     - gcc 8.2.1
-#   * .gitlab/ci/docker/ubuntu1604/base/
-#     - gcc 5.4.0
-#     - clang 3.8
-#     - clang 5.0
-#     - tbb
-#     - openmpi
-#   * .gitlab/ci/docker/ubuntu1604/cuda9.2/
-#     - cuda
-#     - gcc 5.4
-#     - tbb
-#     - openmp
-#     - openmpi
-#   * .gitlab/ci/docker/ubuntu1804/base/
-#     - gcc 6.5
-#     - gcc 7.4
-#     - gcc 9
-#     - clang 8
-#     - tbb
-#     - openmp
-#     - mpich2
-#     - hdf5
-#   * .gitlab/ci/docker/ubuntu1804/cuda11.1/
-#     - cuda
-#     - gcc 7
-#     - gcc 8
-#     - tbb
-#     - openmp
-#     - mpich2
-#   * .gitlab/ci/docker/ubuntu2004/doxygen/
-#     - gcc 9.3
-#     - tbb
-#     - openmp
-#     - mpich2
+##=============================================================================
+##
+##  Copyright (c) Kitware, Inc.
+##  All rights reserved.
+##  See LICENSE.txt for details.
+##
+##  This software is distributed WITHOUT ANY WARRANTY; without even
+##  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+##  PURPOSE.  See the above copyright notice for more information.
+##
+##=============================================================================
 
 .docker_image: &docker_image
   variables:
@@ -81,12 +45,12 @@
     - .docker_image
 
 .ubuntu1804_cuda: &ubuntu1804_cuda
-  image: "kitware/vtkm:ci-ubuntu1804_cuda11.6-20220407"
+  image: "kitware/vtkm:ci-ubuntu1804_cuda11-20220919"
   extends:
     - .docker_image
 
 .ubuntu1804_cuda_kokkos: &ubuntu1804_cuda_kokkos
-  image: "kitware/vtkm:ci-ubuntu1804_cuda11_kokkos-20220407"
+  image: "kitware/vtkm:ci-ubuntu1804_cuda11_kokkos-20230125"
   extends:
     - .docker_image
 
@@ -96,17 +60,22 @@
     - .docker_image
 
 .ubuntu2004: &ubuntu2004
-  image: "kitware/vtkm:ci-ubuntu2004-20210920"
+  image: "kitware/vtkm:ci-ubuntu2004-20220623"
   extends:
     - .docker_image
 
 .ubuntu2004_kokkos: &ubuntu2004_kokkos
-  image: "kitware/vtkm:ci-ubuntu2004_kokkos-20210916"
+  image: "kitware/vtkm:ci-ubuntu2004_kokkos-20230705"
   extends:
     - .docker_image
 
 .ubuntu2004_hip_kokkos: &ubuntu2004_hip_kokkos
-  image: "kitware/vtkm:ci-ubuntu2004_hip_kokkos-20210827"
+  image: "kitware/vtkm:ci-ubuntu2004_hip_kokkos-20230220"
+  extends:
+    - .docker_image
+
+.opensuse: &opensuse
+  image: "kitware/vtkm:ci-opensuse-20230619"
   extends:
     - .docker_image
 
@@ -118,6 +87,12 @@
       when: on_success
     - when: never
 
+.run_only_merge_requests: &run_only_merge_requests
+  rules:
+    - if: '$CI_MERGE_REQUEST_ID && $CI_PROJECT_PATH == "vtk/vtk-m"'
+      when: on_success
+    - when: never
+
 .run_scheduled: &run_scheduled
   rules:
     - if: '$CI_PROJECT_PATH == "vtk/vtk-m" && $CI_COMMIT_TAG'
@@ -126,15 +101,21 @@
       when: on_success
     - when: never
 
-.run_master: &run_master
+.run_upstream_branches: &run_upstream_branches
   rules:
-    - if: '$CI_PROJECT_PATH == "vtk/vtk-m" && $CI_COMMIT_BRANCH == "master"'
+    - if: '$CI_PROJECT_PATH == "vtk/vtk-m" && $CI_MERGE_REQUEST_ID == null'
       when: on_success
     - when: never
 
-.run_ecp_ci: &run_ecp_ci
+.run_ascent_ci: &run_ascent_ci
   rules:
     - if: '$CI_PROJECT_PATH == "ecpcitest/vtk-m"'
+      when: on_success
+    - when: never
+
+.run_crusher_ci: &run_crusher_ci
+  rules:
+    - if: '$CI_PROJECT_PATH == "ci/csc331_crusher/dev/vtk-m"'
       when: on_success
     - when: never
 
@@ -153,6 +134,10 @@ stages:
   variables:
     CMAKE_VERSION: "3.13.5"
 
+.warning_policy:
+  allow_failure:
+    exit_codes: [ 47 ]
+
 .install_cmake: &install_cmake |
   export PATH=$PWD/.gitlab/cmake/bin:$PATH
   .gitlab/ci/config/cmake.sh "$CMAKE_VERSION"
@@ -164,8 +149,9 @@ stages:
   interruptible: true
   before_script:
     - *install_cmake
-    - .gitlab/ci/config/sccache.sh
+    - "cmake -VV -P .gitlab/ci/config/ninja.cmake"
     - export PATH=$PWD/.gitlab:$PATH
+    - .gitlab/ci/config/sccache.sh
     - SCCACHE_IDLE_TIMEOUT=0 sccache --start-server
     - sccache --show-stats
     - .gitlab/ci/config/google_benchmarks.sh
@@ -176,8 +162,10 @@ stages:
   script:
     - "ctest -VV -S .gitlab/ci/ctest_build.cmake"
     - sccache --show-stats
+    - cmake -P .gitlab/ci/check_warnings.cmake || exit 47
   extends:
     - .cmake_build_artifacts
+    - .warning_policy
 
 .cmake_test_linux: &cmake_test_linux
   stage: test
@@ -185,6 +173,8 @@ stages:
   interruptible: true
   before_script:
     - *install_cmake
+    - "cmake -VV -P .gitlab/ci/config/ninja.cmake"
+    - export PATH=$PWD/.gitlab:$PATH
   script:
     - "ctest $CTEST_TIMEOUT -VV -S .gitlab/ci/ctest_test.cmake"
   extends:
@@ -206,9 +196,9 @@ stages:
       - build/*.png
       - build/*.pnm
       - build/*.pmm
+      - build/junit.xml
     reports:
-      junit:
-        - build/junit.xml
+      junit: build/junit.xml
 
 .cmake_build_artifacts: &cmake_build_artifacts
   artifacts:
@@ -223,17 +213,10 @@ stages:
       - build/config/
 
       # CTest and CMake install files.
-      # XXX(globbing): Can be simplified with support from
-      # https://gitlab.com/gitlab-org/gitlab-runner/issues/4840
-      #
       # Note: this also captures our CIState.cmake file
       - build/CMakeCache.txt
-      - build/*.cmake
-      - build/*/*.cmake
-      - build/*/*/*.cmake
-      - build/*/*/*/*.cmake
-      - build/*/*/*/*/*.cmake
-      - build/*/*/*/*/*/*.cmake
+      - build/compile_num_warnings.log
+      - build/**/*.cmake
       - build/Testing/
 
       # CDash files.
@@ -245,30 +228,24 @@ stages:
     when: always
     paths:
       # The generated regression testing images
-      - build/*.png
-      - build/*.pnm
-      - build/*.pmm
-      - build/*/*.png
-      - build/*/*.pnm
-      - build/*/*.pmm
-      - build/*/*/*.png
-      - build/*/*/*.pnm
-      - build/*/*/*.pmm
-      - build/*/*/*/*.png
-      - build/*/*/*/*.pnm
-      - build/*/*/*/*.pmm
+      - build/**/*.png
+      - build/**/*.pnm
+      - build/**/*.pmm
+      - build/junit.xml
     reports:
-      junit:
-        - build/junit.xml
+      junit: build/junit.xml
 
 
 include:
+  - local: '/.gitlab/ci/ascent.yml'
+  - local: '/.gitlab/ci/crusher.yml'
   - local: '/.gitlab/ci/centos7.yml'
   - local: '/.gitlab/ci/centos8.yml'
   - local: '/.gitlab/ci/doxygen.yml'
+  - local: '/.gitlab/ci/macos.yml'
+  - local: '/.gitlab/ci/opensuse.yml'
   - local: '/.gitlab/ci/rhel8.yml'
   - local: '/.gitlab/ci/ubuntu1604.yml'
   - local: '/.gitlab/ci/ubuntu1804.yml'
   - local: '/.gitlab/ci/ubuntu2004.yml'
   - local: '/.gitlab/ci/windows10.yml'
-  - local: '/.gitlab/ci/ascent.yml'

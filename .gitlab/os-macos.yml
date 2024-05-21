@@ -7,7 +7,7 @@
         GIT_CLONE_PATH: "$CI_BUILDS_DIR/paraview-ci-ext/$CI_CONCURRENT_ID"
         # TODO: Factor this out so that each job selects the Xcode version to
         # use so that different versions can be tested in a single pipeline.
-        DEVELOPER_DIR: "/Applications/Xcode-13.1.app/Contents/Developer"
+        DEVELOPER_DIR: "/Applications/Xcode-14.2.app/Contents/Developer"
 
 ### Build and test
 
@@ -41,7 +41,7 @@
         - paraview
         - macos-x86_64
         - shell
-        - xcode-13.1
+        - xcode-14.2
         - nonconcurrent
 
 .macos_arm64_builder_tags:
@@ -49,7 +49,7 @@
         - paraview
         - macos-arm64
         - shell
-        - xcode-13.1
+        - xcode-14.2
         - nonconcurrent
 
 ## macOS-specific scripts
@@ -62,7 +62,8 @@
     - ninja --version
     # Download Qt
     - cmake -P .gitlab/ci/download_qt.cmake
-    - export CMAKE_PREFIX_PATH=$PWD/.gitlab/qt
+    - cmake -P .gitlab/ci/download_cdi.cmake
+    - export CMAKE_PREFIX_PATH=$PWD/.gitlab/qt:$PWD/.gitlab/cdi
     - git submodule foreach --recursive cmake -P "$PWD/.gitlab/ci/fetch_submodule.cmake"
     - git submodule sync --recursive
     - git submodule update --init --recursive

@@ -9,7 +9,7 @@ following strings with the associated values:
   - `@PATCH@` - replace with patch version number
   - `@BASEBRANCH@`: The branch to create the release on (for `x.y.0-RC1`,
     `master`, otherwise `release`)
-  - `@BRANCHPOINT@`: The commit where the release should be started
+  - `@BRANCHPOINT@`: The ParaView commit where the release should be started
 
 Please remove this comment.
 -->
@@ -17,17 +17,14 @@ Please remove this comment.
 # Preparatory steps
 
   - Update ParaView guides
-    - User manual
-      - [ ] Rename to ParaViewTutorial-@VERSION@.pdf
-      - [ ] Upload to www.paraview.org/files/v@MAJOR@.@MINOR@
     - Catalyst Guide
       - [ ] Rename to ParaViewCatalystGuide-@VERSION@.pdf
       - [ ] Upload to www.paraview.org/files/v@MAJOR@.@MINOR@
     - Getting Started Guide
       - [ ] Rename to ParaViewGettingStarted-@VERSION@.pdf
       - [ ] Upload to www.paraview.org/files/v@MAJOR@.@MINOR@
-    - macOS sigining machine
-      - [ ] if the machine is offline, request to be switched on.
+    - macOS signing machine
+      - [ ] Check that the macOS signing machine is reachable. If not, request it to be switched on.
 
 # Update ParaView
 
@@ -49,7 +46,6 @@ Please remove this comment.
     - Make a commit for each of these `release`-only changes on a single topic
       (suggested branch name: `update-to-v@VERSION@`):
       - Assemble release notes into `Documentation/release/ParaView-@VERSION@.md`.
-        - [ ] If `PATCH` is greater than 0, add items to the end of this file.
       - [ ] Update `version.txt` and tag the commit (tag this commit below)
         ```
         git checkout -b update-to-v@VERSION@@RC@ @BRANCHPOINT@
@@ -73,17 +69,17 @@ Please remove this comment.
             `Developer` privileges (so it can open MRs)
       - [ ] Use [the `release-mr`][release-mr] script to open the create the
             Merge Request (see script for usage)
-        - Pull the script for each release; it may have been updated since it
+        - [ ] Pull the script for each release; it may have been updated since it
           was last used
-        - `release-mr.py -t TOKEN_STRING -c .kitware-release.json -m @BRANCHPOINT@`
-        - The script outputs the information it will be using to create the
+        - [ ] `release-mr.py -t TOKEN_STRING -c .kitware-release.json -m @BRANCHPOINT@`
+        - [ ] The script outputs the information it will be using to create the
           merge request. Please verify that it is all correct before creating
           the merge request. See usage at the top of the script to provide
           information that is either missing or incorrect (e.g., if its data
           extraction heuristics fail).
     - [ ] Get positive review
     - [ ] `Do: merge`
-    - [ ] Create tag: `git tag -a -m '@VERSION@@RC@' @VERSION@@RC@ commit-that-updated-version.txt`
+    - [ ] Create tag: `git tag -a -m '@VERSION@@RC@' v@VERSION@@RC@ commit-that-updated-version.txt`
   - Create tarballs
     - [ ] ParaView (`Utilities/Maintenance/create_tarballs.bash --txz --tgz --zip -v v@VERSION@@RC@`)
   - Upload tarballs to `paraview.org`
@@ -111,11 +107,12 @@ git checkout @BASEBRANCH@
 git merge --ff-only origin/@BASEBRANCH@
 git submodule update --recursive --init
 ```
-  - [ ] Create new branch `git checkout -b update-to-v@VERSION@@RC@ @BRANCHPOINT@`
+  - [ ] Create new branch `git checkout -b update-to-v@VERSION@@RC@ @BASEBRANCH@`
 
   - Integrate changes.
     - Update versions
-      - [ ] Guide selections in `versions.cmake`
+      - [ ] Guide selections in `versions.cmake` and ensure that the paraview
+            http URL source is the _DEFAULT_ source.
       - [ ] `paraview_SOURCE_SELECTION` version in `README.md`
       - [ ] `PARAVIEW_VERSION_DEFAULT` in  CMakeLists.txt
       - [ ] Docker: update default tag strings (in `Scripts/docker/ubuntu/development/Dockerfile`)
@@ -130,7 +127,11 @@ git submodule update --recursive --init
               groups (if `@BASEBRANCH@` is `master`)
       - Create a commit which will be tagged:
         - [ ] `git commit --allow-empty -m "paraview: add release @VERSION@"`
-      - [ ] Created tag: `git tag -a -m 'ParaView superbuild @VERSION@@RC@' v@VERSION@@RC@ HEAD`
+      - [ ] Create tag: `git tag -a -m 'ParaView superbuild @VERSION@@RC@' v@VERSION@@RC@ HEAD`
+<!-- if not RC and patch == 0 -->
+      - [ ] Create a commit that changes the paraview _DEFAULT_ source to the git
+            url source in the `versions.cmake` file.
+<!-- endif -->
       - Force `@VERSION@@RC@` in CMakeLists.txt
         - [ ] Append to the top of CMakeLists.txt (After project...) The following
             ```
@@ -138,23 +139,27 @@ git submodule update --recursive --init
             set(paraview_SOURCE_SELECTION "@VERSION@@RC@" CACHE STRING "Force version to @VERSION@@RC@" FORCE)
             set(paraview_FROM_SOURCE_DIR OFF CACHE BOOL "Force source dir off" FORCE)
             ```
-         - [ ] Create fixup commit `git commit -a --fixup=@`
-  - Create a merge request targeting `release`
+      - [ ] Create fixup commit with the above changes `git commit -a --fixup=@`. The fixup commit will prevent merging of the temporary code above; it will be removed in a future step.
+      - [ ] Create a merge request targeting `release`
     - [ ] Obtain a GitLab API token for the `kwrobot.release.paraview` user
           (ask @ben.boeckel if you do not have one)
     - [ ] Add the `kwrobot.release.paraview` user to your fork with at least
           `Developer` privileges (so it can open MRs)
     - [ ] Use [the `release-mr`][release-mr] script to open the create the
           Merge Request (see script for usage)
-      - Pull the script for each release; it may have been updated since it
+      - [ ] Pull the script for each release; it may have been updated since it
         was last used
-      - `release-mr.py -t TOKEN_STRING -c .kitware-release.json -m @BRANCHPOINT@`
+      - [ ] `release-mr.py -t TOKEN_STRING -c .kitware-release.json -m @BRANCHPOINT@`
+<!-- if not RC and patch == 0-->
+      - [ ] Make sure that the backporting directive in the merge-request
+        description skips the last commit such as: `Backport: master:HEAD~`
+<!-- endif -->
   - [ ] Build binaries
     - [ ] Build binaries (start all pipelines)
     - [ ] Download the binaries that have been generated from the Pipeline
           build products. They will be deleted within 24 hours.
-  - [ ] Get positive review
   - [ ] Remove fixup commit: `git reset --hard @^`
+  - [ ] Get positive review
   - [ ] Force push `git push -f gitlab`
   - [ ] `Do: merge`
   - Software process updates (these can all be done independently)
@@ -192,9 +197,9 @@ Show(Text(Text="$A^2$"))
   - Examples load and match thumbnails in dialog
   - Python. Open the Python shell and run
   - Plugins are present and load properly
-  - OSPRay raycasting and pathtracing runs
-  - OptiX pathtracing runs
-  - IndeX runs
+  - OSPRay raycasting and pathtracing runs ("Enable Ray Tracing" property in View panel)
+  - OptiX pathtracing runs (not macOS)
+  - IndeX runs (load pvNVIDIAIndeX plugin, add a Wavelet dataset, change representaiton to NVIDIA IndeX)
 
 Binary checklist
   - [ ] macOS arm64
@@ -209,7 +214,7 @@ Binary checklist
 # Upload binaries
 
   - [ ] Upload binaries to `paraview.org` (`rsync -rptv $binaries paraview.release:ParaView_Release/v@MAJOR@.@MINOR@/`)
-  - [ ] Ask @utkarsh.ayachit to regenerate `https://www.paraview.org/files/listing.txt` and `md5sum.txt` on the website
+  - [ ] Ask @jonthan.volks (Kitware comm team) to regenerate `https://www.paraview.org/files/listing.txt` and `md5sum.txt` on the website from within the directory corresponding to www.paraview.org/files/
 
 ```
 buildListing.sh
@@ -246,21 +251,22 @@ If making a non-RC release:
   - [ ] Post an announcement in the Announcements category on
         [discourse.paraview.org](https://discourse.paraview.org/).
   - [ ] Request DoD vulnerability scan
+  - [ ] Request an XRInterface plugin validation using [TESTING.md](https://gitlab.kitware.com/paraview/paraview/-/blob/master/Plugins/XRInterface/TESTING.md) protocol from KEU
+
 <!--
 If making a non-RC release:
 
-  - [ ] Request update of version number in "Download Latest Release" text on www.paraview.org
-  - [ ] Request update of link to ParaView Guide PDF at https://www.paraview.org/paraview-guide/
-  - [ ] Move unclosed issues to next release milestone in GitLab
+  - [ ] Request from comm@kitware.com an update of version number in "Download Latest Release" text on www.paraview.org
+  - [ ] Move unclosed issues in GitLab to the next release milestone in GitLab
 -->
 
 /cc @ben.boeckel
 
 /cc @cory.quammen
 
-/cc @utkarsh.ayachit
-
 /cc @charles.gueunet
+
+/cc @mwestphal
 
 /label ~"priority:required"
 
