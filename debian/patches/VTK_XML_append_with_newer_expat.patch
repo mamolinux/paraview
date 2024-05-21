@@ -16,9 +16,9 @@ parser.
 
 Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx
 ===================================================================
---- paraview.orig/VTK/IO/XMLParser/vtkXMLDataParser.cxx	2024-05-19 20:10:04.485468075 +0200
-+++ paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx	2024-05-19 20:10:04.481468035 +0200
-@@ -47,6 +47,7 @@
+--- paraview.orig/VTK/IO/XMLParser/vtkXMLDataParser.cxx	2024-05-21 23:57:34.383180396 +0200
++++ paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx	2024-05-21 23:57:34.371180278 +0200
+@@ -36,6 +36,7 @@
    this->RootElement = nullptr;
    this->AppendedDataPosition = 0;
    this->AppendedDataMatched = 0;
@@ -26,7 +26,7 @@ Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx
    this->DataStream = nullptr;
    this->InlineDataStream = vtkBase64InputStream::New();
    this->AppendedDataStream = vtkBase64InputStream::New();
-@@ -99,6 +100,7 @@
+@@ -88,6 +89,7 @@
  {
    this->Superclass::PrintSelf(os, indent);
    os << indent << "AppendedDataPosition: " << this->AppendedDataPosition << "\n";
@@ -34,7 +34,7 @@ Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx
    if (this->RootElement)
    {
      this->RootElement->PrintXML(os, indent);
-@@ -225,7 +227,7 @@
+@@ -214,7 +216,7 @@
    // If we have reached the appended data section, we stop parsing.
    // This prevents the XML parser from having to walk over the entire
    // appended data section.
@@ -43,7 +43,7 @@ Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx
    {
      return 1;
    }
-@@ -444,6 +446,8 @@
+@@ -433,6 +435,8 @@
      {
        return 0;
      }
@@ -54,9 +54,9 @@ Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.cxx
    return 1;
 Index: paraview/VTK/IO/XMLParser/vtkXMLDataParser.h
 ===================================================================
---- paraview.orig/VTK/IO/XMLParser/vtkXMLDataParser.h	2024-05-19 20:10:04.485468075 +0200
-+++ paraview/VTK/IO/XMLParser/vtkXMLDataParser.h	2024-05-19 20:10:04.481468035 +0200
-@@ -215,6 +215,9 @@
+--- paraview.orig/VTK/IO/XMLParser/vtkXMLDataParser.h	2024-05-21 23:57:34.383180396 +0200
++++ paraview/VTK/IO/XMLParser/vtkXMLDataParser.h	2024-05-21 23:57:34.375180317 +0200
+@@ -204,6 +204,9 @@
    // How much of the string "<AppendedData" has been matched in input.
    int AppendedDataMatched;
  

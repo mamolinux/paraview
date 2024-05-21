@@ -2,9 +2,11 @@ Description: Fix python path
 Author: Anton Gladky <gladk@debian.org> 
 Last-Update: 2020-11-12
 
---- a/Wrapping/Python/paraview/__init__.py.in
-+++ b/Wrapping/Python/paraview/__init__.py.in
-@@ -18,6 +18,9 @@
+Index: paraview/Wrapping/Python/paraview/__init__.py.in
+===================================================================
+--- paraview.orig/Wrapping/Python/paraview/__init__.py.in	2024-05-21 23:57:16.703004407 +0200
++++ paraview/Wrapping/Python/paraview/__init__.py.in	2024-05-21 23:57:16.691004287 +0200
+@@ -21,6 +21,9 @@
  """
  from __future__ import absolute_import
  
