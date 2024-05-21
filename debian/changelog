@@ -1,6 +1,8 @@
 paraview (5.12.0+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release
+    - applies debian patches adios2_v2.9_*.diff
+      g++13.patch, vector-header.patch
   * Standards-Version: 4.7.0
 
  -- Drew Parsons <dparsons@debian.org>  Tue, 21 May 2024 23:41:19 +0200

@@ -4,18 +4,6 @@ vtk-cmake-findffmpeg-cmake.patch
 sqlite.patch
 fix.patch
 ffmpeg.patch
-vector-header.patch
 # reproducible.patch
-adios2_v2.9_be5844cd.diff
-adios2_v2.9_fdb93d3e.diff
-adios2_v2.9_b680ae49.diff
-adios2_v2.9_6044e9fe.diff
-adios2_v2.9_74115028.diff
-adios2_v2.9_02be88c4.diff
-adios2_v2.9_3a9787a0.diff
-adios2_v2.9_6fe5e160.diff
-adios2_v2.9_c92863ae.diff
-adios2_v2.9_a83a0af0.diff
-g++13.patch
 GmshIO_signed_char.patch
 VTK_XML_append_with_newer_expat.patch
