@@ -11,6 +11,14 @@
             - prepare_output.log
             - paraview-docs-doxygen.tgz
 
+.cmake_translations_artifacts:
+    artifacts:
+        expire_in: 1d
+        when: always
+        paths:
+            # Translations source files
+            - translations/*.ts
+
 .cmake_build_artifacts:
     artifacts:
         expire_in: 1d
@@ -49,6 +57,7 @@
             - build/ExternalData/
             - build/Testing/
             - build/Testing/Temporary/
+            - build/Clients/ParaView/Testing/XML/
 
             # CDash files.
             - build/DartConfiguration.tcl
@@ -58,6 +67,12 @@
 
             # proj.db
             - build/share/vtk-*/proj/proj.db
+
+            # translation source files
+            - translations/*.ts
+
+            # SPDX files
+            - build/**/*.spdx
 
 .cmake_test_artifacts:
     artifacts:
@@ -70,6 +85,14 @@
         paths:
             # Debugging logs
             - build/Testing/Temporary/Last*.log
+
+.cmake_doxygen_artifacts:
+    artifacts:
+        expire_in: 1d
+        when: always
+        paths:
+            - compile_output.log
+            - doxygen_output.log
 
 .cmake_tidy_artifacts:
     artifacts:

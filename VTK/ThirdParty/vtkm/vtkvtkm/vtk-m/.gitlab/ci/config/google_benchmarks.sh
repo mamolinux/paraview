@@ -1,5 +1,17 @@
 #!/bin/bash
 
+##=============================================================================
+##
+##  Copyright (c) Kitware, Inc.
+##  All rights reserved.
+##  See LICENSE.txt for details.
+##
+##  This software is distributed WITHOUT ANY WARRANTY; without even
+##  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+##  PURPOSE.  See the above copyright notice for more information.
+##
+##=============================================================================
+
 set -xe
 
 readonly version="v1.6.1"
@@ -22,6 +34,9 @@ tar xf "$tarball"
 mkdir build
 mkdir "$install_dir"
 
-cmake -GNinja -S benchmark* -B build -DBENCHMARK_DOWNLOAD_DEPENDENCIES=ON
+cmake -GNinja -S benchmark* -B build   \
+  -DBENCHMARK_DOWNLOAD_DEPENDENCIES=ON \
+  -DCMAKE_BUILD_TYPE="Release"
+
 cmake --build build
 cmake --install build --prefix "$install_dir"

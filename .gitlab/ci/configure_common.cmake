@@ -11,8 +11,13 @@ set(VTK_USE_LARGE_DATA ON CACHE BOOL "")
 # default location.
 set(PARAVIEW_RELOCATABLE_INSTALL ON CACHE BOOL "")
 
+# Enable SPDX generation
+set(PARAVIEW_GENERATE_SPDX ON CACHE BOOL "")
+
 # Enable default-off plugins.
 set(PARAVIEW_PLUGIN_ENABLE_TemporalParallelismScriptGenerator ON CACHE BOOL "")
+set(PARAVIEW_PLUGIN_ENABLE_XRInterface ON CACHE BOOL "")
+set(PARAVIEW_XRInterface_OpenVR_Support OFF CACHE BOOL "")
 
 # We run the install right after the build. Avoid rerunning it when installing.
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY "ON" CACHE BOOL "")

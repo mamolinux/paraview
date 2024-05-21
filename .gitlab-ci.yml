@@ -34,14 +34,37 @@ stages:
 
 ## Spack
 
-spack-centos7:build:
-    extends:
-        - .centos7
-        - .spack_build_linux
-        - .linux_builder_tags
-        - .run_scheduled
+# spack-centos7:build:
+#     extends:
+#         - .centos7
+#         - .spack_build_linux
+#         - .linux_builder_tags
+#         - .run_scheduled
 
 ## Linux
+
+el7-mindeps-shared-mpi-python:build:
+    extends:
+        - .el7_mindeps_shared_mpi_python
+        - .cmake_build_linux
+        - .linux_builder_tags
+        - .cmake_build_artifacts
+        - .run_manually
+
+# Disable testing for now. Even with a modern Mesa and the llvmpipe backend,
+# modern enough OpenGL is just not working in CI. Rather than disabling just
+# about everything in the test suite, just skip testing altogether.
+# el7-mindeps-shared-mpi-python:test:
+#     extends:
+#         - .el7_mindeps_shared_mpi_python
+#         - .cmake_test_linux
+#         - .linux_tester_tags
+#         - .cmake_test_artifacts
+#         - .run_automatically
+#     dependencies:
+#         - el7-mindeps-shared-mpi-python:build
+#     needs:
+#         - el7-mindeps-shared-mpi-python:build
 
 fedora35-static-mpi-offscreen-osmesa-python:build:
     extends:
@@ -102,7 +125,7 @@ fedora35-shared-debug-mpi-python-qt:test:
         - fedora35-shared-debug-mpi-python-qt:build
     needs:
         - fedora35-shared-debug-mpi-python-qt:build
-    timeout: 120 minutes
+    timeout: 180 minutes
 
 fedora35-shared-mpi-python-qt-vtkmoverride:build:
     extends:
@@ -123,7 +146,22 @@ fedora35-shared-mpi-python-qt-vtkmoverride:test:
         - fedora35-shared-mpi-python-qt-vtkmoverride:build
     needs:
         - fedora35-shared-mpi-python-qt-vtkmoverride:build
-    timeout: 90 minutes
+    timeout: 120 minutes
+
+# Translations
+
+translations:test:
+    extends:
+        - .fedora35_shared_debug_mpi_python_qt
+        - .cmake_translations_linux
+        - .linux_tester_tags
+        - .cmake_translations_artifacts
+        - .merged_only
+    dependencies:
+        - fedora35-shared-debug-mpi-python-qt:build
+    needs:
+        - fedora35-shared-debug-mpi-python-qt:build
+    timeout: 15 minutes
 
 ## Catalyst editions
 
@@ -223,47 +261,49 @@ macos-x86_64-python-qt:test:
 
 # Windows
 
-windows-vs2019-kits-mpi-python-qt:build:
+windows-vs2022-kits-mpi-python-qt:build:
     extends:
-        - .windows_vs2019_kits_mpi_python_qt
+        - .windows_vs2022_kits_mpi_python_qt
         - .cmake_build_windows
         - .windows_builder_tags
         - .cmake_build_artifacts
         - .run_manually
     timeout: 90 minutes
 
-windows-vs2019-kits-mpi-python-qt:test:
+windows-vs2022-kits-mpi-python-qt:test:
     extends:
-        - .windows_vs2019_kits_mpi_python_qt
+        - .windows_vs2022_kits_mpi_python_qt
         - .cmake_test_windows
         - .windows_test_tags
         - .cmake_build_artifacts
         - .run_automatically
     dependencies:
-        - windows-vs2019-kits-mpi-python-qt:build
+        - windows-vs2022-kits-mpi-python-qt:build
     needs:
-        - windows-vs2019-kits-mpi-python-qt:build
+        - windows-vs2022-kits-mpi-python-qt:build
     timeout: 90 minutes
 
-windows-vs2019-qt:build:
+windows-vs2022-qt:build:
     extends:
-        - .windows_vs2019_qt
+        - .windows_vs2022_qt
         - .cmake_build_windows
         - .windows_builder_tags
         - .cmake_build_artifacts
         - .run_manually
+    timeout: 90 minutes
 
-windows-vs2019-qt:test:
+windows-vs2022-qt:test:
     extends:
-        - .windows_vs2019_qt
+        - .windows_vs2022_qt
         - .cmake_test_windows
         - .windows_test_tags
         - .cmake_build_artifacts
         - .run_automatically
     dependencies:
-        - windows-vs2019-qt:build
+        - windows-vs2022-qt:build
     needs:
-        - windows-vs2019-qt:build
+        - windows-vs2022-qt:build
+    timeout: 90 minutes
 
 # Deployment
 
@@ -276,6 +316,17 @@ documentation:build:
         - .linux_builder_tags
         - .doxygen_log_artifacts
         - .doxygen_only
+
+fedora35-doxygen:build:
+    extends:
+        - .fedora35
+        - .cmake_build_linux
+        - .linux_builder_tags
+        - .cmake_doxygen_artifacts
+        - .run_manually
+
+    variables:
+        CMAKE_CONFIGURATION: fedora35_doxygen
 
 # Triggers
 

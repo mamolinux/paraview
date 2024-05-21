@@ -1,7 +1,7 @@
 [submodule "VTK"]
 	path = VTK
-	url = https://gitlab.kitware.com/vtk/vtk.git
-	branch = paraview/release
+  url = https://gitlab.kitware.com/vtk/vtk.git
+  branch = paraview/release
 [submodule "Utilities/VisItBridge"]
 	path = Utilities/VisItBridge
 	url = https://gitlab.kitware.com/paraview/visitbridge.git
@@ -12,4 +12,3 @@
 [submodule "ThirdParty/QtTesting/vtkqttesting"]
 	path = ThirdParty/QtTesting/vtkqttesting
 	url = https://gitlab.kitware.com/paraview/qttesting.git
-	branch = for/paraview

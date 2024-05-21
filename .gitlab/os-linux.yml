@@ -22,7 +22,11 @@
 
 .fedora35:
     extends: .linux
-    image: "kitware/paraview:ci-fedora35-20220809"
+    image: "kitware/paraview:ci-fedora35-20231206"
+
+.el7_mindeps:
+    extends: .linux
+    image: "kitware/paraview:ci-el7-mindeps-20230224"
 
 .el8_icc:
     extends: .linux
@@ -53,6 +57,14 @@
         CMAKE_PREFIX_PATH: /usr/local/intelmpi
         # Disable shared memory; it doesn't work so well inside of containers.
         I_MPI_SHM: disable
+
+.el7_mindeps_shared_mpi_python:
+    extends:
+        - .el7_mindeps
+        - .fedora_mpich_addon
+
+    variables:
+        CMAKE_CONFIGURATION: el7_shared_mindeps_mpi_python
 
 .el8_shared_icc_mpi_python:
     extends:
@@ -151,6 +163,7 @@
 
     script:
         - *before_script_linux
+        - .gitlab/ci/clang-tidy-cache.sh
         - sccache --start-server
         - sccache --show-stats
         - $LAUNCHER ctest -VV -S .gitlab/ci/ctest_configure.cmake
@@ -168,6 +181,24 @@
         # For libnvindex.so
         - export LD_LIBRARY_PATH=/usr/local/lib:$LD_LIBRARY_PATH
         - ctest -V --output-on-failure -S .gitlab/ci/ctest_test.cmake
+
+    interruptible: true
+
+.cmake_translations_linux:
+    stage: test
+    environment:
+      name: translations
+
+    script:
+        - echo "Pushing translation artifacts"
+        - git config --global user.email "kwrobot+paraview-ci@kitware.com"
+        - git config --global user.name "gitlab-ci"
+        - git clone https://gitlab.kitware.com/paraview/paraview-translations.git
+        - cmake -DNEW_TRANSLATIONS_DIR=./translations -DTRANSLATIONS_DIR=./paraview-translations/en/ -P .gitlab/ci/update_translations.cmake
+        - cd paraview-translations
+        - cmake -B build -DQt5_DIR=/lib64/cmake/Qt5
+        - cmake --build ./build/ --target files_update
+        - if [ -n "$( git status -s )" ]; then git add -A; git commit -m "New strings from $CI_COMMIT_SHORT_SHA"; git push https://token:$PARAVIEW_TRANSLATIONS_TOKEN@gitlab.kitware.com/paraview/paraview-translations.git; else echo "No new string to push to paraview-translations for $CI_COMMIT_SHORT_SHA"; fi
 
     interruptible: true
 

@@ -53,9 +53,6 @@ foreach(option IN LISTS options)
   elseif(no_rendering STREQUAL option)
     set(VTKm_ENABLE_RENDERING "OFF" CACHE STRING "")
 
-  elseif(use_virtuals STREQUAL option)
-    set(VTKm_NO_DEPRECATED_VIRTUAL "OFF" CACHE STRING "")
-
   elseif(no_testing STREQUAL option)
     set(VTKm_ENABLE_TESTING "OFF" CACHE STRING "")
     set(VTKm_ENABLE_TESTING_LIBRARY "OFF" CACHE STRING "")
@@ -70,6 +67,10 @@ foreach(option IN LISTS options)
   elseif(benchmarks STREQUAL option)
     set(VTKm_ENABLE_BENCHMARKS "ON" CACHE STRING "")
     set(ENV{CMAKE_PREFIX_PATH} "$ENV{CMAKE_PREFIX_PATH}:$ENV{HOME}/gbench")
+
+  elseif(min_build STREQUAL option)
+    set(VTKm_BUILD_ALL_LIBRARIES "OFF" CACHE STRING "")
+    set(VTKm_VERBOSE_MODULES "ON" CACHE STRING "")
 
   elseif(mpi STREQUAL option)
     set(VTKm_ENABLE_MPI "ON" CACHE STRING "")
@@ -90,28 +91,30 @@ foreach(option IN LISTS options)
     set(VTKm_ENABLE_HDF5_IO "ON" CACHE STRING "")
 
   elseif(maxwell STREQUAL option)
-    set(VTKm_CUDA_Architecture "maxwell" CACHE STRING "")
+    set(vtkm_cuda_arch "maxwell")
 
   elseif(pascal STREQUAL option)
-    set(VTKm_CUDA_Architecture "pascal" CACHE STRING "")
+    set(vtkm_cuda_arch "pascal")
 
   elseif(volta STREQUAL option)
-    set(VTKm_CUDA_Architecture "volta" CACHE STRING "")
+    set(vtkm_cuda_arch "volta")
 
-  # From turing we set the architecture using the cannonical
-  # CMAKE_CUDA_ARCHITECTURES
   elseif(turing STREQUAL option)
-    set(CMAKE_CUDA_ARCHITECTURES "75" CACHE STRING "")
+    set(vtkm_cuda_arch "turing")
+
+  elseif(ampere STREQUAL option)
+    set(vtkm_cuda_arch "ampere")
 
   elseif(hip STREQUAL option)
     if(CMAKE_VERSION VERSION_LESS_EQUAL 3.20)
       message(FATAL_ERROR "VTK-m requires cmake > 3.20 to enable HIP support")
     endif()
 
-    set(CMAKE_C_COMPILER   "/opt/rocm/llvm/bin/clang" CACHE FILEPATH "")
-    set(CMAKE_CXX_COMPILER "/opt/rocm/llvm/bin/clang++" CACHE FILEPATH "")
     set(VTKm_ENABLE_KOKKOS_HIP ON CACHE STRING "")
-    set(CMAKE_HIP_ARCHITECTURES "gfx900" CACHE STRING "")
+
+    # -O1 and -O2 results in ridiculous build times in ROCm < 5.3
+    set(CMAKE_HIP_FLAGS "-O0 " CACHE STRING "")
+    set(CMAKE_HIP_FLAGS_RELWITHDEBINFO "-g" CACHE STRING "")
 
   elseif(ascent STREQUAL option)
     set(CMAKE_C_FLAGS "-mcpu=power9" CACHE STRING "")
@@ -140,12 +143,37 @@ foreach(option IN LISTS options)
       if(VTKm_ENABLE_CUDA)
         set(CMAKE_CUDA_COMPILER_LAUNCHER "${CCACHE_COMMAND}" CACHE STRING "")
       endif()
+      if(VTKm_ENABLE_KOKKOS_HIP)
+        set(CMAKE_HIP_COMPILER_LAUNCHER "${CCACHE_COMMAND}" CACHE STRING "")
+      endif()
     else()
       message(FATAL_ERROR "CCACHE version [${CCACHE_VERSION}] is <= 4")
     endif()
+
+  elseif(perftest STREQUAL option)
+    set(VTKm_ENABLE_PERFORMANCE_TESTING "ON" CACHE STRING "")
   endif()
 
 endforeach()
+
+# We need to use VTKm_CUDA_Architecture for older CMake versions
+if(vtkm_cuda_arch)
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.18)
+    if(vtkm_cuda_arch STREQUAL "maxwell")
+      set(CMAKE_CUDA_ARCHITECTURES "50" CACHE STRING "")
+    elseif(vtkm_cuda_arch STREQUAL "pascal")
+      set(CMAKE_CUDA_ARCHITECTURES "60" CACHE STRING "")
+    elseif(vtkm_cuda_arch STREQUAL "volta")
+      set(CMAKE_CUDA_ARCHITECTURES "70" CACHE STRING "")
+    elseif(vtkm_cuda_arch STREQUAL "turing")
+      set(CMAKE_CUDA_ARCHITECTURES "75" CACHE STRING "")
+    elseif(vtkm_cuda_arch STREQUAL "ampere")
+      set(CMAKE_CUDA_ARCHITECTURES "80" CACHE STRING "")
+    endif()
+  else()
+    set(VTKm_CUDA_Architecture "${vtkm_cuda_arch}" CACHE STRING "")
+  endif()
+endif()
 
 # Compile tutorials on all builders. The code is small and basic. And since
 # it is the tutorial, it should work really well.
@@ -160,10 +188,6 @@ find_program(SCCACHE_COMMAND NAMES sccache)
 if(SCCACHE_COMMAND)
   set(CMAKE_C_COMPILER_LAUNCHER "${SCCACHE_COMMAND}" CACHE STRING "")
   set(CMAKE_CXX_COMPILER_LAUNCHER "${SCCACHE_COMMAND}" CACHE STRING "")
-
-  if(DEFINED VTKm_ENABLE_KOKKOS_HIP)
-    set(CMAKE_HIP_COMPILER_LAUNCHER "${SCCACHE_COMMAND}" CACHE STRING "")
-  endif()
 
   # Use VTKm_CUDA_Architecture to determine if we need CUDA sccache setup
   # since this will also capture when kokkos is being used with CUDA backing
