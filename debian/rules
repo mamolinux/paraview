@@ -28,6 +28,7 @@ LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS) -Wl,--as-needed
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
 extra_flags += -Wno-dev \
+	-DBUILD_TESTING=OFF \
 	-DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
 	-DCMAKE_BUILD_TYPE=DEBUG \
 	-DPARAVIEW_BUILD_DEVELOPER_DOCUMENTATION=ON \
