@@ -1,10 +1,11 @@
-paraview (5.12.0+dfsg-2) UNRELEASED; urgency=medium
+paraview (5.12.0+dfsg-2) experimental; urgency=medium
 
+  * Team upload.
   * explicitly switch off cmake BUILD_TESTING. No build tests were
     found in previous versions, and the new single Cxx test set from
     plugins/DigitalSignalProcessing (Plugins/DSP) fails.
 
- -- Drew Parsons <dparsons@debian.org>  Wed, 22 May 2024 18:49:46 +0200
+ -- Drew Parsons <dparsons@debian.org>  Wed, 22 May 2024 18:52:50 +0200
 
 paraview (5.12.0+dfsg-1) experimental; urgency=medium
 
