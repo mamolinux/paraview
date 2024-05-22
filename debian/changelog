@@ -1,8 +1,9 @@
-paraview (5.12.0+dfsg-3) UNRELEASED; urgency=medium
+paraview (5.12.0+dfsg-3) experimental; urgency=medium
 
+  * Team upload.
   * don't hardcode version in debian install scripts
 
- -- Drew Parsons <dparsons@debian.org>  Wed, 22 May 2024 21:55:52 +0200
+ -- Drew Parsons <dparsons@debian.org>  Wed, 22 May 2024 22:03:23 +0200
 
 paraview (5.12.0+dfsg-2) experimental; urgency=medium
 
