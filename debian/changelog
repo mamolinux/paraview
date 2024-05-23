@@ -1,3 +1,9 @@
+paraview (5.11.2+dfsg-8) UNRELEASED; urgency=medium
+
+  * debian/tests: stop running tests on s390x (see Bug#1071518)
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 24 May 2024 01:46:58 +0200
+
 paraview (5.11.2+dfsg-7) unstable; urgency=medium
 
   * Team upload.
