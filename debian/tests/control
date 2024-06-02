@@ -1,2 +1,3 @@
 Tests: paraviewtest.py
 Depends: python3-paraview
+Architecture: !s390x
