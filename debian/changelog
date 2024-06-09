@@ -1,3 +1,9 @@
+paraview (5.12.1+dfsg-1) UNRELEASED; urgency=medium
+
+  * New upstream release.
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 09 Jun 2024 22:29:21 +0200
+
 paraview (5.12.0+dfsg-4) experimental; urgency=medium
 
   * Team upload.
