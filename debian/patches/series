@@ -6,4 +6,3 @@ fix.patch
 ffmpeg.patch
 # reproducible.patch
 GmshIO_signed_char.patch
-VTK_XML_append_with_newer_expat.patch
