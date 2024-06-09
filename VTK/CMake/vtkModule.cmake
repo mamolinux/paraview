@@ -130,6 +130,66 @@ function (_vtk_module_split_module_name name prefix)
 endfunction ()
 
 #[==[.rst:
+.. cmake:command:: _vtk_module_optional_dependency_exists
+
+ Detect whether an optional dependency exists or not.
+ |module-internal|
+
+ Optional dependencies need to be detected
+ namespace and target name part.
+
+ .. code-block:: cmake
+
+    _vtk_module_optional_dependency_exists(<dependency>
+      SATISFIED_VAR <var>)
+
+ The result will be returned in the variable specified by ``SATISFIED_VAR``.
+#]==]
+function (_vtk_module_optional_dependency_exists dependency)
+  cmake_parse_arguments(_vtk_optional_dep
+    ""
+    "SATISFIED_VAR;PACKAGE"
+    ""
+    ${ARGN})
+
+  if (_vtk_optional_dep_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR
+      "Unparsed arguments for `_vtk_module_optional_dependency_exists`: "
+      "${_vtk_optional_dep_UNPARSED_ARGUMENTS}")
+  endif ()
+
+  if (NOT _vtk_optional_dep_SATISFIED_VAR)
+    message(FATAL_ERROR
+      "The `SATISFIED_VAR` argument is required.")
+  endif ()
+
+  set(_vtk_optional_dep_satisfied 0)
+  if (TARGET "${dependency}")
+    # If the target is imported, we check its `_FOUND` variable. If it is not
+    # imported, we assume it is set up properly as a normal target (or an
+    # `ALIAS`).
+    get_property(_vtk_optional_dep_is_imported
+      TARGET    "${dependency}"
+      PROPERTY  IMPORTED)
+    if (_vtk_optional_dep_is_imported)
+      _vtk_module_split_module_name("${dependency}" _vtk_optional_dep_parse)
+      set(_vtk_optional_dep_found_var
+        "${_vtk_optional_dep_parse_NAMESPACE}_${_vtk_optional_dep_parse_TARGET_NAME}_FOUND")
+      if (DEFINED "${_vtk_optional_dep_found_var}" AND
+          ${_vtk_optional_dep_found_var})
+        set(_vtk_optional_dep_satisfied 1)
+      endif ()
+    else ()
+      set(_vtk_optional_dep_satisfied 1)
+    endif ()
+  endif ()
+
+  set("${_vtk_optional_dep_SATISFIED_VAR}"
+    "${_vtk_optional_dep_satisfied}"
+    PARENT_SCOPE)
+endfunction ()
+
+#[==[.rst:
 
 .. _module-parse-module:
 
@@ -1798,16 +1858,23 @@ endfunction ()
   function does extra work in kit builds, so circumventing it may break in kit
   builds.
 
+  The ``NO_KIT_EXPORT_IF_SHARED`` argument may be passed to additionally prevent
+  leaking ``PRIVATE`` link targets from kit builds. Intended to be used for
+  targets coming from a ``vtk_module_find_package(PRIVATE_IF_SHARED)`` call.
+  Applies to all ``PRIVATE`` arguments; if different treatment is needed for
+  subsets of these arguments, use a separate call to ``vtk_module_link``.
+
   .. code-block:: cmake
 
     vtk_module_link(<module>
+      [NO_KIT_EXPORT_IF_SHARED]
       [PUBLIC     <link item>...]
       [PRIVATE    <link item>...]
       [INTERFACE  <link item>...])
 #]==]
 function (vtk_module_link module)
   cmake_parse_arguments(PARSE_ARGV 1 _vtk_link
-    ""
+    "NO_KIT_EXPORT_IF_SHARED"
     ""
     "INTERFACE;PUBLIC;PRIVATE")
 
@@ -1828,9 +1895,15 @@ function (vtk_module_link module)
         CREATE_IF_NEEDED
         SETUP_TARGET_NAME _vtk_link_private_kit_link_target)
       foreach (_vtk_link_private IN LISTS _vtk_link_PRIVATE)
+        set(_vtk_link_private
+          "$<LINK_ONLY:${_vtk_link_private}>")
+        if (_vtk_link_NO_KIT_EXPORT_IF_SHARED AND BUILD_SHARED_LIBS)
+          set(_vtk_link_private
+            "$<BUILD_INTERFACE:${_vtk_link_private}>")
+        endif ()
         target_link_libraries("${_vtk_link_private_kit_link_target}"
           INTERFACE
-            "$<LINK_ONLY:${_vtk_link_private}>")
+            "${_vtk_link_private}")
       endforeach ()
     endif ()
   endif ()
@@ -2827,8 +2900,12 @@ function (vtk_module_build)
         get_property(_vtk_build_kit_module_optional_depends GLOBAL
           PROPERTY "_vtk_module_${_vtk_build_kit_module}_optional_depends")
         foreach (_vtk_build_kit_module_private_depend IN LISTS _vtk_build_kit_module_private_depends _vtk_build_kit_module_optional_depends)
-          if (NOT TARGET "${_vtk_build_kit_module_private_depend}")
-            continue ()
+          if (_vtk_build_kit_module_private_depend IN_LIST _vtk_build_kit_module_optional_depends)
+            _vtk_module_optional_dependency_exists("${_vtk_build_kit_module_private_depend}"
+              SATISFIED_VAR _vtk_build_kit_module_has_optional_dep)
+            if (NOT _vtk_build_kit_module_has_optional_dep)
+              continue ()
+            endif ()
           endif ()
 
           # But we don't need to link to modules that are part of the kit we are
@@ -4124,7 +4201,9 @@ function (vtk_module_add_module name)
     get_property(_vtk_add_module_optional_depends GLOBAL
       PROPERTY  "_vtk_module_${_vtk_build_module}_optional_depends")
     foreach (_vtk_add_module_optional_depend IN LISTS _vtk_add_module_optional_depends)
-      if (TARGET "${_vtk_add_module_optional_depend}")
+      _vtk_module_optional_dependency_exists("${_vtk_add_module_optional_depend}"
+        SATISFIED_VAR _vtk_add_module_optional_depend_exists)
+      if (_vtk_add_module_optional_depend_exists)
         set(_vtk_add_module_optional_depend_link "${_vtk_add_module_optional_depend}")
         if (_vtk_add_module_build_with_kit)
           get_property(_vtk_add_module_optional_depend_kit GLOBAL
@@ -4149,7 +4228,7 @@ function (vtk_module_add_module name)
       string(REPLACE "::" "_" _vtk_add_module_optional_depend_safe "${_vtk_add_module_optional_depend}")
       target_compile_definitions("${_vtk_add_module_real_target}"
         PRIVATE
-          "VTK_MODULE_ENABLE_${_vtk_add_module_optional_depend_safe}=$<TARGET_EXISTS:${_vtk_add_module_optional_depend}>")
+          "VTK_MODULE_ENABLE_${_vtk_add_module_optional_depend_safe}=$<BOOL:${_vtk_add_module_optional_depend_exists}>")
     endforeach ()
 
     if (_vtk_add_module_private_depends_forward_link)
@@ -4801,10 +4880,12 @@ function (vtk_module_add_executable name)
     get_property(_vtk_add_executable_optional_depends GLOBAL
       PROPERTY  "_vtk_module_${_vtk_build_module}_optional_depends")
     foreach (_vtk_add_executable_optional_depend IN LISTS _vtk_add_executable_optional_depends)
+      _vtk_module_optional_dependency_exists("${_vtk_add_executable_optional_depend}"
+        SATISFIED_VAR _vtk_add_executable_optional_depend_exists)
       string(REPLACE "::" "_" _vtk_add_executable_optional_depend_safe "${_vtk_add_executable_optional_depend}")
       target_compile_definitions("${_vtk_add_executable_target_name}"
         PRIVATE
-          "VTK_MODULE_ENABLE_${_vtk_add_executable_optional_depend_safe}=$<TARGET_EXISTS:{_vtk_add_executable_optional_depend}>")
+          "VTK_MODULE_ENABLE_${_vtk_add_executable_optional_depend_safe}=$<BOOL:{_vtk_add_executable_optional_depend_exists}>")
     endforeach ()
 
     if (_vtk_module_warnings)
@@ -5134,6 +5215,12 @@ while (_vtk_module_find_package_components_to_check)
   endif ()
   list(APPEND _vtk_module_find_package_components_checked
     \"\${_vtk_module_component}\")
+
+  # Any 'components' with `::` are not from our package and must have been
+  # provided/satisfied elsewhere.
+  if (_vtk_module_find_package_components MATCHES \"::\")
+    continue ()
+  endif ()
 
   list(APPEND _vtk_module_find_package_components
     \"\${_vtk_module_component}\")

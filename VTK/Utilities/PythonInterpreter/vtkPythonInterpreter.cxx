@@ -168,6 +168,7 @@ bool vtkPythonInterpreter::ConsoleBuffering = false;
 std::string vtkPythonInterpreter::StdErrBuffer;
 std::string vtkPythonInterpreter::StdOutBuffer;
 int vtkPythonInterpreter::LogVerbosity = vtkLogger::VERBOSITY_TRACE;
+std::vector<void (*)()> vtkPythonInterpreter::AtExitCallbacks;
 
 #if PY_VERSION_HEX >= 0x03000000
 struct CharDeleter
@@ -351,7 +352,7 @@ void SetupVTKPythonPaths(bool isolated)
   if (!vtkdir.empty())
   {
 #if PY_VERSION_HEX >= 0x03080000
-    vtkPythonScopeGilEnsurer gilEnsurer(false, true);
+    vtkPythonScopeGilEnsurer gilEnsurer;
     CloseDLLDirectoryCookie();
     PyObject* os = PyImport_ImportModule("os");
     if (os)
@@ -392,6 +393,17 @@ void SetupVTKPythonPaths(bool isolated)
   vtkPythonInterpreter::PrependPythonPath(vtkdir.c_str(), "_vtk.zip", /*add_landmark*/ true);
 #endif
 }
+}
+
+int vtkPythonInterpreter::AddAtExitCallback(void (*func)())
+{
+  if (Py_IsInitialized() == 0)
+  {
+    vtkPythonInterpreter::AtExitCallbacks.emplace_back(func);
+    return 1;
+  }
+
+  return Py_AtExit(func);
 }
 
 //------------------------------------------------------------------------------
@@ -514,6 +526,15 @@ bool vtkPythonInterpreter::InitializeWithArgs(int initsigs, int argc, char* argv
     {
       vtkPrependPythonPath(PythonPaths[cc].c_str());
     }
+
+    for (auto* func : vtkPythonInterpreter::AtExitCallbacks)
+    {
+      if (Py_AtExit(func))
+      {
+        return false;
+      }
+    }
+    vtkPythonInterpreter::AtExitCallbacks.clear();
 
     NotifyInterpreters(vtkCommand::EnterEvent);
     return true;

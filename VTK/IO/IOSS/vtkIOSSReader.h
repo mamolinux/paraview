@@ -168,6 +168,7 @@
 VTK_ABI_NAMESPACE_BEGIN
 class vtkDataArraySelection;
 class vtkDataAssembly;
+class vtkIOSSReaderInternal;
 class vtkMultiProcessController;
 class vtkStringArray;
 
@@ -265,7 +266,18 @@ public:
 
   ///@{
   /**
-   * When this flag is on, blocks/sets of like exodus types will be merged.
+   * When this flag is on, caching of data across time-steps is enabled.
+   *
+   * This flag is false/off by default.
+   */
+  void SetCaching(bool value);
+  vtkGetMacro(Caching, bool);
+  vtkBooleanMacro(Caching, bool);
+  ///@}
+
+  ///@{
+  /**
+   * When this flag is on, blocks/sets of exodus like types will be merged.
    *
    * Note: This flag is ignored for non-exodus data.
    */
@@ -632,10 +644,20 @@ public:
   static vtkInformationIntegerKey* ENTITY_ID();
 
 protected:
+  friend class vtkIOSSReaderInternal;
+
   vtkIOSSReader();
   ~vtkIOSSReader() override;
 
+  // For use by vtkIOSSReaderInternal.
+  std::map<std::string, vtkTypeInt64>& GetEntityIdMap(int type);
+
   int FillOutputPortInformation(int port, vtkInformation* info) override;
+
+  static vtkInformationIntegerKey* ENTITY_TYPE();
+
+  int AssemblyTag;
+  vtkIOSSReaderInternal* Internals;
 
 private:
   vtkIOSSReader(const vtkIOSSReader&) = delete;
@@ -646,6 +668,7 @@ private:
   vtkNew<vtkStringArray> EntityIdMapStrings[NUMBER_OF_ENTITY_TYPES + 1];
 
   vtkMultiProcessController* Controller;
+  bool Caching;
   bool MergeExodusEntityBlocks;
   bool ElementAndSideIds;
   bool GenerateFileId;
@@ -657,14 +680,8 @@ private:
   bool ReadGlobalFields;
   bool ReadQAAndInformationRecords;
   char* DatabaseTypeOverride;
-  int AssemblyTag;
   int FileRange[2];
   int FileStride;
-
-  class vtkInternals;
-  vtkInternals* Internals;
-
-  static vtkInformationIntegerKey* ENTITY_TYPE();
 };
 
 VTK_ABI_NAMESPACE_END
