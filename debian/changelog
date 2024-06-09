@@ -1,9 +1,10 @@
-paraview (5.12.1+dfsg-1) UNRELEASED; urgency=medium
+paraview (5.12.1+dfsg-1) unstable; urgency=medium
 
+  * Team upload.
   * New upstream release.
     - applies debian patch VTK_XML_append_with_newer_expat.patch
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 09 Jun 2024 22:29:21 +0200
+ -- Drew Parsons <dparsons@debian.org>  Sun, 09 Jun 2024 22:38:22 +0200
 
 paraview (5.12.0+dfsg-4) experimental; urgency=medium
 
