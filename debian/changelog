@@ -2,6 +2,8 @@ paraview (5.12.1+dfsg-3) UNRELEASED; urgency=medium
 
   * follow the example of vtk9 (MR#1) and link -latomic
     on (32-bit) arches that need it. Closes: #1072939.
+  * skip xdmf3 support on mips64el
+    (gives "relocation truncated" errors)
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 10 Jun 2024 18:18:39 +0200
 

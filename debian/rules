@@ -37,6 +37,9 @@ ifneq (,$(findstring $(DEB_HOST_ARCH_BITS), 32))
 else
     USE_XMDF3=ON
 endif
+ifneq (,$(filter $(DEB_HOST_ARCH), mips64el))
+    USE_XMDF3=OFF
+endif
 
 # Explicit settings of MPI_* is required see
 # http://www.vtk.org/Bug/view.php?id=12572
