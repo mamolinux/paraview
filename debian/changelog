@@ -1,3 +1,10 @@
+paraview (5.12.1+dfsg-2) UNRELEASED; urgency=medium
+
+  * skip xdmf3 support on i386 (and other 32-bit arches), which fail
+    due to changes in int handling. See Bug#1071700.
+
+ -- Drew Parsons <dparsons@debian.org>  Mon, 10 Jun 2024 12:59:54 +0200
+
 paraview (5.12.1+dfsg-1) unstable; urgency=medium
 
   * Team upload.
