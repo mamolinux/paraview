@@ -20,6 +20,12 @@ CFLAGS:=$(shell dpkg-buildflags --get CFLAGS) $(CPPFLAGS) -Wall -pedantic
 CXXFLAGS:=$(shell dpkg-buildflags --get CXXFLAGS) $(CPPFLAGS) -O0
 LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS) -Wl,--as-needed
 
+# libatomic is not automatically linked by the tool chain even when needed
+ifneq (,$(filter $(DEB_HOST_ARCH), armel m68k mips mipsel powerpc sh4))
+  export DEB_CXXFLAGS_MAINT_APPEND += -Wl,--no-as-needed -latomic -Wl,--as-needed
+  export DEB_LDFLAGS_MAINT_APPEND += -Wl,--no-as-needed -latomic -Wl,--as-needed
+endif
+
 # Investigate: Pixie Needs ADIOS1
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderPixie=ON 
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderStaging=ON 
