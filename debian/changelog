@@ -1,11 +1,12 @@
-paraview (5.12.1+dfsg-3) UNRELEASED; urgency=medium
+paraview (5.12.1+dfsg-3) unstable; urgency=medium
 
-  * follow the example of vtk9 (MR#1) and link -latomic
-    on (32-bit) arches that need it. Closes: #1072939.
+  * Team upload.
+  * follow the example of vtk9 (MR#1) and link -latomic on armel
+    and other (32-bit) arches that need it. Closes: #1072939.
   * skip xdmf3 support on mips64el
     (gives "relocation truncated" errors)
 
- -- Drew Parsons <dparsons@debian.org>  Mon, 10 Jun 2024 18:18:39 +0200
+ -- Drew Parsons <dparsons@debian.org>  Wed, 12 Jun 2024 11:56:07 +0200
 
 paraview (5.12.1+dfsg-2) unstable; urgency=medium
 
