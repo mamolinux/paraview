@@ -1,10 +1,11 @@
-paraview (5.12.1+dfsg-4) UNRELEASED; urgency=medium
+paraview (5.12.1+dfsg-4) unstable; urgency=medium
 
+  * Team upload.
   * Build-Depends: libhdf5-mpi-dev
     Don't hardcode MPI implementation for HDF5, use the default.
     (OpenMPI no longer supports 32-bit architectures)
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 08 Sep 2024 14:36:34 +0200
+ -- Drew Parsons <dparsons@debian.org>  Sun, 08 Sep 2024 14:39:48 +0200
 
 paraview (5.12.1+dfsg-3) unstable; urgency=medium
 
