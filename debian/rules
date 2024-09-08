@@ -2,6 +2,7 @@
 #export DH_VERBOSE=1
 
 include /usr/share/dpkg/architecture.mk
+include /usr/share/mpi-default-dev/debian_defaults
 
 DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
@@ -55,7 +56,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_WEB=ON \
 	-DPARAVIEW_BUILD_SHARED_LIBS=ON \
 	-DVTK_SOURCE_DIR=$(CURDIR)/VTK \
-	-DHDF5_ROOT=/usr/lib/$(DEB_HOST_MULTIARCH)/hdf5/openmpi \
+	-DHDF5_ROOT=/usr/lib/$(DEB_HOST_MULTIARCH)/hdf5/$(ARCH_DEFAULT_MPI_IMPL) \
 	-DPARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX="lib/python3/dist-packages" \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4py=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
