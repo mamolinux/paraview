@@ -1,6 +1,7 @@
 paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release.
+  * versioned Build-Depends: libadios2-mpi-c++11-dev (>= 2.10~)
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 13 Sep 2024 21:29:08 +0200
 
