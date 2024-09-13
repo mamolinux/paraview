@@ -7,6 +7,10 @@ set(classes
 set(private_headers
   vtkPVInitializer.h)
 
+  set_source_files_properties(vtkInitializationHelper.cxx
+  PROPERTIES
+    COMPILE_DEFINITIONS "PARAVIEW_USE_PYTHON=$<BOOL:${PARAVIEW_USE_PYTHON}>")
+
 vtk_module_add_module(ParaView::RemotingApplication
   CLASSES ${classes}
   PRIVATE_HEADERS ${private_headers})
@@ -45,6 +49,10 @@ _paraview_remoting_application_optional_xml(
 _paraview_remoting_application_optional_xml(
   TARGETS VTK::DomainsChemistry
   FILES   Resources/filters_domainschemistry.xml)
+
+_paraview_remoting_application_optional_xml(
+  TARGETS VTK::GeovisCore
+  FILES   Resources/proxies_geoviscore.xml)
 
 _paraview_remoting_application_optional_xml(
   TARGETS VTK::IOChemistry
@@ -129,6 +137,10 @@ _paraview_remoting_application_optional_xml(
 _paraview_remoting_application_optional_xml(
   TARGETS VTK::FiltersStatistics
   FILES   Resources/filters_filtersstatistics.xml)
+
+_paraview_remoting_application_optional_xml(
+  TARGETS VTK::FiltersTemporal
+  FILES   Resources/filters_filterstemporal.xml)
 
 _paraview_remoting_application_optional_xml(
   TARGETS VTK::ImagingCore
@@ -222,8 +234,17 @@ _paraview_remoting_application_optional_xml(
   FILES   Resources/proxies_citygml.xml)
 
 _paraview_remoting_application_optional_xml(
+  TARGETS VTK::IOCesium3DTiles
+  FILES   Resources/proxies_cesium3dtiles.xml)
+
+_paraview_remoting_application_optional_xml(
   TARGETS VTK::IOHDF
-  FILES   Resources/readers_iohdf.xml)
+  FILES   Resources/readers_iohdf.xml
+          Resources/writers_iohdf.xml)
+
+_paraview_remoting_application_optional_xml(
+  TARGETS VTK::IOERF
+  FILES   Resources/readers_ioerf.xml)
 
 _paraview_remoting_application_optional_xml(
   TARGETS VTK::IOSegY

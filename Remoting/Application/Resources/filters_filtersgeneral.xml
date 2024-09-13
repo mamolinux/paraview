@@ -39,8 +39,8 @@
   <ProxyGroup name="filters">
     <!-- ==================================================================== -->
     <SourceProxy class="vtkAppendLocationAttributes"
-                 label="Append Location Attributes"
-                 name="AppendLocationAttributes">
+                 label="Coordinates"
+                 name="Coordinates">
       <Documentation long_help="Adds points and/or cell centers as point and/or cell data arrays."
                      short_help="Optionally add point and cell centers as point and cell data arrays.">
                     This filter optionally adds point locations and cell centers to point and cell
@@ -76,13 +76,22 @@
         <Documentation>Adds a cell data array named `CellCenters` that is stores the centers
         of cells in the input.</Documentation>
       </IntVectorProperty>
-      <!-- End AppendLocationAttributes -->
+      <!-- End Coordinates -->
+    </SourceProxy>
+    <SourceProxy class="vtkAppendLocationAttributes"
+                 base_proxyname="Coordinates"
+                 base_proxygroup="filters"
+                 name="AppendLocationAttributes">
+
+      <Deprecated deprecated_in="5.13" to_remove_in="5.14">
+        This has been renamed into 'Coordinates'. Please consider using that instead.
+      </Deprecated>
     </SourceProxy>
 
     <!-- ==================================================================== -->
     <SourceProxy class="vtkBlockIdScalars"
-                 label="Block Scalars"
-                 name="BlockIdScalars">
+                 label="Block Ids"
+                 name="BlockIds">
       <Documentation long_help="The Level Scalars filter uses colors to show levels of a multiblock dataset."
                      short_help="Generate point scalars from level.">The Level
                      Scalars filter uses colors to show levels of a multiblock
@@ -99,9 +108,18 @@
         <Documentation>This property specifies the input to the Level Scalars
         filter.</Documentation>
       </InputProperty>
-      <!-- End GroupIdScalars -->
     </SourceProxy>
-
+    <SourceProxy class="vtkBlockIdScalars"
+                 label="Block Scalars"
+                 base_proxyname="BlockIds"
+                 base_proxygroup="filters"
+                 name="BlockIdScalars">
+      <Deprecated deprecated_in="5.13" to_remove_in="5.14">
+        This filter has been replaced by 'BlockIds'.
+        Please consider using that instead.
+      </Deprecated>
+    </SourceProxy>
+      <!-- End GroupIdScalars -->
     <!-- ==================================================================== -->
     <SourceProxy class="vtkBrownianPoints"
                  label="Random Vectors"
@@ -578,183 +596,6 @@
     </SourceProxy>
 
     <!-- ==================================================================== -->
-    <SourceProxy class="vtkGradientFilter"
-                 label="Gradient Of Unstructured DataSet"
-                 name="UnstructuredGradientLegacy">
-      <Deprecated deprecated_in="5.10" to_remove_in="5.12">
-        This filter has been replaced by 'Gradient'.
-        Please consider using that instead.
-      </Deprecated>
-      <Documentation long_help="Estimate the gradient for each point or cell in any type of dataset."
-                     short_help="Compute gradients for any type of dataset.">
-                     The Gradient (Unstructured) filter estimates the gradient
-                     vector at each point or cell. It operates on any type of
-                     vtkDataSet, and the output is the same type as the input.
-                     If the dataset is a vtkImageData, use the Gradient filter
-                     instead; it will be more efficient for this type of dataset.
-      </Documentation>
-      <InputProperty command="SetInputConnection"
-                     name="Input">
-        <ProxyGroupDomain name="groups">
-          <Group name="sources" />
-          <Group name="filters" />
-        </ProxyGroupDomain>
-        <DataTypeDomain name="input_type">
-          <DataType value="vtkDataSet" />
-        </DataTypeDomain>
-        <InputArrayDomain name="input_array" />
-        <Documentation>
-          This property specifies the input to the Gradient (Unstructured) filter.
-        </Documentation>
-      </InputProperty>
-      <StringVectorProperty command="SetInputArrayToProcess"
-                            element_types="0 0 0 0 2"
-                            label="Scalar Array"
-                            name="SelectInputScalars"
-                            number_of_elements="5">
-        <ArrayListDomain attribute_type="Scalars"
-                         name="array_list">
-          <RequiredProperties>
-            <Property function="Input"
-                      name="Input" />
-          </RequiredProperties>
-        </ArrayListDomain>
-        <Documentation>
-          This property lists the name of the scalar array from which to compute the gradient.
-        </Documentation>
-      </StringVectorProperty>
-      <IntVectorProperty command="SetComputeGradient"
-                         default_values="1"
-                         name="ComputeGradient"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          When this flag is on, the gradient filter will compute the gradient of the input array.
-        </Documentation>
-      </IntVectorProperty>
-      <StringVectorProperty command="SetResultArrayName"
-                            default_values="Gradients"
-                            name="ResultArrayName"
-                            number_of_elements="1">
-        <Documentation>
-          This property provides a name for the output array containing the gradient vectors.
-        </Documentation>
-      </StringVectorProperty>
-      <IntVectorProperty command="SetFasterApproximation"
-                         default_values="0"
-                         name="FasterApproximation"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          When this flag is on, the gradient filter will provide a
-          less accurate (but close) algorithm that performs fewer derivative
-          calculations (and is therefore faster). The error contains some
-          smoothing of the output data and some possible errors on the boundary.
-          This parameter has no effect when performing the gradient of cell
-          data or when the input grid is not a vtkUnstructuredGrid.
-        </Documentation>
-      </IntVectorProperty>
-      <IntVectorProperty command="SetComputeDivergence"
-                         default_values="0"
-                         name="ComputeDivergence"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          When this flag is on, the gradient filter will compute the divergence of a three-component array.
-        </Documentation>
-      </IntVectorProperty>
-      <StringVectorProperty command="SetDivergenceArrayName"
-                            default_values="Divergence"
-                            name="DivergenceArrayName"
-                            number_of_elements="1"
-                            panel_visibility="advanced">
-        <Documentation>
-          This property provides a name for the output array containing the divergence vector.
-        </Documentation>
-      </StringVectorProperty>
-      <IntVectorProperty command="SetComputeVorticity"
-                         default_values="0"
-                         name="ComputeVorticity"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          When this flag is on, the gradient filter will compute the vorticity/curl of a three-component array.
-        </Documentation>
-      </IntVectorProperty>
-      <StringVectorProperty command="SetVorticityArrayName"
-                            default_values="Vorticity"
-                            name="VorticityArrayName"
-                            number_of_elements="1"
-                            panel_visibility="advanced">
-        <Documentation>
-          This property provides a name for the output array containing the vorticity vector.
-        </Documentation>
-      </StringVectorProperty>
-      <IntVectorProperty command="SetComputeQCriterion"
-                         default_values="0"
-                         name="ComputeQCriterion"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <BooleanDomain name="bool" />
-        <Documentation>
-          When this flag is on, the gradient filter will compute the Q-criterion of a three-component array.
-        </Documentation>
-      </IntVectorProperty>
-      <StringVectorProperty command="SetQCriterionArrayName"
-                            default_values="Q-criterion"
-                            name="QCriterionArrayName"
-                            number_of_elements="1"
-                            panel_visibility="advanced">
-        <Documentation>
-          This property provides a name for the output array containing Q-criterion.
-        </Documentation>
-      </StringVectorProperty>
-      <IntVectorProperty command="SetContributingCellOption"
-                         default_values="2"
-                         name="ContributingCellOption"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <EnumerationDomain name="enum">
-          <Entry text="All"
-                 value="0" />
-          <Entry text="Patch"
-                 value="1" />
-          <Entry text="Dataset Max"
-                 value="2" />
-        </EnumerationDomain>
-        <Documentation>
-          Specify which dimensions of cells should be used when computing gradient
-          quantities. Default is to use the dataset's maximum cell dimension.
-        </Documentation>
-      </IntVectorProperty>
-      <IntVectorProperty command="SetReplacementValueOption"
-                         default_values="1"
-                         name="ReplacementValueOption"
-                         number_of_elements="1"
-                         panel_visibility="advanced">
-        <EnumerationDomain name="enum">
-          <Entry text="Zero"
-                 value="0" />
-          <Entry text="NaN"
-                 value="1" />
-          <Entry text="Data Type Min"
-                 value="2" />
-          <Entry text="Data Type Max"
-                 value="3" />
-        </EnumerationDomain>
-        <Documentation>
-          Specify what value to use for when the gradient quantities at a
-          point can't be computed with the selected **ContributingCellOption**.
-        </Documentation>
-      </IntVectorProperty>
-      <!-- End UnstructuredGradientLegacy -->
-    </SourceProxy>
-
-    <!-- ==================================================================== -->
     <SourceProxy class="vtkImageDataToPointSet"
                  label="Image Data to Point Set"
                  name="ImageDataToPointSet">
@@ -909,8 +750,8 @@
 
     <!-- ==================================================================== -->
     <SourceProxy class="vtkOverlappingAMRLevelIdScalars"
-                 label="Level Scalars(Overlapping AMR)"
-                 name="OverlappingLevelIdScalars">
+                 label="Overlapping AMR Level Ids"
+                 name="OverlappingAMRLevelIds">
       <Documentation long_help="The Level Scalars filter uses colors to show levels of a hierarchical dataset."
                      short_help="Generate point scalars from level.">The Level
                      Scalars filter uses colors to show levels of a
@@ -927,6 +768,16 @@
         <Documentation>This property specifies the input to the Level Scalars
         filter.</Documentation>
       </InputProperty>
+    </SourceProxy>
+
+    <SourceProxy class="vtkOverlappingAMRLevelIdScalars"
+                 label="Level Scalars(Overlapping AMR)"
+                 base_proxyname="OverlappingAMRLevelIds"
+                 base_proxygroup="filters"
+                 name="OverlappingLevelIdScalars">
+      <Deprecated deprecated_in="5.13" to_remove_in="5.14">
+        This has been renamed into 'OverlappingAMRLevelIds'. Please consider using that instead.
+      </Deprecated>
       <!-- End GroupIdScalars -->
     </SourceProxy>
 
@@ -1148,7 +999,7 @@
           <Group name="filters" />
         </ProxyGroupDomain>
         <DataTypeDomain name="input_type">
-          <DataType value="vtkUnstructuredGrid" />
+          <DataType value="vtkDataSet" />
         </DataTypeDomain>
         <InputArrayDomain attribute_type="cell" name="input_array" />
         <Documentation>This property specifies the input of the filter.</Documentation>
@@ -1188,7 +1039,7 @@
           <Group name="filters" />
         </ProxyGroupDomain>
         <DataTypeDomain name="input_type">
-          <DataType value="vtkUnstructuredGrid" />
+          <DataType value="vtkDataSet" />
         </DataTypeDomain>
         <InputArrayDomain attribute_type="cell" name="input_array" />
         <Documentation>This property specifies the input of the filter.</Documentation>
@@ -1229,7 +1080,7 @@
           <Group name="filters" />
         </ProxyGroupDomain>
         <DataTypeDomain name="input_type">
-          <DataType value="vtkUnstructuredGrid" />
+          <DataType value="vtkDataSet" />
         </DataTypeDomain>
         <Documentation>This property specifies the input of the
         filter.</Documentation>
@@ -1252,6 +1103,9 @@
 
         This filter provides that capability to specify the data type
         of the attributes and the range for each of the components.
+
+        Note that in the case of an input HTG, only cell random attribute
+        generation is available.
       </Documentation>
       <InputProperty command="SetInputConnection"
                      name="Input">
@@ -1260,7 +1114,9 @@
           <Group name="filters" />
         </ProxyGroupDomain>
         <DataTypeDomain name="input_type">
+          <DataType value="vtkCompositeDataSet" />
           <DataType value="vtkDataSet" />
+          <DataType value="vtkHyperTreeGrid" />
         </DataTypeDomain>
         <Documentation>This property specifies the input to the Random Scalars
         filter.</Documentation>
@@ -1308,6 +1164,11 @@
         <Documentation>Indicate that the generated attributes are
         constant within a block. This can be used to highlight
         blocks in a composite dataset.</Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="InputDataTypeDecorator"
+                                   name="vtkCompositeDataSet"
+                                   mode="visibility"/>
+        </Hints>
       </IntVectorProperty>
       <IntVectorProperty
           name="GeneratePointScalars"
@@ -1317,6 +1178,12 @@
         <BooleanDomain name="bool"/>
         <Documentation>Indicate that point scalars are to be
         generated.</Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="InputDataTypeDecorator"
+                                   name="vtkHyperTreeGrid"
+                                   mode="visibility"
+                                   exclude="1"/>
+        </Hints>
       </IntVectorProperty>
       <IntVectorProperty
           name="GeneratePointVectors"
@@ -1326,6 +1193,12 @@
         <BooleanDomain name="bool"/>
         <Documentation>Indicate that point vectors are to be
         generated.</Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="InputDataTypeDecorator"
+                                   name="vtkHyperTreeGrid"
+                                   mode="visibility"
+                                   exclude="1"/>
+        </Hints>
       </IntVectorProperty>
 
       <IntVectorProperty
@@ -1429,7 +1302,7 @@
 
     <!-- ==================================================================== -->
     <SourceProxy class="vtkSpatioTemporalHarmonicsAttribute"
-                 name="GenerateSpatioTemporalHarmonics">
+                 name="SpatioTemporalHarmonics">
       <Documentation short_help="Add a spatio-temporal harmonics array.">
                      The Spatio Temporal Harmonics Attribute filter adds an
                      array for point data. The values are computed for each
@@ -1477,6 +1350,15 @@
       <PropertyGroup label="Harmonics Settings">
         <Property name="Harmonics" />
       </PropertyGroup>
+    </SourceProxy>
+
+    <SourceProxy class="vtkSpatioTemporalHarmonicsAttribute"
+                 base_proxyname="SpatioTemporalHarmonics"
+                 base_proxygroup="filters"
+                 name="GenerateSpatioTemporalHarmonics">
+      <Deprecated deprecated_in="5.13" to_remove_in="5.14">
+        This has been renamed into 'SpatioTemporalHarmonics'. Please consider using that instead.
+      </Deprecated>
     </SourceProxy>
 
     <!-- ==================================================================== -->
@@ -2120,6 +2002,7 @@
                  name="Transform3" />
           <Proxy group="extended_sources"
                  name="RotateAroundOriginTransform" />
+          <Proxy group="transforms" name="GeoTransform" />
         </ProxyListDomain>
         <Documentation>The values in this property allow you to specify the
         transform (translation, rotation, and scaling) to apply to the input
@@ -2133,6 +2016,15 @@
         <Documentation> If off, only Vectors and Normals will be transformed.
         If on, all three-component data arrays (considered as 3D vectors) will be transformed.
         All other arrays won't be flipped and will only be copied.</Documentation>
+        <Hints>
+          <PropertyWidgetDecorator type="GenericDecorator"
+                                   mode="visibility"
+                                   inverse="1"
+                                   property="Transform"
+                                   value="GeoTransform" />
+          <!-- show this widget when Transform!=GeoTransform (ie.Custom) -->
+        </Hints>
+
       </IntVectorProperty>
       <!-- End TransformFilter -->
     </SourceProxy>

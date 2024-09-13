@@ -1,10 +1,24 @@
 # Lists of paths for artifacts of various stages.
 
+.cdash_annotations_artifacts:
+    artifacts:
+        expire_in: 1d
+        # Because build logs are in here, we should always upload artifacts.
+        when: always
+        reports:
+            annotations:
+                - build/annotations.json
+        paths:
+            - build/cdash-build-id
+
 .cmake_build_artifacts:
     artifacts:
         expire_in: 1d
         # Because build logs are in here, we should always upload artifacts.
         when: always
+        reports:
+            annotations:
+                - build/annotations.json
         paths:
             # Install tree
             - build/install/
@@ -17,6 +31,8 @@
             - build/lib/
             - build/Utilities/KWIML/vtkkwiml/test/kwiml_test
             - build/Utilities/KWIML/vtkkwiml/test/kwiml_test.exe
+            - build/Utilities/KWIML/vtkkwiml/test/kwiml_test.js
+            - build/Utilities/KWIML/vtkkwiml/test/kwiml_test.wasm
 
             # Python packages go here
             - build/lib64/
@@ -41,6 +57,7 @@
 
             # CDash files.
             - build/DartConfiguration.tcl
+            - build/cdash-build-id
 
             # Virtual environment
             - build/ci-venv/
@@ -62,10 +79,13 @@
         # Tests failing should still upload the artifact for further testing.
         when: always
         reports:
+            annotations:
+                - build/annotations.json
             junit:
                 - build/junit.xml
         paths:
             - compile_output.log
+            - build/cdash-build-id
 
 .cmake_test_artifacts:
     artifacts:
@@ -73,6 +93,8 @@
         # Tests failing should still upload the artifact for further testing.
         when: always
         reports:
+            annotations:
+                - build/annotations.json
             junit:
                 - build/junit.xml
         paths:
@@ -84,38 +106,74 @@
 
             # Debugging logs
             - build/Testing/Temporary/Last*.log
+            - build/cdash-build-id
 
 .cmake_tidy_artifacts:
     artifacts:
         expire_in: 1d
         when: always
+        reports:
+            annotations:
+                - build/annotations.json
         paths:
             - compile_output.log
+            - build/cdash-build-id
 
 .cmake_doxygen_artifacts:
     artifacts:
         expire_in: 1d
         when: always
+        reports:
+            annotations:
+                - build/annotations.json
         paths:
             - compile_output.log
             - doxygen_output.log
 
             - build/install/
+            - build/cdash-build-id
 
 .cmake_wheel_artifacts:
     artifacts:
         expire_in: 1d
         when: always
+        reports:
+            annotations:
+                - build/annotations.json
         paths:
             - compile_output.log
             - wheel_output.log
 
             - build/dist/*.whl
             - build/*-wheel-sdk-*.tar.xz
+            - build/cdash-build-id
+
+.cmake_webassembly_artifacts:
+    artifacts:
+        expire_in: 1d
+        when: always
+        paths:
+            - build/bin/vtkWasmSceneManager.*
+            - build/bin/vtk-*-wasm*.tar.gz
 
 .cmake_release_artifacts:
     artifacts:
         expire_in: 1d
         when: always
+        reports:
+            annotations:
+                - build/annotations.json
         paths:
             - release/
+            - build/cdash-build-id
+
+.sphinx_artifacts:
+    artifacts:
+        expire_in: 1d
+        when: always
+        reports:
+            annotations:
+                - build/annotations.json
+        paths:
+          - sphinx_output.log
+          - Documentation/docs/_build/

@@ -1,6 +1,7 @@
 vtk_module_test_data(
   Data/CuspySurface.vtp
   Data/Delaunay/,REGEX:.*
+  Data/HTG/generate_ids.htg
   Data/beach.jpg
   Data/can.ex2
   Data/cow.vtp
@@ -20,6 +21,7 @@ vtk_module_test_data(
   Data/sliding_multi_block_start/sliding_multi_block_start_2_0.vtu
   Data/sliding_multi_block_start/sliding_multi_block_start_3_0.vtu
   Data/slightlyRotated.vtu
+  Data/SynchronizedTemplates2D.vtp
   Data/tex_debug.jpg
   Data/wavelet300Arrays.vti)
 

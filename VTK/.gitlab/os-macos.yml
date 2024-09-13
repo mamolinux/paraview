@@ -53,20 +53,6 @@
     variables:
         VTK_INSTALL: 1
 
-.wheel_macos36_x86_64:
-    extends: .wheel_macos_x86_64
-
-    variables:
-        CMAKE_CONFIGURATION: wheel_macos36_x86_64
-        PYTHON_VERSION_SUFFIX: "3.6"
-
-.wheel_macos37_x86_64:
-    extends: .wheel_macos_x86_64
-
-    variables:
-        CMAKE_CONFIGURATION: wheel_macos37_x86_64
-        PYTHON_VERSION_SUFFIX: "3.7"
-
 .wheel_macos38_x86_64:
     extends: .wheel_macos_x86_64
 
@@ -202,12 +188,19 @@
     - git submodule sync --recursive
     - git submodule update --init --recursive
 
+.before_script_macos_deps: &before_script_macos_deps
+    # currently not downloading adios for macos wheels
+    # this way we can only get it for non-wheel macos builds
+    - cmake -P .gitlab/ci/download_adios2.cmake
+    - export CMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH:$PWD/.gitlab/adios2
+
 .cmake_build_macos:
     stage: build
     extends: .warning_policy
 
     script:
         - *before_script_macos
+        - *before_script_macos_deps
         - .gitlab/ci/sccache.sh
         # Allow the server to already be running.
         - "sccache --start-server || :"
@@ -224,6 +217,7 @@
 
     script:
         - *before_script_macos
+        - *before_script_macos_deps
         - ctest --output-on-failure -V -S .gitlab/ci/ctest_test.cmake
     interruptible: true
 
