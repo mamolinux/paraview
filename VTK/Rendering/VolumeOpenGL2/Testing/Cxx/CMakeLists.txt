@@ -13,6 +13,7 @@ set (VolumeOpenGL2CxxTests
   TestGPURayCastModelTransformMatrix.cxx
   TestGPURayCastMultiVolumeClipping.cxx
   TestGPURayCastSlicePlane.cxx
+  TestGPURayCastSSAO.cxx
   TestGPURayCastTextureStreaming.cxx
   TestGPURayCastTextureStreamingMask.cxx
   TestGPURayCastToggleJittering.cxx

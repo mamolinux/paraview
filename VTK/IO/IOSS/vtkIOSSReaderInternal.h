@@ -27,6 +27,7 @@
 #include VTK_IOSS(Ioss_StructuredBlock.h)
 // clang-format on
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <set>
@@ -65,13 +66,14 @@ using DatabaseHandle = std::pair<std::string, int>;
  * @class vtkIOSSReaderInternal
  * @brief Internal methods and state for the IOSS reader.
  *
- * Note that this class is not part of the public API of VTK
- * and thus has no export macros. It has been put in a separate
- * file so that a subclass of the reader local to this module
- * (vtkIOSSCellGridReader) can access it.
+ * Note that this class is not part of the public API of VTK and thus
+ * has no export macros. It has been put in a separate file so that a
+ * subclass of the reader local to this module (vtkIOSSCellGridReader)
+ * can access it and so it can be subclassed.
  */
 class vtkIOSSReaderInternal
 {
+protected:
   // It's okay to instantiate this multiple times.
   Ioss::Init::Initializer io;
 
@@ -111,6 +113,7 @@ public:
     : IOSSReader(reader)
   {
   }
+  virtual ~vtkIOSSReaderInternal() = default; // Force polymorphism
 
   Ioss::PropertyManager DatabaseProperties;
   std::set<std::string> FileNames;
@@ -130,20 +133,7 @@ public:
    */
   void ClearCache() { this->Cache.Clear(); }
   void ResetCacheAccessCounts() { this->Cache.ResetAccessCounts(); }
-  void ClearCacheUnused()
-  {
-    switch (this->Format)
-    {
-      case vtkIOSSUtilities::DatabaseFormatType::CATALYST:
-        // For Catalyst, we don't want to hold on to the cache for longer than
-        // the RequestData pass. For we clear it entirely here.
-        this->Cache.Clear();
-        break;
-      default:
-        this->Cache.ClearUnused();
-        break;
-    }
-  }
+  void ClearCacheUnused() { this->Cache.ClearUnused(); }
   ///@}
 
   /**
@@ -181,6 +171,12 @@ public:
   bool UpdateTimeInformation(vtkIOSSReader* self);
 
   /**
+   * Checks if the entity and field selections have changed.
+   */
+  bool NeedToUpdateEntityAndFieldSelections(
+    vtkIOSSReader* self, const std::vector<DatabaseHandle>& dbaseHandles);
+
+  /**
    * Populates various `vtkDataArraySelection` objects on the vtkIOSSReader with
    * names for entity-blocks, -sets, and fields defined on them.
    */
@@ -191,7 +187,7 @@ public:
    */
   bool UpdateAssembly(vtkIOSSReader* self, int* tag);
 
-  vtkDataAssembly* GetAssembly() const { return this->Assembly; }
+  vtkDataAssembly* GetAssembly() const;
 
   /**
    * Fills up the output data-structure based on the entity blocks/sets chosen
@@ -230,6 +226,11 @@ public:
    * Read global fields.
    */
   bool GetGlobalFields(vtkFieldData* fd, const DatabaseHandle& handle, int timestep);
+
+  /**
+   * Get if there are restart files available.
+   */
+  bool HaveRestartFiles() const { return this->DatabaseTimes.size() > 1; }
 
   /**
    * Returns the list of fileids, if any to be read for a given "piece" for the
@@ -283,6 +284,22 @@ public:
   }
 
   /**
+   * Returns if the given database handles have regions already created.
+   */
+  bool HaveCreatedRegions(const std::vector<DatabaseHandle>& dbaseHandles)
+  {
+    if (this->RegionMap.empty())
+    {
+      return false;
+    }
+    const bool allHandlesAreNew =
+      std::all_of(dbaseHandles.begin(), dbaseHandles.end(), [&](const DatabaseHandle& handle) {
+        return this->RegionMap.find(handle) == this->RegionMap.end();
+      });
+    return !allHandlesAreNew;
+  }
+
+  /**
    * Releases any open file handles.
    */
   void ReleaseHandles()
@@ -318,7 +335,7 @@ public:
 
   void ResetDatabaseNamesMTime() { this->DatabaseNamesMTime = vtkTimeStamp(); }
 
-private:
+protected:
   std::vector<int> GetFileIds(const std::string& dbasename, int myrank, int numRanks) const;
   Ioss::Region* GetRegion(const std::string& dbasename, int fileid);
   Ioss::Region* GetRegion(const DatabaseHandle& handle)

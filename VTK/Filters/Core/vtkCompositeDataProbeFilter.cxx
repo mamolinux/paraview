@@ -102,6 +102,7 @@ int vtkCompositeDataProbeFilter::RequestData(
     htgProbe->SetSourceData(sourceHTG);
     htgProbe->SetTolerance(this->Tolerance);
     htgProbe->SetComputeTolerance(this->ComputeTolerance);
+    htgProbe->SetUseImplicitArrays(this->UseImplicitArrays);
     htgProbe->Update();
     vtkDataSet* htgOutput = htgProbe->GetOutput();
     output->ShallowCopy(htgOutput);
@@ -177,6 +178,7 @@ int vtkCompositeDataProbeFilter::RequestData(
           if (!(*globIt) && (*locIt))
           {
             addPoints->InsertNextId(index);
+            *globIt = *locIt; // Mark the global point as valid
           }
         }
         vtkIdType nArrays = sourceHTG->GetCellData()->GetNumberOfArrays();
