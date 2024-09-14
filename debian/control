@@ -80,6 +80,8 @@ Recommends: mpi-default-bin,
             paraview-doc
 Suggests: hdf5-tools,
           h5utils
+Breaks: paraview-dev (<< 5.13~)
+Replaces: paraview-dev (<< 5.13~)
 Description: Parallel Visualization Application
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The

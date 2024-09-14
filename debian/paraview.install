@@ -14,13 +14,6 @@ usr/share/applications/org.paraview.ParaView.desktop
 usr/share/metainfo/org.paraview.ParaView.appdata.xml
 usr/share/vtk-pv*/proj/*
 usr/bin/smTestDriver-pv*
-usr/bin/vtkParseJava-pv*
-usr/bin/vtkProbeOpenGLVersion-pv*
-usr/bin/vtkProcessXML-pv*
-usr/bin/vtkWrapHierarchy-pv*
-usr/bin/vtkWrapJava-pv*
-usr/bin/vtkWrapPython-pv*
-usr/bin/vtkWrapPythonInit-pv*
-usr/bin/vtkprotoc-pv*
+usr/bin/vtk*-pv*
 usr/share/paraview-*/xmls/ParaViewFilters.xml
 usr/share/paraview-*/xmls/ParaViewSources.xml
