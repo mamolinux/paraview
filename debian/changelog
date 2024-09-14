@@ -5,6 +5,8 @@ paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
   * install all vtk utilities usr/bin/vtk*-pv* in paraview package.
     Don't install usr/bin/vtkWrapClientServer* in paraview-dev.
     paraview Breaks/Replaces: paraview-dev (<< 5.13~)
+  * drop unused debian patches
+    py3.patch vtk-fix.patch reproducible.patch
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 13 Sep 2024 21:29:08 +0200
 

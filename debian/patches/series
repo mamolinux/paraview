@@ -4,5 +4,4 @@ vtk-cmake-findffmpeg-cmake.patch
 sqlite.patch
 fix.patch
 ffmpeg.patch
-# reproducible.patch
 GmshIO_signed_char.patch
