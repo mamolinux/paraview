@@ -31,15 +31,10 @@ endif
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderPixie=ON 
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderStaging=ON 
 
-# i386 (and other 32-bit arches) fails on xdmf3 due to changes in int handling
-# See Bug#1071700
-ifneq (,$(findstring $(DEB_HOST_ARCH_BITS), 32))
+ifneq (,$(filter $(DEB_HOST_ARCH), mips64el))
     USE_XMDF3=OFF
 else
     USE_XMDF3=ON
-endif
-ifneq (,$(filter $(DEB_HOST_ARCH), mips64el))
-    USE_XMDF3=OFF
 endif
 
 # Explicit settings of MPI_* is required see
