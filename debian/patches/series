@@ -7,3 +7,4 @@ ffmpeg.patch
 # reproducible.patch
 GmshIO_signed_char.patch
 xdmf3_32bit.patch
+logparser_regex_esc-MR7002.patch

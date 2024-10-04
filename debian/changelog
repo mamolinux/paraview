@@ -4,6 +4,8 @@ paraview (5.12.1+dfsg-5) UNRELEASED; urgency=medium
     systems. See https://stackoverflow.com/a/1505839/12401525
     Keep xdmf3 support deactivated on mips64el.
     Closes: #1071700.
+  * debian patch logparser_regex_esc-MR7002.patch applies upstream
+    MR#7002 to fix regex escape codes. Closes: #1072959.
 
  -- Drew Parsons <dparsons@debian.org>  Thu, 03 Oct 2024 15:25:45 +0200
 
