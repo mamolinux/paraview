@@ -1,5 +1,6 @@
-paraview (5.12.1+dfsg-5) UNRELEASED; urgency=medium
+paraview (5.12.1+dfsg-5) unstable; urgency=medium
 
+  * Team upload.
   * debian patch xdmf3_32bit.patch enables XDMF3 support on 32-bit
     systems. See https://stackoverflow.com/a/1505839/12401525
     Keep xdmf3 support deactivated on mips64el.
@@ -12,7 +13,7 @@ paraview (5.12.1+dfsg-5) UNRELEASED; urgency=medium
     - syntax_warnings.patch applies raw r prefix to other stray regexes
       and uses '==' not 'is' to test string equality
 
- -- Drew Parsons <dparsons@debian.org>  Thu, 03 Oct 2024 15:25:45 +0200
+ -- Drew Parsons <dparsons@debian.org>  Sun, 13 Oct 2024 17:13:39 +0200
 
 paraview (5.12.1+dfsg-4) unstable; urgency=medium
 
