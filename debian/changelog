@@ -1,6 +1,7 @@
 paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release.
+    - applies debian patch syntax_warnings_MR6932.patch
   * versioned Build-Depends: libadios2-mpi-c++11-dev (>= 2.10~)
   * install all vtk utilities usr/bin/vtk*-pv* in paraview package.
     Don't install usr/bin/vtkWrapClientServer* in paraview-dev.
