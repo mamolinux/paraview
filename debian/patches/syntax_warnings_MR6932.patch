@@ -1,0 +1,27 @@
+From a7597925cec0e9b2f1fc1cb63ef161342c5670fc Mon Sep 17 00:00:00 2001
+From: Spiros Tsalikis <spiros.tsalikis@kitware.com>
+Date: Mon, 8 Jul 2024 11:22:51 -0400
+Subject: [PATCH] smtrace: Fix invalid escape character
+
+---
+ Wrapping/Python/paraview/smtrace.py | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+Index: paraview/Wrapping/Python/paraview/smtrace.py
+===================================================================
+--- paraview.orig/Wrapping/Python/paraview/smtrace.py	2024-10-04 14:22:45.822836773 +0200
++++ paraview/Wrapping/Python/paraview/smtrace.py	2024-10-04 14:23:40.530523910 +0200
+@@ -355,11 +355,11 @@
+       varname = arrayName
+       regex = re.compile(r"(^Separate_)([0-9]*)_(.*$)")
+       if re.match(regex, arrayName):
+-        gid = re.sub(regex, "\g<2>", arrayName)
++        gid = re.sub(regex, "\\g<2>", arrayName)
+         representation = next((value for key, value in simple.GetRepresentations().items() if key[1] == gid), None)
+         if representation:
+           repAccessor = Trace.get_accessor(representation)
+-          arrayName = re.sub(regex, "\g<3>", arrayName)
++          arrayName = re.sub(regex, "\\g<3>", arrayName)
+           varname = ("Separate_%s_%s" % (repAccessor, arrayName))
+       return arrayName, varname, representation
+ 

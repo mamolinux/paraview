@@ -1,0 +1,65 @@
+Index: paraview/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/cisview.py
+===================================================================
+--- paraview.orig/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/cisview.py	2024-01-04 12:55:11.677734361 +0100
++++ paraview/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/cisview.py	2024-10-04 14:06:55.995085858 +0200
+@@ -265,7 +265,7 @@
+                         self.cdb.tablename, image, layer, channel)
+             results = self.cdb.execute(query)
+ 
+-            if not results[0][0] is "":
++            if not results[0][0] == "":
+                 data["colormap"]["type"] = "url"
+                 data["colormap"]["url"] = results[0][0]
+                     
+Index: paraview/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/imageview.py
+===================================================================
+--- paraview.orig/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/imageview.py	2024-01-04 12:55:11.677734361 +0100
++++ paraview/ThirdParty/cinemasci/paraview/tpl/cinemasci/cis/imageview.py	2024-10-04 14:06:06.314342810 +0200
+@@ -205,7 +205,7 @@
+         if "type" in params:
+             # for now, parse as a local file
+             # TODO: add logic to detect and load remote URLs
+-            if params["type"] is "url":
++            if params["type"] == "url":
+                 # this path is currently required to be a ParaView json colormap
+                 # local to the cinema database 
+                 fullpath = os.path.join(self.cisview.cdb.path, params["url"])
+Index: paraview/VTK/Web/Python/vtkmodules/web/testing.py
+===================================================================
+--- paraview.orig/VTK/Web/Python/vtkmodules/web/testing.py	2024-10-03 15:16:26.325615243 +0200
++++ paraview/VTK/Web/Python/vtkmodules/web/testing.py	2024-10-04 14:15:51.744608353 +0200
+@@ -684,7 +684,7 @@
+     # The test name will be generated from the python script name, so
+     # match and capture a bunch of contiguous characters which are
+     # not '.', '\', or '/', followed immediately by the string '.py'.
+-    fnamePattern = re.compile("([^\.\/\\\]+)\.py")
++    fnamePattern = re.compile(r"([^\.\/\\\]+)\.py")
+     fmatch = re.search(fnamePattern, testScriptFile)
+     if fmatch:
+         testName = fmatch.group(1)
+Index: paraview/VTK/Wrapping/Python/vtkmodules/util/vtkMethodParser.py
+===================================================================
+--- paraview.orig/VTK/Wrapping/Python/vtkmodules/util/vtkMethodParser.py	2024-06-09 22:07:59.766129297 +0200
++++ paraview/VTK/Wrapping/Python/vtkmodules/util/vtkMethodParser.py	2024-10-04 14:12:00.935651476 +0200
+@@ -301,7 +301,7 @@
+         self.dir_get_meths = dir_p.get_methods ()
+ 
+         self._get_str_obj (vtk_obj)
+-        patn = re.compile ("  \S")
++        patn = re.compile (r"  \S")
+ 
+         for method in self.methods[:]:
+             if not patn.match (method):
+Index: paraview/Wrapping/Python/paraview/smtesting.py
+===================================================================
+--- paraview.orig/Wrapping/Python/paraview/smtesting.py	2024-10-04 14:18:27.965571811 +0200
++++ paraview/Wrapping/Python/paraview/smtesting.py	2024-10-04 14:18:34.789466816 +0200
+@@ -85,7 +85,7 @@
+   except:
+     return Error("Failed to open state file %s" % filename)
+ 
+-  regExp = re.compile("\${DataDir}")
++  regExp = re.compile(r"\${DataDir}")
+   data = regExp.sub(DataDir, data)
+   if not parser.Parse(data):
+     return Error("Failed to parse")

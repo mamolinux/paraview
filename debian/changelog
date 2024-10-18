@@ -10,6 +10,23 @@ paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 13 Sep 2024 21:29:08 +0200
 
+paraview (5.12.1+dfsg-5) unstable; urgency=medium
+
+  * Team upload.
+  * debian patch xdmf3_32bit.patch enables XDMF3 support on 32-bit
+    systems. See https://stackoverflow.com/a/1505839/12401525
+    Keep xdmf3 support deactivated on mips64el.
+    Closes: #1071700.
+  * add debian patches to avoid syntax warnings. Closes: #1072959.
+    - logparser_regex_esc-MR7002.patch applies upstream MR#7002 to fix
+      regex escape codes
+    - syntax_warnings_MR6932.patch applies upstream MR#6932 to fix
+      regex in smtrace.py
+    - syntax_warnings.patch applies raw r prefix to other stray regexes
+      and uses '==' not 'is' to test string equality
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 13 Oct 2024 17:13:39 +0200
+
 paraview (5.12.1+dfsg-4) unstable; urgency=medium
 
   * Team upload.
