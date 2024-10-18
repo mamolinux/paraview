@@ -1,5 +1,6 @@
-paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
+paraview (5.13.0+dfsg-1) experimental; urgency=medium
 
+  * Team upload.
   * New upstream release.
     - applies debian patch syntax_warnings_MR6932.patch
   * versioned Build-Depends: libadios2-mpi-c++11-dev (>= 2.10~)
@@ -9,7 +10,7 @@ paraview (5.13.0+dfsg-1) UNRELEASED; urgency=medium
   * drop unused debian patches
     py3.patch vtk-fix.patch reproducible.patch
 
- -- Drew Parsons <dparsons@debian.org>  Fri, 13 Sep 2024 21:29:08 +0200
+ -- Drew Parsons <dparsons@debian.org>  Fri, 18 Oct 2024 20:40:21 +0200
 
 paraview (5.12.1+dfsg-5) unstable; urgency=medium
 
