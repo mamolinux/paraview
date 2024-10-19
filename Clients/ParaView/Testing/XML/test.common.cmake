@@ -1460,6 +1460,7 @@ list(APPEND TESTS_WITH_BASELINES
   PointInterpolator.xml
   PointVolumeInterpolator.xml
   PolarAxes.xml
+  PolarAxesRemoteRendering.xml
   PolarAxes2D.xml
   PolyLineAndSplineSources.xml
   PropertyConversion.xml
@@ -2075,6 +2076,16 @@ if (TARGET ParaView::paraview)
     ARGS "--state=${CMAKE_CURRENT_SOURCE_DIR}/boxClip.5.6.pvsm"
     BASELINE_DIR ${PARAVIEW_TEST_BASELINE_DIR}
     TEST_SCRIPTS BoxClipStateBackwardsCompatibility.xml)
+
+  paraview_add_client_tests(
+    ARGS "--data=${paraview_test_data_directory_output}/Testing/Data/FileSeries/blow..vtk"
+    TEST_SCRIPTS CheckDataArgumentsWithFileSeries.xml
+  )
+
+  paraview_add_client_tests(
+    ARGS " ${paraview_test_data_directory_output}/Testing/Data/FileSeries/blow..vtk"
+    TEST_SCRIPTS CheckPositionalArgumentsWithFileSeries.xml
+  )
 
   if (PARAVIEW_USE_PYTHON)
     # Test whether or not we can load a Python state file with the --state
