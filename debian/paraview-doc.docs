@@ -1,1 +1,3 @@
-debian/tmp/usr/share/doc/ParaView/paraview.qch
+#debian/tmp/usr/share/doc/ParaView/paraview.qch
+README.md
+Documentation/release

@@ -74,10 +74,10 @@ Depends: tclsh,
          python3-matplotlib,
          python3-mpi4py
 Recommends: mpi-default-bin,
-            python3-paraview,
-            paraview-doc
+            python3-paraview
 Suggests: hdf5-tools,
-          h5utils
+          h5utils,
+          paraview-doc
 Breaks: paraview-dev (<< 5.13~)
 Replaces: paraview-dev (<< 5.13~)
 Description: Parallel Visualization Application
