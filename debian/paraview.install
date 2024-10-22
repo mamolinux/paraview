@@ -8,6 +8,7 @@ usr/bin/pvserver
 usr/lib/*/*.so.*
 usr/lib/*/*.so
 # usr/lib/*/catalyst/*.so
+usr/lib/*/paraview*/paraview.conf
 usr/lib/*/paraview*/plugins
 usr/share/icons/hicolor/*
 usr/share/applications/org.paraview.ParaView.desktop

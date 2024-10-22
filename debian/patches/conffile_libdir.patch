@@ -1,0 +1,139 @@
+Index: paraview/CMake/ParaViewClient.cmake
+===================================================================
+--- paraview.orig/CMake/ParaViewClient.cmake	2024-10-22 23:53:30.938421845 +0200
++++ paraview/CMake/ParaViewClient.cmake	2024-10-22 23:53:30.934421803 +0200
+@@ -453,7 +453,7 @@
+     set(_paraview_client_binary_destination
+       "${_paraview_client_RUNTIME_DESTINATION}")
+     set(_paraview_client_conf_destination
+-      "${_paraview_client_binary_destination}")
++      "${_paraview_client_LIBRARY_DESTINATION}/paraview${paraview_version_suffix}")
+     if (APPLE)
+       string(APPEND _paraview_client_binary_destination
+         "/${_paraview_client_NAME}.app/Contents/Resources")
+Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
+===================================================================
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-22 23:53:30.938421845 +0200
++++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-22 23:53:30.934421803 +0200
+@@ -277,6 +277,19 @@
+   // it makes sense to look for plugin configuration xmls and such only for
+   // shared-builds. for static builds, it's not only not necessary, but also not
+   // correct as we're missing all statically linked plugins that are available.
++  const std::string lib_dir = pm->GetLibDir();
++  if (!lib_dir.empty())
++  {
++    // Load it from the lib dir where plugins are installed
++    {
++      auto conf = lib_dir + "/" + appname + ".conf";
++      if (vtksys::SystemTools::FileExists(conf))
++      {
++        this->LoadPluginConfigurationXMLConf(lib_dir, conf);
++        return;
++      }
++    }
++  }
+   const std::string exe_dir = pm->GetSelfDir();
+   if (!exe_dir.empty())
+   {
+Index: paraview/Remoting/Core/vtkProcessModule.h
+===================================================================
+--- paraview.orig/Remoting/Core/vtkProcessModule.h	2024-10-22 23:53:30.938421845 +0200
++++ paraview/Remoting/Core/vtkProcessModule.h	2024-10-22 23:58:01.721758526 +0200
+@@ -237,6 +237,10 @@
+    * The directory containing the current executable (or empty if unknown).
+    */
+   const std::string& GetSelfDir() const { return this->SelfDir; }
++  /**
++   * The library directory containing plugins and plugin conf file (or empty if unknown).
++   */
++  const std::string& GetLibDir() const { return this->LibDir; }
+ 
+   ///@{
+   /**
+@@ -303,6 +307,12 @@
+    */
+   void SetExecutablePath(const std::string& path);
+ 
++  /**
++   * Sets the library path of the process so that ParaView can, e.g., load
++   * plugins installed in the default plugin dir.
++   */
++  void SetLibraryPath(const std::string& path);
++
+   vtkProcessModuleInternals* Internals;
+ 
+   // vtkSessionIterator needs access to vtkInternals to be able to iterate over
+@@ -340,6 +350,7 @@
+ 
+   std::string ProgramPath;
+   std::string SelfDir;
++  std::string LibDir;
+ 
+   static int DefaultMinimumGhostLevelsToRequestForStructuredPipelines;
+   static int DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines;
+Index: paraview/CMakeLists.txt
+===================================================================
+--- paraview.orig/CMakeLists.txt	2024-10-22 23:53:30.938421845 +0200
++++ paraview/CMakeLists.txt	2024-10-22 23:53:30.934421803 +0200
+@@ -935,11 +935,18 @@
+   endif ()
+ endforeach ()
+ 
++option("PARAVIEW_LIB_SUBDIR" "The subdir in LIBRARY_DESTINATION in which the plugins dir is installed" "")
++mark_as_advanced("PARAVIEW_LIB_SUBDIR")
++if (NOT PARAVIEW_LIB_SUBDIR)
++  set(PARAVIEW_LIB_SUBDIR "paraview${paraview_version_suffix}")
++endif ()
++set(PARAVIEW_LIBDIR "${CMAKE_INSTALL_LIBDIR}/${PARAVIEW_LIB_SUBDIR}")
++
+ paraview_plugin_build(
+   HEADERS_DESTINATION   "${CMAKE_INSTALL_INCLUDEDIR}/paraview${paraview_version_suffix}"
+   RUNTIME_DESTINATION   "${CMAKE_INSTALL_BINDIR}"
+   LIBRARY_DESTINATION   "${CMAKE_INSTALL_LIBDIR}"
+-  LIBRARY_SUBDIRECTORY  "paraview${paraview_version_suffix}/plugins"
++  LIBRARY_SUBDIRECTORY  "${PARAVIEW_LIB_SUBDIR}/plugins"
+   CMAKE_DESTINATION     "${paraview_cmake_destination}"
+   PLUGINS_FILE_NAME "paraview.plugins.xml"
+   USE_FILE_SETS     ON
+Index: paraview/Remoting/Core/vtkProcessModule.cxx
+===================================================================
+--- paraview.orig/Remoting/Core/vtkProcessModule.cxx	2024-10-22 23:53:30.938421845 +0200
++++ paraview/Remoting/Core/vtkProcessModule.cxx	2024-10-22 23:53:30.934421803 +0200
+@@ -320,6 +320,9 @@
+   // Create the process module.
+   vtkProcessModule::Singleton = vtkSmartPointer<vtkProcessModule>::New();
+   vtkProcessModule::Singleton->DetermineExecutablePath(argc, argv);
++#ifdef PARAVIEW_LIBDIR
++  vtkProcessModule::Singleton->SetLibraryPath(PARAVIEW_LIBDIR)
++#endif
+   vtkProcessModule::Singleton->InitializePythonEnvironment();
+   return true;
+ }
+@@ -612,6 +615,12 @@
+ }
+ 
+ //----------------------------------------------------------------------------
++void vtkProcessModule::SetLibraryPath(const std::string& path)
++{
++  this->LibDir = vtkPSystemTools::CollapseFullPath(path);
++}
++
++//----------------------------------------------------------------------------
+ bool vtkProcessModule::InitializePythonEnvironment()
+ {
+ #if VTK_MODULE_ENABLE_VTK_PythonInterpreter
+Index: paraview/Remoting/Core/CMakeLists.txt
+===================================================================
+--- paraview.orig/Remoting/Core/CMakeLists.txt	2024-10-22 23:53:30.938421845 +0200
++++ paraview/Remoting/Core/CMakeLists.txt	2024-10-22 23:53:30.934421803 +0200
+@@ -85,6 +85,10 @@
+   list(APPEND vtkProcessModule_defines
+     PARAVIEW_INITIALIZE_MPI_ON_CLIENT)
+ endif ()
++if (PARAVIEW_LIBDIR)
++  list(APPEND vtkProcessModule_defines
++    "PARAVIEW_LIBDIR=${PARAVIEW_LIBDIR}")
++endif ()
+ set_source_files_properties(vtkProcessModule.cxx
+   PROPERTIES
+     COMPILE_DEFINITIONS "${vtkProcessModule_defines}")

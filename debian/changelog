@@ -6,6 +6,13 @@ paraview (5.13.1+dfsg-4) UNRELEASED; urgency=medium
     Install README.md and Documentation/release so paraview-doc at
     least contains something. Demote dependency to
     paraview Suggests: paraview-doc not Recommends.
+  * debian patch conffile_libdir.patch defines option
+    PARAVIEW_LIB_SUBDIR as the paraview library subdir in which plugins
+    are installed and installs the plugin conffile there instead of
+    the executable dir /usr/bin. Enables plugins to be found by the
+    Plugin Manager. Previously we were blocking the conffile from
+    installation in /usr/bin so plugins were not found.
+    See troubleshooting in upstream Issue#22642.
 
  -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 16:05:45 +0200
 
