@@ -1,8 +1,9 @@
-paraview (5.13.1+dfsg-3) UNRELEASED; urgency=medium
+paraview (5.13.1+dfsg-3) unstable; urgency=medium
 
+  * Team upload.
   * Build-Depends: qt6-5compat-dev
 
- -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 10:02:38 +0200
+ -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 10:24:53 +0200
 
 paraview (5.13.1+dfsg-2) unstable; urgency=medium
 
