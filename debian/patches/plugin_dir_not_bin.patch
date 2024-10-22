@@ -1,0 +1,24 @@
+Index: paraview/Remoting/Core/vtkPVPluginLoader.cxx
+===================================================================
+--- paraview.orig/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-22 03:35:55.143914794 +0200
++++ paraview/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-22 03:58:33.973196363 +0200
+@@ -307,12 +307,15 @@
+     if (!appDir.empty())
+     {
+       appDir += "/plugins";
+-      if (!paths.empty())
++      if (!appDir.empty())
+       {
+-        paths += ENV_PATH_SEP;
++	if (!paths.empty())
++	  {
++	    paths += ENV_PATH_SEP;
++	  }
++	paths += appDir;
++	vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "appDir: %s", appDir.c_str());
+       }
+-      paths += appDir;
+-      vtkVLogF(PARAVIEW_LOG_PLUGIN_VERBOSITY(), "appDir: %s", appDir.c_str());
+     }
+ 
+     // pqPluginManager::pluginPaths() used to automatically load plugins a host

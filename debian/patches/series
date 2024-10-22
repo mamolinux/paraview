@@ -7,3 +7,4 @@ ffmpeg.patch
 GmshIO_signed_char.patch
 xdmf3_32bit.patch
 syntax_warnings.patch
+plugin_dir_not_bin.patch

@@ -5,6 +5,9 @@ paraview (5.13.1+dfsg-2) UNRELEASED; urgency=medium
     and /usr/lib/*/paraview-*/plugins/ in the Plugin Manager.
     Not clear why the latter do not already appear, see
     https://gitlab.kitware.com/paraview/paraview/-/issues/22642
+  * debian patch plugin_dir_not_bin.patch only adds $appDir/plugins
+    to the plugin search path if it exists. It should not exist
+    (appDir is the executable dir, /usr/bin). Closes: #952390.
 
  -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 03:48:53 +0200
 
