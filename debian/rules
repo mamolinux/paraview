@@ -6,6 +6,7 @@ include /usr/share/mpi-default-dev/debian_defaults
 
 DESTDIR = $(CURDIR)/debian/tmp
 UPSTREAM_VERSION = $(shell dpkg-parsechangelog | awk '/^Version:/ { sub("-[^-]*$$", "", $$2); print $$2}')
+UPSTREAM_VERSION_ABI = $(shell echo $(UPSTREAM_VERSION) | sed -e 's/[\.\+]dfsg.*$$//' | awk 'BEGIN { FS="."}; {print $$1"."$$2 }')
 
 %:
 	dh $@ --buildsystem=cmake 
@@ -78,6 +79,7 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_XDMF3=$(USE_XMDF3) \
 	-DPARAVIEW_ENABLE_MOTIONFX=ON \
 	-DPARAVIEW_PLUGIN_ENABLE_GmshIO=ON \
+	-DPARAVIEW_PLUGIN_LOADER_PATHS="/usr/share/paraview/plugins;/usr/lib/$(DEB_HOST_MULTIARCH)/paraview-$(UPSTREAM_VERSION_ABI)/plugins/" \
 	-DDEB_HOST_MULTIARCH=$(DEB_HOST_MULTIARCH)
 
 # Adios2 is only available on 64-bit systems

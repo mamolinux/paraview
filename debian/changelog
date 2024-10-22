@@ -1,3 +1,13 @@
+paraview (5.13.1+dfsg-2) UNRELEASED; urgency=medium
+
+  * configure PARAVIEW_PLUGIN_LOADER_PATHS to show
+    /usr/share/paraview/plugins (for arch/version-independent plugins)
+    and /usr/lib/*/paraview-*/plugins/ in the Plugin Manager.
+    Not clear why the latter do not already appear, see
+    https://gitlab.kitware.com/paraview/paraview/-/issues/22642
+
+ -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 03:48:53 +0200
+
 paraview (5.13.1+dfsg-1) experimental; urgency=medium
 
   * Team upload.
