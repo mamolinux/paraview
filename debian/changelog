@@ -8,6 +8,9 @@ paraview (5.13.1+dfsg-2) UNRELEASED; urgency=medium
   * debian patch plugin_dir_not_bin.patch only adds $appDir/plugins
     to the plugin search path if it exists. It should not exist
     (appDir is the executable dir, /usr/bin). Closes: #952390.
+  * build with Qt6.
+    Build-Depends: qt6-base-dev, qt6-svg-dev, qt6-tools-dev,
+    qt6-tools-dev-tools, qt6-tools-private-dev, libqt6sql6-sqlite
 
  -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 03:48:53 +0200
 
