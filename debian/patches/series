@@ -7,5 +7,6 @@ ffmpeg.patch
 GmshIO_signed_char.patch
 xdmf3_32bit.patch
 syntax_warnings.patch
+fix_PluginLoader_defines.patch
 plugin_dir_not_bin.patch
 conffile_libdir.patch

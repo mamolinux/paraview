@@ -13,6 +13,10 @@ paraview (5.13.1+dfsg-4) UNRELEASED; urgency=medium
     Plugin Manager. Previously we were blocking the conffile from
     installation in /usr/bin so plugins were not found.
     See troubleshooting in upstream Issue#22642.
+  * debian patch fix_PluginLoader_defines.patch fixes Remoting/Core
+    CMakeFiles.txt to use set_property to append defines for
+    vtkPVPluginLoader.cxx, otherwise its existing BUILD_SHARED_LIBS
+    value is wiped by set_source_files_properties.
 
  -- Drew Parsons <dparsons@debian.org>  Tue, 22 Oct 2024 16:05:45 +0200
 
