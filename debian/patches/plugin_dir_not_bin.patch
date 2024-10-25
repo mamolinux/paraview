@@ -1,13 +1,13 @@
 Index: paraview/Remoting/Core/vtkPVPluginLoader.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-22 03:35:55.143914794 +0200
-+++ paraview/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-22 03:58:33.973196363 +0200
+--- paraview.orig/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-25 12:19:32.776129201 +0200
++++ paraview/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-25 12:23:02.033119142 +0200
 @@ -307,12 +307,15 @@
      if (!appDir.empty())
      {
        appDir += "/plugins";
 -      if (!paths.empty())
-+      if (!appDir.empty())
++      if (vtksys::SystemTools::FileIsDirectory(appDir))
        {
 -        paths += ENV_PATH_SEP;
 +	if (!paths.empty())

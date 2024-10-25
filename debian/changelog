@@ -1,3 +1,10 @@
+paraview (5.13.1+dfsg-5) UNRELEASED; urgency=medium
+
+  * fix debian patch plugin_dir_not_bin.patch to only add
+    $appDir/plugins (i.e. /usr/bin/plugins) if that plugin dir exists.
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 25 Oct 2024 12:23:51 +0200
+
 paraview (5.13.1+dfsg-4) unstable; urgency=medium
 
   * Team upload.
