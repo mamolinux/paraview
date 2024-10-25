@@ -1,3 +1,9 @@
+paraview (5.13.1+dfsg-7) UNRELEASED; urgency=medium
+
+  * fix debian patch conffile_libdir.patch
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 25 Oct 2024 20:12:48 +0200
+
 paraview (5.13.1+dfsg-6) unstable; urgency=medium
 
   * Team upload.
