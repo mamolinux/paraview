@@ -2,6 +2,12 @@ paraview (5.13.1+dfsg-5) UNRELEASED; urgency=medium
 
   * fix debian patch plugin_dir_not_bin.patch to only add
     $appDir/plugins (i.e. /usr/bin/plugins) if that plugin dir exists.
+  * update debian patch conffile_libdir.patch to define boolean option
+    PARAVIEW_CONF_IN_LIBDIR (not PARAVIEW_LIB_SUBDIR) to determine
+    whether or not to place the conf file in the libdir. Default OFF
+    for current upstream behaviour, debian sets
+    PARAVIEW_CONF_IN_LIBDIR=ON. Set (with version) early in
+    CMakeFiles.txt before adding Remoting.
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 25 Oct 2024 12:23:51 +0200
 

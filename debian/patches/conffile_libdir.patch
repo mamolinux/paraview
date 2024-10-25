@@ -1,20 +1,27 @@
 Index: paraview/CMake/ParaViewClient.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewClient.cmake	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/CMake/ParaViewClient.cmake	2024-10-22 23:53:30.934421803 +0200
-@@ -453,7 +453,7 @@
+--- paraview.orig/CMake/ParaViewClient.cmake	2024-10-25 13:43:43.298232632 +0200
++++ paraview/CMake/ParaViewClient.cmake	2024-10-25 13:44:01.042375424 +0200
+@@ -452,8 +452,13 @@
+ 
      set(_paraview_client_binary_destination
        "${_paraview_client_RUNTIME_DESTINATION}")
-     set(_paraview_client_conf_destination
+-    set(_paraview_client_conf_destination
 -      "${_paraview_client_binary_destination}")
-+      "${_paraview_client_LIBRARY_DESTINATION}/paraview${paraview_version_suffix}")
++    if(PARAVIEW_CONF_IN_LIBDIR)
++      set(_paraview_client_conf_destination
++        "${_paraview_client_LIBRARY_DESTINATION}/paraview${paraview_version_suffix}")
++    else()
++      set(_paraview_client_conf_destination
++        "${_paraview_client_binary_destination}")
++    endif()
      if (APPLE)
        string(APPEND _paraview_client_binary_destination
          "/${_paraview_client_NAME}.app/Contents/Resources")
 Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-22 23:53:30.934421803 +0200
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 13:43:43.298232632 +0200
++++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 13:43:43.290232568 +0200
 @@ -277,6 +277,19 @@
    // it makes sense to look for plugin configuration xmls and such only for
    // shared-builds. for static builds, it's not only not necessary, but also not
@@ -37,8 +44,8 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    {
 Index: paraview/Remoting/Core/vtkProcessModule.h
 ===================================================================
---- paraview.orig/Remoting/Core/vtkProcessModule.h	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/Remoting/Core/vtkProcessModule.h	2024-10-22 23:58:01.721758526 +0200
+--- paraview.orig/Remoting/Core/vtkProcessModule.h	2024-10-25 13:43:43.298232632 +0200
++++ paraview/Remoting/Core/vtkProcessModule.h	2024-10-25 13:43:43.294232600 +0200
 @@ -237,6 +237,10 @@
     * The directory containing the current executable (or empty if unknown).
     */
@@ -73,32 +80,46 @@ Index: paraview/Remoting/Core/vtkProcessModule.h
    static int DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines;
 Index: paraview/CMakeLists.txt
 ===================================================================
---- paraview.orig/CMakeLists.txt	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/CMakeLists.txt	2024-10-22 23:53:30.934421803 +0200
-@@ -935,11 +935,18 @@
-   endif ()
- endforeach ()
+--- paraview.orig/CMakeLists.txt	2024-10-25 13:43:43.298232632 +0200
++++ paraview/CMakeLists.txt	2024-10-25 13:43:43.294232600 +0200
+@@ -175,6 +175,19 @@
+ extract_version_components("${CMAKE_CURRENT_SOURCE_DIR}" "${version_txt}" "PARAVIEW")
+ determine_version("${CMAKE_CURRENT_SOURCE_DIR}" "${GIT_EXECUTABLE}" "PARAVIEW")
  
-+option("PARAVIEW_LIB_SUBDIR" "The subdir in LIBRARY_DESTINATION in which the plugins dir is installed" "")
-+mark_as_advanced("PARAVIEW_LIB_SUBDIR")
-+if (NOT PARAVIEW_LIB_SUBDIR)
-+  set(PARAVIEW_LIB_SUBDIR "paraview${paraview_version_suffix}")
++option(PARAVIEW_VERSIONED_INSTALL "Install artifacts with versioned names." ON)
++mark_as_advanced(PARAVIEW_VERSIONED_INSTALL)
++set(paraview_version_suffix "")
++if (PARAVIEW_VERSIONED_INSTALL)
++  set(paraview_version_suffix "-${PARAVIEW_VERSION_MAJOR}.${PARAVIEW_VERSION_MINOR}")
 +endif ()
-+set(PARAVIEW_LIBDIR "${CMAKE_INSTALL_LIBDIR}/${PARAVIEW_LIB_SUBDIR}")
 +
- paraview_plugin_build(
-   HEADERS_DESTINATION   "${CMAKE_INSTALL_INCLUDEDIR}/paraview${paraview_version_suffix}"
-   RUNTIME_DESTINATION   "${CMAKE_INSTALL_BINDIR}"
-   LIBRARY_DESTINATION   "${CMAKE_INSTALL_LIBDIR}"
--  LIBRARY_SUBDIRECTORY  "paraview${paraview_version_suffix}/plugins"
-+  LIBRARY_SUBDIRECTORY  "${PARAVIEW_LIB_SUBDIR}/plugins"
-   CMAKE_DESTINATION     "${paraview_cmake_destination}"
-   PLUGINS_FILE_NAME "paraview.plugins.xml"
-   USE_FILE_SETS     ON
++option(PARAVIEW_CONF_IN_LIBDIR "Place the conf file in paraview's LIBDIR" OFF)
++mark_as_advanced("PARAVIEW_CONF_IN_LIBDIR")
++if (PARAVIEW_CONF_IN_LIBDIR)
++  set(PARAVIEW_LIBDIR "${CMAKE_INSTALL_FULL_LIBDIR}/paraview${paraview_version_suffix}")
++endif ()
++
+ # Setting this ensures that "make install" will leave rpaths to external
+ # libraries (not part of the build-tree e.g. Qt, ffmpeg, etc.) intact on
+ # "make install". This ensures that one can install a version of ParaView on the
+@@ -511,13 +524,6 @@
+     "${paraview_unrecognized_paraview_modules}.")
+ endif ()
+ 
+-option(PARAVIEW_VERSIONED_INSTALL "Install artifacts with versioned names." ON)
+-mark_as_advanced(PARAVIEW_VERSIONED_INSTALL)
+-set(paraview_version_suffix "")
+-if (PARAVIEW_VERSIONED_INSTALL)
+-  set(paraview_version_suffix "-${PARAVIEW_VERSION_MAJOR}.${PARAVIEW_VERSION_MINOR}")
+-endif ()
+-
+ set(paraview_cmake_destination
+   "${CMAKE_INSTALL_LIBDIR}/cmake/paraview${paraview_version_suffix}")
+ 
 Index: paraview/Remoting/Core/vtkProcessModule.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkProcessModule.cxx	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/Remoting/Core/vtkProcessModule.cxx	2024-10-22 23:53:30.934421803 +0200
+--- paraview.orig/Remoting/Core/vtkProcessModule.cxx	2024-10-25 13:43:43.298232632 +0200
++++ paraview/Remoting/Core/vtkProcessModule.cxx	2024-10-25 13:43:43.294232600 +0200
 @@ -320,6 +320,9 @@
    // Create the process module.
    vtkProcessModule::Singleton = vtkSmartPointer<vtkProcessModule>::New();
@@ -124,8 +145,8 @@ Index: paraview/Remoting/Core/vtkProcessModule.cxx
  #if VTK_MODULE_ENABLE_VTK_PythonInterpreter
 Index: paraview/Remoting/Core/CMakeLists.txt
 ===================================================================
---- paraview.orig/Remoting/Core/CMakeLists.txt	2024-10-22 23:53:30.938421845 +0200
-+++ paraview/Remoting/Core/CMakeLists.txt	2024-10-22 23:53:30.934421803 +0200
+--- paraview.orig/Remoting/Core/CMakeLists.txt	2024-10-25 13:43:43.298232632 +0200
++++ paraview/Remoting/Core/CMakeLists.txt	2024-10-25 13:43:43.294232600 +0200
 @@ -85,6 +85,10 @@
    list(APPEND vtkProcessModule_defines
      PARAVIEW_INITIALIZE_MPI_ON_CLIENT)
