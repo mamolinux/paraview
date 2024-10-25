@@ -1,10 +1,11 @@
-paraview (5.13.1+dfsg-6) UNRELEASED; urgency=medium
+paraview (5.13.1+dfsg-6) unstable; urgency=medium
 
+  * Team upload.
   * update debian patch conffile_libdir.patch to stringize
     preprocessor define PARAVIEW_LIBDIR to set as LibDir, see
     https://gcc.gnu.org/onlinedocs/cpp/Stringizing.html
 
- -- Drew Parsons <dparsons@debian.org>  Fri, 25 Oct 2024 17:32:47 +0200
+ -- Drew Parsons <dparsons@debian.org>  Fri, 25 Oct 2024 18:16:29 +0200
 
 paraview (5.13.1+dfsg-5) unstable; urgency=medium
 
