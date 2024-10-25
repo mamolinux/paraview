@@ -1,7 +1,7 @@
 Index: paraview/CMake/ParaViewClient.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewClient.cmake	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/CMake/ParaViewClient.cmake	2024-10-25 13:44:01.042375424 +0200
+--- paraview.orig/CMake/ParaViewClient.cmake	2024-10-25 16:32:45.602890786 +0200
++++ paraview/CMake/ParaViewClient.cmake	2024-10-25 16:32:45.598890748 +0200
 @@ -452,8 +452,13 @@
  
      set(_paraview_client_binary_destination
@@ -20,8 +20,8 @@ Index: paraview/CMake/ParaViewClient.cmake
          "/${_paraview_client_NAME}.app/Contents/Resources")
 Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 13:43:43.290232568 +0200
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 16:32:45.602890786 +0200
++++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2024-10-25 16:32:45.598890748 +0200
 @@ -277,6 +277,19 @@
    // it makes sense to look for plugin configuration xmls and such only for
    // shared-builds. for static builds, it's not only not necessary, but also not
@@ -44,8 +44,8 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    {
 Index: paraview/Remoting/Core/vtkProcessModule.h
 ===================================================================
---- paraview.orig/Remoting/Core/vtkProcessModule.h	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/Remoting/Core/vtkProcessModule.h	2024-10-25 13:43:43.294232600 +0200
+--- paraview.orig/Remoting/Core/vtkProcessModule.h	2024-10-25 16:32:45.602890786 +0200
++++ paraview/Remoting/Core/vtkProcessModule.h	2024-10-25 16:32:45.598890748 +0200
 @@ -237,6 +237,10 @@
     * The directory containing the current executable (or empty if unknown).
     */
@@ -80,8 +80,8 @@ Index: paraview/Remoting/Core/vtkProcessModule.h
    static int DefaultMinimumGhostLevelsToRequestForUnstructuredPipelines;
 Index: paraview/CMakeLists.txt
 ===================================================================
---- paraview.orig/CMakeLists.txt	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/CMakeLists.txt	2024-10-25 13:43:43.294232600 +0200
+--- paraview.orig/CMakeLists.txt	2024-10-25 16:32:45.602890786 +0200
++++ paraview/CMakeLists.txt	2024-10-25 16:32:45.598890748 +0200
 @@ -175,6 +175,19 @@
  extract_version_components("${CMAKE_CURRENT_SOURCE_DIR}" "${version_txt}" "PARAVIEW")
  determine_version("${CMAKE_CURRENT_SOURCE_DIR}" "${GIT_EXECUTABLE}" "PARAVIEW")
@@ -118,19 +118,29 @@ Index: paraview/CMakeLists.txt
  
 Index: paraview/Remoting/Core/vtkProcessModule.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkProcessModule.cxx	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/Remoting/Core/vtkProcessModule.cxx	2024-10-25 13:43:43.294232600 +0200
-@@ -320,6 +320,9 @@
+--- paraview.orig/Remoting/Core/vtkProcessModule.cxx	2024-10-25 16:32:45.602890786 +0200
++++ paraview/Remoting/Core/vtkProcessModule.cxx	2024-10-25 17:19:07.647104522 +0200
+@@ -51,6 +51,9 @@
+ #include <sstream>
+ #include <stdexcept> // for runtime_error
+ 
++#define STRINGIFY(x) #x
++#define TOSTRING(x) STRINGIFY(x)
++
+ namespace
+ {
+ 
+@@ -320,6 +323,9 @@
    // Create the process module.
    vtkProcessModule::Singleton = vtkSmartPointer<vtkProcessModule>::New();
    vtkProcessModule::Singleton->DetermineExecutablePath(argc, argv);
 +#ifdef PARAVIEW_LIBDIR
-+  vtkProcessModule::Singleton->SetLibraryPath(PARAVIEW_LIBDIR)
++  vtkProcessModule::Singleton->SetLibraryPath(TOSTRING(PARAVIEW_LIBDIR))
 +#endif
    vtkProcessModule::Singleton->InitializePythonEnvironment();
    return true;
  }
-@@ -612,6 +615,12 @@
+@@ -612,6 +618,12 @@
  }
  
  //----------------------------------------------------------------------------
@@ -145,8 +155,8 @@ Index: paraview/Remoting/Core/vtkProcessModule.cxx
  #if VTK_MODULE_ENABLE_VTK_PythonInterpreter
 Index: paraview/Remoting/Core/CMakeLists.txt
 ===================================================================
---- paraview.orig/Remoting/Core/CMakeLists.txt	2024-10-25 13:43:43.298232632 +0200
-+++ paraview/Remoting/Core/CMakeLists.txt	2024-10-25 13:43:43.294232600 +0200
+--- paraview.orig/Remoting/Core/CMakeLists.txt	2024-10-25 16:32:45.602890786 +0200
++++ paraview/Remoting/Core/CMakeLists.txt	2024-10-25 16:32:45.598890748 +0200
 @@ -85,6 +85,10 @@
    list(APPEND vtkProcessModule_defines
      PARAVIEW_INITIALIZE_MPI_ON_CLIENT)
