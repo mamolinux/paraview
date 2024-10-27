@@ -1,3 +1,15 @@
+paraview (5.13.1+dfsg-8) UNRELEASED; urgency=medium
+
+  * add debian patch unloaded_dir_in_plugin_conf.patch.
+    Currently paraview.conf can only specify plugin XML files (which
+    provide autoload control). Plugin directories can only be added
+    via PV_PLUGIN_PATH (or PARAVIEW_PLUGIN_LOADER_PATHS), but this
+    mechanism autoloads plugins. This patch enables extra plugin dirs
+    to be provided in paraview.conf, without autoloading the plugins
+    they contain.
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 27 Oct 2024 10:37:33 +0100
+
 paraview (5.13.1+dfsg-7) unstable; urgency=medium
 
   * Team upload.

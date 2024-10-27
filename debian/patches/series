@@ -10,3 +10,4 @@ syntax_warnings.patch
 fix_PluginLoader_defines.patch
 plugin_dir_not_bin.patch
 conffile_libdir.patch
+unloaded_dir_in_plugin_conf.patch
