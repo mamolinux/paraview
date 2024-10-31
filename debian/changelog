@@ -13,6 +13,10 @@ paraview (5.13.1+dfsg-8) UNRELEASED; urgency=medium
     file, without autoloading found plugins.
     This is analogous to the PARAVIEW_PLUGIN_LOADER_PATHS variable
     (which autoloads found plugins in the Plugin Manager).
+  * set PARAVIEW_PLUGIN_CONF_EXTRA_PATHS not
+    PARAVIEW_PLUGIN_LOADER_PATHS in debian/rules configuration to
+    make third-party plugins in /usr/share/paraview/plugins available
+    without autoloading.
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 27 Oct 2024 10:37:33 +0100
 
