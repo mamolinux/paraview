@@ -1,5 +1,6 @@
-paraview (5.13.1+dfsg-8) UNRELEASED; urgency=medium
+paraview (5.13.1+dfsg-8) unstable; urgency=medium
 
+  * Team upload.
   * add debian patch unloaded_dir_in_plugin_conf.patch.
     Currently paraview.conf can only specify plugin XML files (which
     provide autoload control). Plugin directories can only be added
@@ -18,7 +19,7 @@ paraview (5.13.1+dfsg-8) UNRELEASED; urgency=medium
     make third-party plugins in /usr/share/paraview/plugins available
     without autoloading.
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 27 Oct 2024 10:37:33 +0100
+ -- Drew Parsons <dparsons@debian.org>  Thu, 31 Oct 2024 11:19:07 +0100
 
 paraview (5.13.1+dfsg-7) unstable; urgency=medium
 
