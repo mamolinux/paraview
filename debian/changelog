@@ -7,6 +7,12 @@ paraview (5.13.1+dfsg-8) UNRELEASED; urgency=medium
     mechanism autoloads plugins. This patch enables extra plugin dirs
     to be provided in paraview.conf, without autoloading the plugins
     they contain.
+  * add debian patch plugin_conf_path_no_autoload.patch.
+    Provide PARAVIEW_PLUGIN_CONF_EXTRA_PATHS cmake variable.
+    Defines extra paths which are listed in the plugin configuration
+    file, without autoloading found plugins.
+    This is analogous to the PARAVIEW_PLUGIN_LOADER_PATHS variable
+    (which autoloads found plugins in the Plugin Manager).
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 27 Oct 2024 10:37:33 +0100
 
