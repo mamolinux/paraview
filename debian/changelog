@@ -1,3 +1,11 @@
+paraview (5.13.1+dfsg-9) UNRELEASED; urgency=medium
+
+  * debian patch fix_ldflags.patch applies workaround to fix flaw in
+    LDFLAGS handling exposed by cmake 3.31. Thanks Brad King from
+    Kitware for the patch and analysis of the bug. Closes: #1087764.
+
+ -- Drew Parsons <dparsons@debian.org>  Sat, 23 Nov 2024 12:22:12 +0100
+
 paraview (5.13.1+dfsg-8) unstable; urgency=medium
 
   * Team upload.
