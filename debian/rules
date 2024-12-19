@@ -14,6 +14,13 @@ UPSTREAM_VERSION_ABI = $(shell echo $(UPSTREAM_VERSION) | sed -e 's/[\.\+]dfsg.*
 PY3VERS=$(shell py3versions -vr)
 PY3DEF=$(shell py3versions -dv)
 
+# The Qt Svg component library is not detected automatically
+# but is needed for labels and icons in the paraview GUI.
+# QT_SVG_DEB identifies the debian binary package for the library.
+QT_SVG_DEB = libqt6svg6
+QT_SVG_VER = $(shell dpkg-query  -f '$${Version}'  -W $(QT_SVG_DEB))
+QT_SVG_DEPENDS = "$(QT_SVG_DEB) (>= $(QT_SVG_VER)~)"
+
 export LD_LIBRARY_PATH+=:$(CURDIR)/debian/paraview/usr/lib/paraview
 
 CPPFLAGS:=$(shell dpkg-buildflags --get CPPFLAGS)
@@ -129,3 +136,6 @@ override_dh_compress:
 
 override_dh_makeshlibs:
 	dh_makeshlibs -V'paraview (>= $(UPSTREAM_VERSION)), paraview (<< $(UPSTREAM_VERSION).)'
+
+override_dh_gencontrol:
+	dh_gencontrol -- -VQtsvg:Depends=$(QT_SVG_DEPENDS)

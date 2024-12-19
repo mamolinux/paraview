@@ -71,6 +71,7 @@ Architecture: any
 Depends: tclsh,
          ${shlibs:Depends},
          ${misc:Depends},
+         ${Qtsvg:Depends},
          python3-matplotlib,
          python3-mpi4py
 Recommends: mpi-default-bin,
