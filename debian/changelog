@@ -1,12 +1,13 @@
-paraview (5.13.1+dfsg-10) UNRELEASED; urgency=medium
+paraview (5.13.1+dfsg-10) unstable; urgency=medium
 
+  * Team upload.
   * paraview Depends: ${Qtsvg:Depends}, defined in debian/rules to
     provide depenency on the Qt Svg component library (libqt6svg6).
     The Qt Svg library dependency is not detected automatically
     but is needed for labels and icons in the paraview GUI.
     Closes: #1031234
 
- -- Drew Parsons <dparsons@debian.org>  Thu, 19 Dec 2024 18:34:18 +0200
+ -- Drew Parsons <dparsons@debian.org>  Fri, 20 Dec 2024 08:45:10 +0200
 
 paraview (5.13.1+dfsg-9) unstable; urgency=medium
 
