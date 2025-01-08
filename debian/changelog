@@ -1,10 +1,11 @@
-paraview (5.13.1+dfsg-11) UNRELEASED; urgency=medium
+paraview (5.13.1+dfsg-11) unstable; urgency=medium
 
+  * Team upload.
   * replace debian patch plugin_conf_path_no_autoload.patch with patch
     from upstream MR#7152.
     Incorporates unloaded_dir_in_plugin_conf.patch.
 
- -- Drew Parsons <dparsons@debian.org>  Wed, 08 Jan 2025 19:46:58 +0100
+ -- Drew Parsons <dparsons@debian.org>  Wed, 08 Jan 2025 19:48:49 +0100
 
 paraview (5.13.1+dfsg-10) unstable; urgency=medium
 
