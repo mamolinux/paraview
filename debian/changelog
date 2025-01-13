@@ -2,6 +2,8 @@ paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release
     - applies debian patch fix_PluginLoader_defines.patch
+  * support the default version of python only
+    since many libvtk*.so files link to the specific python version
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 13 Jan 2025 14:05:22 +0100
 

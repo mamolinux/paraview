@@ -11,8 +11,10 @@ UPSTREAM_VERSION_ABI = $(shell echo $(UPSTREAM_VERSION) | sed -e 's/[\.\+]dfsg.*
 %:
 	dh $@ --buildsystem=cmake 
 
-PY3VERS=$(shell py3versions -vr)
 PY3DEF=$(shell py3versions -dv)
+# many libvtk*.so files link to the specific python version
+# so we can only support the default python
+PY3VERS=$(PY3DEF)
 
 # The Qt Svg component library is not detected automatically
 # but is needed for labels and icons in the paraview GUI.
