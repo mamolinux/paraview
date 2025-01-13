@@ -1,6 +1,8 @@
 paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release
+  * drop use of PARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX to allow modules
+    (python extensions) built separately for different python versions.
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 13 Jan 2025 14:05:22 +0100
 

@@ -59,7 +59,6 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_BUILD_SHARED_LIBS=ON \
 	-DVTK_SOURCE_DIR=$(CURDIR)/VTK \
 	-DHDF5_ROOT=/usr/lib/$(DEB_HOST_MULTIARCH)/hdf5/$(ARCH_DEFAULT_MPI_IMPL) \
-	-DPARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX="lib/python3/dist-packages" \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4py=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_doubleconversion=ON \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_eigen=ON \
@@ -125,9 +124,6 @@ override_dh_auto_install: $(foreach pyver,$(PY3VERS), my_install_python$(pyver))
 my_test_python%: pyver=$(patsubst my_test_python%,%,$@)
 my_test_python%:
 	dh_auto_test -Bbuild.python$(pyver)
-
-override_dh_python3:
-	dh_python3 --no-ext-rename # Hack: Do not rename libraries from e.g. vtkClientServerPython.so to vtkClientServerPython.cpython-38-x86_64-linux-gnu.so!
 
 override_dh_auto_test: $(foreach pyver,$(PY3VERS), my_test_python$(pyver))
 
