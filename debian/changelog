@@ -4,6 +4,11 @@ paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
     - applies debian patch fix_PluginLoader_defines.patch
   * support the default version of python only
     since many libvtk*.so files link to the specific python version
+  * new debian patches
+    - python3.13_missing_dict_MR11486.diff applies upstream
+      MR#11486 to fix segfault with python3.13
+    - python_iostream_encoding_MR11494.diff applies upstream MR#11494
+      to improve handling of stream encoding
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 13 Jan 2025 14:05:22 +0100
 
