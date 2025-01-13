@@ -1,5 +1,6 @@
-paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
+paraview (5.13.2+dfsg-1) unstable; urgency=medium
 
+  * Team upload.
   * New upstream release
     - applies debian patch fix_PluginLoader_defines.patch
   * support the default version of python only
@@ -10,7 +11,7 @@ paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
     - python_iostream_encoding_MR11494.diff applies upstream MR#11494
       to improve handling of stream encoding
 
- -- Drew Parsons <dparsons@debian.org>  Mon, 13 Jan 2025 14:05:22 +0100
+ -- Drew Parsons <dparsons@debian.org>  Mon, 13 Jan 2025 23:34:17 +0100
 
 paraview (5.13.1+dfsg-11) unstable; urgency=medium
 
