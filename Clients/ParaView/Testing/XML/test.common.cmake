@@ -529,6 +529,7 @@ ExternalData_Expand_Arguments(ParaViewData _
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/Molecule-Liquorice.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockChartSelectionPlotView.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockChartSelectionRenderView.png}"
+  "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockInspectorMultiBlock.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockInspectorProperties.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockInspectorProperties_A.png}"
   "DATA{${CMAKE_CURRENT_SOURCE_DIR}/../Data/Baseline/MultiBlockInspectorProperties_B.png}"
@@ -1044,6 +1045,7 @@ list (APPEND TESTS_WITH_INLINE_COMPARES
   LogoSourcesInChartViews.xml
   MemoryInspectorPanel.xml
   Molecule.xml
+  MultiBlockInspectorMultiBlock.xml
   MultiBlockInspectorProperties.xml
   MultiBlockInspectorSelection.xml
   MultiBlockChartSelection.xml
@@ -1305,7 +1307,7 @@ list(APPEND TESTS_WITH_BASELINES
   CTHAMRContour.xml
   CTHAMRDualClip.xml
   CTHAMRMaterialInterfaceFilter.xml
-  CTHDerivedDensity2DClyinder.xml
+  CTHDerivedDensity2DCylinder.xml
   AddActiveValuesFromVisibleObjects.xml
   AnimatePipelineTime.xml
   AngularPeriodicFilter.xml
@@ -1745,7 +1747,7 @@ set (CTHAMRBaseline_FORCE_SERIAL TRUE)  # since this uses popup-menu
 set (CTHAMRContour_FORCE_SERIAL TRUE)  # since this uses popup-menu
 set (CTHAMRDualClip_FORCE_SERIAL TRUE)  # since this uses popup-menu
 set (CTHAMRMaterialInterfaceFilter_FORCE_SERIAL TRUE)  # since this uses popup-menu
-set (CTHDerivedDensity2DClyinder_FORCE_SERIAL TRUE)  # since this uses popup-menu
+set (CTHDerivedDensity2DCylinder_FORCE_SERIAL TRUE)  # since this uses popup-menu
 set (Calculator_FORCE_SERIAL TRUE) # since this uses popup-menu
 set (CategoricalAutomaticAnnotations_FORCE_SERIAL TRUE) # Seems to works better in serial
 set (CategoricalColors_FORCE_SERIAL TRUE) # Uses inline edit popups

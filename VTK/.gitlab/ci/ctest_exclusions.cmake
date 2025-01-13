@@ -1,6 +1,8 @@
 set(test_exclusions
   # Random Memory Leak #18599
-  "^VTK::FiltersCorePython-probe$")
+  "^VTK::FiltersCorePython-probe$"
+  # Leaks static thread_local instances, being worked in !11452 
+  "^VTK::FiltersCellGridPython-TestCellGridRange$")
 
 if (NOT "$ENV{CMAKE_CONFIGURATION}" MATCHES "windows")
   list(APPEND test_exclusions
@@ -271,7 +273,7 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "windows")
     "^VTK::RenderingCellGridPython-TestCellGridRendering$"
     # Thread-local objects are not destroyed at program exit.
     # https://stackoverflow.com/questions/50897768/in-visual-studio-thread-local-variables-destructor-not-called-when-used-with
-    "^VTK::FiltersCellGridPython-TestCellGridRange$"
+    "^VTK::FiltersCellGridPython-TestCellGridPointProbe$"
     "^VTK::FiltersCellGridPython-TestUnstructuredGridToCellGrid$"
   )
 endif ()
@@ -285,6 +287,19 @@ endif ()
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_arm64")
   list(APPEND test_exclusions
+    # floating point precision issues (fma optimizations change results)
+    # https://gitlab.kitware.com/vtk/vtk/-/issues/19418
+    "^VTK::CommonDataModelCxx-TestHyperTreeGridGeometricLocator$"
+    "^VTK::FiltersCoreCxx-TestImplicitPolyDataDistanceCube$"
+    "^VTK::FiltersCorePython-TestSphereTreeFilter$"
+    "^VTK::FiltersFlowPathsCxx-TestEvenlySpacedStreamlines2D$"
+    "^VTK::FiltersFlowPathsCxx-TestParticleTracers$"
+    "^VTK::FiltersModelingPython-Hyper$"
+    "^VTK::RenderingAnnotationPython-xyPlot$"
+    "^VTK::RenderingAnnotationPython-xyPlot2$"
+    "^VTK::RenderingAnnotationPython-xyPlot4$"
+    "^VTK::RenderingCorePython-pickImageData$"
+
     # Crowded geometry?
     # https://gitlab.kitware.com/vtk/vtk/-/issues/18230
     "^VTK::ViewsInfovisCxx-TestTreeMapView$"
@@ -294,6 +309,26 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_arm64")
     "^VTK::FiltersHyperTreeCxx-TestHyperTreeGridBinaryClipPlanes$"
     "^VTK::RenderingAnnotationCxx-TestCubeAxes3$"
     "^VTK::RenderingAnnotationCxx-TestCubeAxesWithYLines$")
+endif ()
+
+if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos")
+  list(APPEND test_exclusions
+    # geometry shader issues (observed on M4 hardware)
+    # https://gitlab.kitware.com/vtk/vtk/-/issues/19555
+    "^VTK::CommonDataModelPython-TestClipPolyhedra$")
+endif ()
+
+if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "wheel_macos" AND
+    "$ENV{CMAKE_CONFIGURATION}" MATCHES "arm64")
+  list(APPEND test_exclusions
+    # floating point precision issues (fma optimizations change results)
+    # https://gitlab.kitware.com/vtk/vtk/-/issues/19418
+    "^VTK::FiltersCorePython-TestSphereTreeFilter$"
+    "^VTK::FiltersModelingPython-Hyper$"
+    "^VTK::RenderingAnnotationPython-xyPlot$"
+    "^VTK::RenderingAnnotationPython-xyPlot2$"
+    "^VTK::RenderingAnnotationPython-xyPlot4$"
+    "^VTK::RenderingCorePython-pickImageData$")
 endif ()
 
 if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "macos_x86_64")
@@ -430,6 +465,7 @@ if ("$ENV{CMAKE_CONFIGURATION}" MATCHES "^wasm(32|64)")
     "^VTK::RenderingCoreCxx-TestResizingWindowToImageFilter$"
     "^VTK::RenderingCoreCxx-TestTextureWrap$"
     "^VTK::RenderingOpenGL2Cxx-TestCoincident$"
+    "^VTK::RenderingOpenGL2Cxx-TestCompositeDataOverlappingCells$"
     "^VTK::RenderingOpenGL2Cxx-TestCompositeDataPointGaussian$"
     "^VTK::RenderingOpenGL2Cxx-TestCompositeDataPointGaussianSelection$"
     "^VTK::RenderingOpenGL2Cxx-TestCompositePolyDataMapper2CellScalars$"
