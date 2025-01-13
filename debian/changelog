@@ -1,6 +1,7 @@
 paraview (5.13.2+dfsg-1) UNRELEASED; urgency=medium
 
   * New upstream release
+    - applies debian patch fix_PluginLoader_defines.patch
   * drop use of PARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX to allow modules
     (python extensions) built separately for different python versions.
 
