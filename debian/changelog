@@ -1,5 +1,6 @@
-paraview (5.13.2+dfsg-2) UNRELEASED; urgency=medium
+paraview (5.13.2+dfsg-2) unstable; urgency=medium
 
+  * Team upload.
   * run dh_python3 with -V set to a range covering the default python
     version only, to get a versioned dependency on python3
     to facilitate future upgrades of the default python version
@@ -10,7 +11,7 @@ paraview (5.13.2+dfsg-2) UNRELEASED; urgency=medium
     non-default Python versions is in the libvtk.so libraries they
     link to, not the Python extensions themselves.
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 19 Jan 2025 15:43:00 +0100
+ -- Drew Parsons <dparsons@debian.org>  Sun, 19 Jan 2025 15:51:50 +0100
 
 paraview (5.13.2+dfsg-1) unstable; urgency=medium
 
