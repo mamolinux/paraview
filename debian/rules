@@ -130,7 +130,7 @@ my_test_python%:
 	dh_auto_test -Bbuild.python$(pyver)
 
 override_dh_python3:
-	dh_python3 -V $(PY3RANGE) --no-ext-rename # Hack: Do not rename libraries from e.g. vtkClientServerPython.so to vtkClientServerPython.cpython-38-x86_64-linux-gnu.so!
+	dh_python3 -V $(PY3RANGE)
 
 override_dh_auto_test: $(foreach pyver,$(PY3VERS), my_test_python$(pyver))
 
