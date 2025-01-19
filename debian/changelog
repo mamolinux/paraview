@@ -1,3 +1,13 @@
+paraview (5.13.2+dfsg-2) UNRELEASED; urgency=medium
+
+  * run dh_python3 with -V set to a range covering the default python
+    version only, to get a versioned dependency on python3
+    to facilitate future upgrades of the default python version
+    (binNMU in auto-upperlimit-python3 transitions)
+    Thanks Adrian Bunk and Colin Watson. Closes: #1093278.
+
+ -- Drew Parsons <dparsons@debian.org>  Sun, 19 Jan 2025 15:43:00 +0100
+
 paraview (5.13.2+dfsg-1) unstable; urgency=medium
 
   * Team upload.
