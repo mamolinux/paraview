@@ -5,6 +5,8 @@ paraview (6.0.1-1) UNRELEASED; urgency=medium
       Build with PARAVIEW_USE_EXTERNAL_VTK=ON
       Build-Depends: libvtk9-dev
       Drop python3-paraview Conflicts: python3-vtk9
+  * drop Build-Depends: libadios2-mpi-c++11-dev. Adios2 support to be
+    provided by external VTK library
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 

@@ -90,12 +90,6 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_CONF_IN_LIBDIR=ON \
 	-DDEB_HOST_MULTIARCH=$(DEB_HOST_MULTIARCH)
 
-# Adios2 is only available on 64-bit systems
-ifneq ($(DEB_HOST_ARCH_BITS),32)
-extra_flags += -DPARAVIEW_ENABLE_ADIOS2=ON \
-    -DCMAKE_PREFIX_PATH="$(CMAKE_PREFIX_PATH);/usr/lib/$(DEB_HOST_MULTIARCH)/cmake/adios2/mpi"
-endif
-
 override_dh_auto_clean:
 	dh_auto_clean
 	rm -fr build.*
