@@ -1,11 +1,6 @@
 usr/bin/pvpython*
-usr/lib/*/vtk
 usr/lib/python3/dist-packages/cp_pythonadaptorscript.py
 usr/lib/python3/dist-packages/fv_coprocess.py
 usr/lib/python3/dist-packages/paraview/*
 usr/lib/python3/dist-packages/pythonadaptordriver.py
 usr/lib/python3/dist-packages/se_coprocess.py
-# vtkmodules not shipped in python3-vtk9
-usr/lib/python3/dist-packages/vtk.py
-usr/lib/python3/dist-packages/vtkmodules/*
-

@@ -47,9 +47,8 @@ else
     USE_XMDF3=ON
 endif
 
-# Explicit settings of MPI_* is required see
-# http://www.vtk.org/Bug/view.php?id=12572
 extra_flags += -Wno-dev \
+	-DPARAVIEW_USE_EXTERNAL_VTK=ON \
 	-DBUILD_TESTING=OFF \
 	-DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
 	-DCMAKE_BUILD_TYPE=DEBUG \
@@ -60,7 +59,6 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_ENABLE_FFMPEG=ON \
 	-DPARAVIEW_ENABLE_WEB=ON \
 	-DPARAVIEW_BUILD_SHARED_LIBS=ON \
-	-DVTK_SOURCE_DIR=$(CURDIR)/VTK \
 	-DHDF5_ROOT=/usr/lib/$(DEB_HOST_MULTIARCH)/hdf5/$(ARCH_DEFAULT_MPI_IMPL) \
 	-DPARAVIEW_PYTHON_SITE_PACKAGES_SUFFIX="lib/python3/dist-packages" \
 	-DVTK_MODULE_USE_EXTERNAL_VTK_mpi4py=ON \

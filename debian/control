@@ -5,6 +5,7 @@ Section: science
 Priority: optional
 Build-Depends: debhelper-compat (= 13),
                cmake,
+               libvtk9-dev,
                qt6-base-dev,
                qt6-5compat-dev,
                qt6-svg-dev,
@@ -155,7 +156,6 @@ Depends: paraview (= ${binary:Version}),
          ${python3:Depends},
          ${misc:Depends},
          ${shlibs:Depends}
-Conflicts: python3-vtk9
 Provides: ${python3:Provides}
 Breaks: paraview-python 
 Replaces: paraview-python
