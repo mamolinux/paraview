@@ -7,6 +7,13 @@ paraview (6.0.1-1) UNRELEASED; urgency=medium
       Drop python3-paraview Conflicts: python3-vtk9
   * drop Build-Depends: libadios2-mpi-c++11-dev. Adios2 support to be
     provided by external VTK library
+  * drop debian patches for VTK code
+      vtk-cmake-findffmpeg-cmake.patch
+      fix.patch
+      ffmpeg.patch
+      xdmf3_32bit.patch
+      python3.13_missing_dict_MR11486.diff
+      python_iostream_encoding_MR11494.diff
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 

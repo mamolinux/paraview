@@ -1,14 +1,8 @@
 fix_path_paraview.patch
 libatomic.patch
-vtk-cmake-findffmpeg-cmake.patch
-fix.patch
-ffmpeg.patch
 GmshIO_signed_char.patch
-xdmf3_32bit.patch
 syntax_warnings.patch
 plugin_dir_not_bin.patch
 conffile_libdir.patch
 unloaded_dir_in_plugin_conf.patch
 fix_ldflags.patch
-python3.13_missing_dict_MR11486.diff
-python_iostream_encoding_MR11494.diff
