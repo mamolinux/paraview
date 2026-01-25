@@ -1,8 +1,8 @@
 Index: paraview/Remoting/Core/vtkPVPluginLoader.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-25 12:19:32.776129201 +0200
-+++ paraview/Remoting/Core/vtkPVPluginLoader.cxx	2024-10-25 12:23:02.033119142 +0200
-@@ -307,12 +307,15 @@
+--- paraview.orig/Remoting/Core/vtkPVPluginLoader.cxx	2026-01-25 20:48:11.725512697 +0100
++++ paraview/Remoting/Core/vtkPVPluginLoader.cxx	2026-01-25 20:48:11.720099734 +0100
+@@ -322,12 +322,15 @@
      if (!appDir.empty())
      {
        appDir += "/plugins";

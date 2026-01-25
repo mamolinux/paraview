@@ -4,11 +4,11 @@ Last-Update: 2020-11-12
 
 Index: paraview/Wrapping/Python/paraview/__init__.py.in
 ===================================================================
---- paraview.orig/Wrapping/Python/paraview/__init__.py.in	2024-05-21 23:57:16.703004407 +0200
-+++ paraview/Wrapping/Python/paraview/__init__.py.in	2024-05-21 23:57:16.691004287 +0200
-@@ -21,6 +21,9 @@
- """
- from __future__ import absolute_import
+--- paraview.orig/Wrapping/Python/paraview/__init__.py.in	2026-01-25 20:48:04.792764399 +0100
++++ paraview/Wrapping/Python/paraview/__init__.py.in	2026-01-25 20:48:04.788405125 +0100
+@@ -62,6 +62,9 @@
+ 
+ 
  
 +import sys
 +sys.path.append('/usr/lib/python3/dist-packages/paraview')

@@ -1,8 +1,8 @@
 Index: paraview/CMake/ParaViewClient.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewClient.cmake	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/CMake/ParaViewClient.cmake	2025-01-08 19:46:29.810538392 +0100
-@@ -20,6 +20,7 @@
+--- paraview.orig/CMake/ParaViewClient.cmake	2026-01-25 20:39:45.814284080 +0100
++++ paraview/CMake/ParaViewClient.cmake	2026-01-25 20:40:46.645929672 +0100
+@@ -22,6 +22,7 @@
    [PLUGINS_TARGETS  <target>...]
    [REQUIRED_PLUGINS <plugin>...]
    [OPTIONAL_PLUGINS <plugin>...]
@@ -10,7 +10,7 @@ Index: paraview/CMake/ParaViewClient.cmake
  
    [APPLICATION_NAME <name>]
    [ORGANIZATION     <organization>]
-@@ -59,6 +60,7 @@
+@@ -65,6 +66,7 @@
      will be called upon startup.
    * `REQUIRED_PLUGINS`: Plugins to load upon startup.
    * `OPTIONAL_PLUGINS`: Plugins to load upon startup if available.
@@ -18,16 +18,16 @@ Index: paraview/CMake/ParaViewClient.cmake
    * `APPLICATION_NAME`: (Defaults to `<NAME>`) The displayed name of the
      application.
    * `ORGANIZATION`: (Defaults to `Anonymous`) The organization for the
-@@ -93,7 +95,7 @@
+@@ -99,7 +101,7 @@
    cmake_parse_arguments(_paraview_client
      ""
-     "NAME;APPLICATION_NAME;ORGANIZATION;TITLE;SPLASH_IMAGE;BUNDLE_DESTINATION;BUNDLE_ICON;BUNDLE_PLIST;APPLICATION_ICON;MAIN_WINDOW_CLASS;MAIN_WINDOW_INCLUDE;VERSION;FORCE_UNIX_LAYOUT;PLUGINS_TARGET;DEFAULT_STYLE;RUNTIME_DESTINATION;LIBRARY_DESTINATION;NAMESPACE;EXPORT;TRANSLATION_TARGET;TRANSLATE_XML;TRANSLATIONS_DIRECTORY"
+     "NAME;APPLICATION_NAME;ORGANIZATION;TITLE;SPLASH_IMAGE;BUNDLE_DESTINATION;BUNDLE_ICON;BUNDLE_PLIST;APPLICATION_ICON;MAIN_WINDOW_CLASS;MAIN_WINDOW_INCLUDE;APPLICATION_CORE_CLASS;APPLICATION_CORE_INCLUDE;VERSION;FORCE_UNIX_LAYOUT;PLUGINS_TARGET;DEFAULT_STYLE;RUNTIME_DESTINATION;LIBRARY_DESTINATION;NAMESPACE;EXPORT;TRANSLATION_TARGET;TRANSLATE_XML;TRANSLATIONS_DIRECTORY"
 -    "REQUIRED_PLUGINS;OPTIONAL_PLUGINS;APPLICATION_XMLS;SOURCES;QCH_FILES;QCH_FILE;PLUGINS_TARGETS"
 +    "REQUIRED_PLUGINS;OPTIONAL_PLUGINS;APPLICATION_XMLS;SOURCES;QCH_FILES;QCH_FILE;PLUGINS_TARGETS;PLUGIN_CONF_EXTRA_PATHS"
      ${ARGN})
  
    if (_paraview_client_UNPARSED_ARGUMENTS)
-@@ -471,6 +473,7 @@
+@@ -495,6 +497,7 @@
        PLUGINS_TARGETS ${_paraview_client_PLUGINS_TARGETS}
        BUILD_DESTINATION   "${_paraview_client_binary_destination}"
        INSTALL_DESTINATION "${_paraview_client_conf_destination}"
@@ -37,9 +37,9 @@ Index: paraview/CMake/ParaViewClient.cmake
  
 Index: paraview/CMake/ParaViewPlugin.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewPlugin.cmake	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/CMake/ParaViewPlugin.cmake	2025-01-08 19:46:29.810538392 +0100
-@@ -827,6 +827,7 @@
+--- paraview.orig/CMake/ParaViewPlugin.cmake	2026-01-25 20:39:45.814284080 +0100
++++ paraview/CMake/ParaViewPlugin.cmake	2026-01-25 20:39:45.813030886 +0100
+@@ -833,6 +833,7 @@
    BUILD_DESTINATION <destination>
  
    [INSTALL_DESTINATION <destination>]
@@ -47,7 +47,7 @@ Index: paraview/CMake/ParaViewPlugin.cmake
    [COMPONENT <component>])
  ```
  
-@@ -838,6 +839,10 @@
+@@ -844,6 +845,10 @@
    * `INSTALL_DESTINATION`: Where to install the configuration file in the
      install tree. If not provided, the configuration file will not be
      installed.
@@ -58,7 +58,7 @@ Index: paraview/CMake/ParaViewPlugin.cmake
    * `COMPONENT`: (Defaults to `runtime`) The component to use when installing
      the configuration file.
  #]==]
-@@ -845,7 +850,7 @@
+@@ -851,7 +856,7 @@
    cmake_parse_arguments(_paraview_plugin_conf
      ""
      "NAME;BUILD_DESTINATION;INSTALL_DESTINATION;COMPONENT"
@@ -67,7 +67,7 @@ Index: paraview/CMake/ParaViewPlugin.cmake
      ${ARGN})
  
    if (_paraview_plugin_conf_UNPARSED_ARGUMENTS)
-@@ -938,6 +943,21 @@
+@@ -944,6 +949,21 @@
      endif ()
    endforeach ()
  
@@ -91,8 +91,8 @@ Index: paraview/CMake/ParaViewPlugin.cmake
      CONTENT "${_paraview_plugin_conf_build_contents}")
 Index: paraview/Clients/CommandLineExecutables/CMakeLists.txt
 ===================================================================
---- paraview.orig/Clients/CommandLineExecutables/CMakeLists.txt	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Clients/CommandLineExecutables/CMakeLists.txt	2025-01-08 19:46:29.810538392 +0100
+--- paraview.orig/Clients/CommandLineExecutables/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Clients/CommandLineExecutables/CMakeLists.txt	2026-01-25 20:39:45.813309118 +0100
 @@ -29,6 +29,7 @@
      PLUGINS_TARGETS ParaView::paraview_plugins
      BUILD_DESTINATION "${CMAKE_INSTALL_BINDIR}"
@@ -103,9 +103,9 @@ Index: paraview/Clients/CommandLineExecutables/CMakeLists.txt
  
 Index: paraview/Clients/ParaView/CMakeLists.txt
 ===================================================================
---- paraview.orig/Clients/ParaView/CMakeLists.txt	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Clients/ParaView/CMakeLists.txt	2025-01-08 19:46:29.810538392 +0100
-@@ -88,6 +88,7 @@
+--- paraview.orig/Clients/ParaView/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Clients/ParaView/CMakeLists.txt	2026-01-25 20:39:45.813435853 +0100
+@@ -81,6 +81,7 @@
    APPLICATION_ICON  "${CMAKE_CURRENT_SOURCE_DIR}/pvIcon.ico"
    SOURCES           ${sources}
    PLUGINS_TARGETS   ParaView::paraview_plugins
@@ -115,11 +115,11 @@ Index: paraview/Clients/ParaView/CMakeLists.txt
  
 Index: paraview/Documentation/dev/build.md
 ===================================================================
---- paraview.orig/Documentation/dev/build.md	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Documentation/dev/build.md	2025-01-08 19:46:29.810538392 +0100
-@@ -624,6 +624,23 @@
-   * `ParaView_DEBUG_PLUGINS_plugin` (default `OFF`): Log information about
-     discovered plugins.
+--- paraview.orig/Documentation/dev/build.md	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Documentation/dev/build.md	2026-01-25 20:39:45.813611969 +0100
+@@ -631,6 +631,23 @@
+ 
+   * `paraview_all_python_modules`
  
 +Additional paths to XML plugin config files or directories containing
 +plugins may be specified in the build configuration.
@@ -144,7 +144,7 @@ Index: paraview/Documentation/dev/build.md
 Index: paraview/Documentation/release/dev/plugin-path-no-autoload.md
 ===================================================================
 --- /dev/null	1970-01-01 00:00:00.000000000 +0000
-+++ paraview/Documentation/release/dev/plugin-path-no-autoload.md	2025-01-08 19:46:29.810538392 +0100
++++ paraview/Documentation/release/dev/plugin-path-no-autoload.md	2026-01-25 20:39:45.813794544 +0100
 @@ -0,0 +1,11 @@
 +## plugin-path-no-autoload
 +
@@ -159,9 +159,9 @@ Index: paraview/Documentation/release/dev/plugin-path-no-autoload.md
 +```
 Index: paraview/Remoting/Core/CMakeLists.txt
 ===================================================================
---- paraview.orig/Remoting/Core/CMakeLists.txt	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Remoting/Core/CMakeLists.txt	2025-01-08 19:46:29.810538392 +0100
-@@ -116,7 +116,7 @@
+--- paraview.orig/Remoting/Core/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Remoting/Core/CMakeLists.txt	2026-01-25 20:39:45.813941173 +0100
+@@ -117,7 +117,7 @@
      COMPILE_DEFINITIONS "${vtkPVOptions_defines}")
  
  set(PARAVIEW_PLUGIN_LOADER_PATHS ""
@@ -172,8 +172,8 @@ Index: paraview/Remoting/Core/CMakeLists.txt
    set_property(SOURCE vtkPVPluginLoader.cxx APPEND
 Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2025-01-08 19:46:29.810538392 +0100
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2026-01-25 20:39:45.814103240 +0100
 @@ -5,6 +5,7 @@
  #include "vtkClientServerInterpreterInitializer.h"
  #include "vtkCommand.h"
@@ -199,7 +199,7 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    }
  }
  
-@@ -567,6 +576,84 @@
+@@ -613,6 +622,84 @@
  }
  
  //----------------------------------------------------------------------------
@@ -286,9 +286,9 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    std::string defaultname = vtkGetPluginNameFromFileName(filename);
 Index: paraview/Remoting/Core/vtkPVPluginTracker.h
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.h	2025-01-08 19:46:29.814538431 +0100
-+++ paraview/Remoting/Core/vtkPVPluginTracker.h	2025-01-08 19:46:29.810538392 +0100
-@@ -55,6 +55,15 @@
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.h	2026-01-25 20:39:45.814284080 +0100
++++ paraview/Remoting/Core/vtkPVPluginTracker.h	2026-01-25 20:39:45.814273020 +0100
+@@ -56,6 +56,15 @@
    void RegisterPlugin(vtkPVPlugin*);
  
    /**
