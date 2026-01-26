@@ -1,4 +1,4 @@
-paraview (6.0.1-1) UNRELEASED; urgency=medium
+paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
 
   * New upstream release
     - now supports external VTK library. Closes: #654839.
@@ -20,6 +20,8 @@ paraview (6.0.1-1) UNRELEASED; urgency=medium
       python_iostream_encoding_MR11494.diff
   * configure PARAVIEW_ENABLE_WEB=OFF (don't support paraview in web
     browser) for simpler building
+  * generate +dfsg1 upstream source tarball with submodules but
+    manually removing VTK subdir (see debian/README.source)
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 
