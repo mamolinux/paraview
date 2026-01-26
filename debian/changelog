@@ -6,6 +6,7 @@ paraview (6.0.1-1) UNRELEASED; urgency=medium
       and drop VTK_MODULE_USE_EXTERNAL_VTK* config options.
       Build-Depends: libvtk9-dev
       Drop python3-paraview Conflicts: python3-vtk9
+      Add Files-Excluded: VTK to debian/copyright
     - deprecates or applies debian patches GmshIO_signed_char.patch
       and fix_ldflags.patch
   * drop Build-Depends: libadios2-mpi-c++11-dev. Adios2 support to be

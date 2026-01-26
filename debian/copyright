@@ -1,6 +1,8 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ParaView
 Source: http://www.paraview.org/
+Files-Excluded:
+  VTK
 
 Files: *
 Copyright: 2000-2023 Ken Martin, Will Schroeder, Bill Lorensen
