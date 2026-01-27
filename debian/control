@@ -5,7 +5,7 @@ Section: science
 Priority: optional
 Build-Depends: debhelper-compat (= 13),
                cmake,
-               libvtk9-dev,
+               libvtk9-dev (>= 9.5.2+dfsg3~),
                qt6-base-dev,
                qt6-5compat-dev,
                qt6-svg-dev,
