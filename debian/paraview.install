@@ -6,14 +6,12 @@ usr/bin/pvdataserver
 usr/bin/pvrenderserver
 usr/bin/pvserver
 usr/lib/*/*.so.*
-usr/lib/*/*.so
 # usr/lib/*/catalyst/*.so
 usr/lib/*/paraview*/paraview.conf
 usr/lib/*/paraview*/plugins
 usr/share/icons/hicolor/*
 usr/share/applications/org.paraview.ParaView.desktop
 usr/share/metainfo/org.paraview.ParaView.appdata.xml
-usr/share/vtk-pv*/proj/*
 usr/bin/smTestDriver-pv*
 usr/bin/vtk*-pv*
 usr/share/paraview-*/xmls/ParaViewFilters.xml

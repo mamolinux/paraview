@@ -1,6 +1,4 @@
 usr/bin/pvpython*
 usr/lib/python3/dist-packages/cp_pythonadaptorscript.py
-usr/lib/python3/dist-packages/fv_coprocess.py
 usr/lib/python3/dist-packages/paraview/*
 usr/lib/python3/dist-packages/pythonadaptordriver.py
-usr/lib/python3/dist-packages/se_coprocess.py

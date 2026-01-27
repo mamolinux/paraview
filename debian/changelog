@@ -22,6 +22,10 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
     browser) for simpler building
   * generate +dfsg1 upstream source tarball with submodules but
     manually removing VTK subdir (see debian/README.source)
+  * update installed files
+    - install lib*.so library files in paraview-dev not paraview
+    - no longer installs usr/share/vtk-pv*/proj/*
+      or python scripts {fv,se}_coprocess.py
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 
