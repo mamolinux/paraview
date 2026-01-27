@@ -26,6 +26,9 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
     - install lib*.so library files in paraview-dev not paraview
     - no longer installs usr/share/vtk-pv*/proj/*
       or python scripts {fv,se}_coprocess.py
+    - install usr/share/doc/ParaView/paraview.qch (Qt help file)
+      and usr/lib/*/vtk/hierarchy/ParaView
+      with the paraview-dev package
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 

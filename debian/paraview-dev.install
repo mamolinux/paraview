@@ -3,3 +3,5 @@ usr/bin/paraview-config
 usr/lib/*/lib*.so
 usr/lib/*/lib*.a
 usr/lib/*/cmake/paraview*
+usr/share/doc/ParaView/paraview.qch
+usr/lib/*/vtk/hierarchy/ParaView
