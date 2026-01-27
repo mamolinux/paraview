@@ -29,6 +29,7 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
     - install usr/share/doc/ParaView/paraview.qch (Qt help file)
       and usr/lib/*/vtk/hierarchy/ParaView
       with the paraview-dev package
+  * Standards-Version: 4.7.3
 
  -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
 
