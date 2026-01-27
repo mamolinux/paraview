@@ -4,7 +4,8 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
     - now supports external VTK library. Closes: #654839.
       Build with PARAVIEW_USE_EXTERNAL_VTK=ON
       and drop VTK_MODULE_USE_EXTERNAL_VTK* config options.
-      Versioned Build-Depends: libvtk9-dev (>= 9.5.2+dfsg3~)
+      Versioned Build-Depends: libvtk9-qt-dev (>= 9.5.2+dfsg3~)
+      (also depends on libvtk9-dev, qt6-base-dev)
       Drop python3-paraview Conflicts: python3-vtk9. Closes: #982601
       Add Files-Excluded: VTK to debian/copyright
     - deprecates or applies debian patches GmshIO_signed_char.patch
@@ -13,6 +14,7 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
     - runs cleanly on wayland. Closes: #924196
     - supports Python calculator (when python3-paraview is installed)
       Closes: #959677
+  * Build-Depends: xsltproc (used by ParaViewClient.cmake)
   * drop Build-Depends: libadios2-mpi-c++11-dev. Adios2 support to be
     provided by external VTK library (PARAVIEW_ENABLE_ADIOS2=ON)
   * drop debian patches for VTK code
