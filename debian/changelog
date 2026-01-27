@@ -1,5 +1,6 @@
-paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
+paraview (6.0.1+dfsg1-1) unstable; urgency=medium
 
+  * Team upload.
   * New upstream release
     - now supports external VTK library. Closes: #654839.
       Build with PARAVIEW_USE_EXTERNAL_VTK=ON
@@ -38,7 +39,7 @@ paraview (6.0.1+dfsg1-1) UNRELEASED; urgency=medium
   * rebuild fixes Python Script Editor. Closes: #1124759
   * Standards-Version: 4.7.3
 
- -- Drew Parsons <dparsons@debian.org>  Sun, 25 Jan 2026 20:02:15 +0100
+ -- Drew Parsons <dparsons@debian.org>  Tue, 27 Jan 2026 21:02:50 +0100
 
 paraview (5.13.2+dfsg-2) unstable; urgency=medium
 
