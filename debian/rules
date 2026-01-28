@@ -66,7 +66,10 @@ extra_flags += -Wno-dev \
 	-DDEB_HOST_MULTIARCH=$(DEB_HOST_MULTIARCH)
 
 # 32-bit architectures don't support all features
-ifneq ($(DEB_HOST_ARCH_BITS),32)
+ifeq ($(DEB_HOST_ARCH_BITS),32)
+  # VTK::vtkviskores exhausts virtual memory on 32-bit architectures
+  extra_flags += -DPARAVIEW_USE_VISKORES=OFF
+else
   # vtk's copy of xdmf3 fails to build on 32-bit arches, see Bug#1126484
   extra_flags += -DPARAVIEW_ENABLE_XDMF3=ON
 
