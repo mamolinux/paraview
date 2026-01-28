@@ -1,3 +1,11 @@
+paraview (6.0.1+dfsg1-2) UNRELEASED; urgency=medium
+
+  * set PARAVIEW_ENABLE_XDMF3=ON on 64-bit arches only, since VTK's
+    xdmf3 fails to build on 32-bit architectures (see Bug#1126484)
+    Drop mips64el handling (no longer supported)
+
+ -- Drew Parsons <dparsons@debian.org>  Wed, 28 Jan 2026 23:31:07 +0100
+
 paraview (6.0.1+dfsg1-1) unstable; urgency=medium
 
   * Team upload.

@@ -41,12 +41,6 @@ endif
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderPixie=ON 
 #	-DPARAVIEW_PLUGIN_ENABLE_AdiosReaderStaging=ON 
 
-ifneq (,$(filter $(DEB_HOST_ARCH), mips64el))
-    USE_XMDF3=OFF
-else
-    USE_XMDF3=ON
-endif
-
 extra_flags += -Wno-dev \
 	-DPARAVIEW_USE_EXTERNAL_VTK=ON \
 	-DBUILD_TESTING=OFF \
@@ -65,16 +59,19 @@ extra_flags += -Wno-dev \
 	-DPARAVIEW_USE_PYTHON=ON \
 	-DPARAVIEW_ENABLE_VISITBRIDGE=OFF \
 	-DPARAVIEW_ENABLE_GDAL=ON \
-	-DPARAVIEW_ENABLE_XDMF3=$(USE_XMDF3) \
 	-DPARAVIEW_ENABLE_MOTIONFX=ON \
 	-DPARAVIEW_PLUGIN_ENABLE_GmshIO=ON \
 	-DPARAVIEW_PLUGIN_CONF_EXTRA_PATHS="/usr/share/paraview/plugins" \
 	-DPARAVIEW_CONF_IN_LIBDIR=ON \
 	-DDEB_HOST_MULTIARCH=$(DEB_HOST_MULTIARCH)
 
-# Adios2 is only available on 64-bit systems
+# 32-bit architectures don't support all features
 ifneq ($(DEB_HOST_ARCH_BITS),32)
-    extra_flags += -DPARAVIEW_ENABLE_ADIOS2=ON
+  # vtk's copy of xdmf3 fails to build on 32-bit arches, see Bug#1126484
+  extra_flags += -DPARAVIEW_ENABLE_XDMF3=ON
+
+  # Adios2 is only available on 64-bit systems
+  extra_flags += -DPARAVIEW_ENABLE_ADIOS2=ON
 endif
 
 override_dh_auto_clean:
