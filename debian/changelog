@@ -4,6 +4,8 @@ paraview (6.0.1+dfsg1-3) UNRELEASED; urgency=medium
     "pvbatch -m paraview.tests". Use pvbatch for offscreen batch mode,
     equivalent to pvpython --force-offscreen-rendering.
     Test with (default --mpi) and without MPI (--no-mpi).
+  * drop debian patch fix_path_paraview.patch,
+    it ought not to be needed
 
  -- Drew Parsons <dparsons@debian.org>  Thu, 29 Jan 2026 18:14:38 +0100
 
