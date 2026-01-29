@@ -1,3 +1,12 @@
+paraview (6.0.1+dfsg1-3) UNRELEASED; urgency=medium
+
+  * add debian/tests/paraview_batch to run paraview's own tests
+    "pvbatch -m paraview.tests". Use pvbatch for offscreen batch mode,
+    equivalent to pvpython --force-offscreen-rendering.
+    Test with (default --mpi) and without MPI (--no-mpi).
+
+ -- Drew Parsons <dparsons@debian.org>  Thu, 29 Jan 2026 18:14:38 +0100
+
 paraview (6.0.1+dfsg1-2) unstable; urgency=medium
 
   * Team upload.

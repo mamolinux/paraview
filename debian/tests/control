@@ -1,3 +1,6 @@
 Tests: paraviewtest.py
 Depends: python3-paraview
 Architecture: !s390x
+
+Tests: paraview_batch
+Depends: python3-paraview
