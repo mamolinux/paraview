@@ -4,3 +4,4 @@ Architecture: !s390x
 
 Tests: paraview-batch
 Depends: python3-paraview
+Restrictions: allow-stderr

@@ -1,3 +1,10 @@
+paraview (6.0.1+dfsg1-5) UNRELEASED; urgency=medium
+
+  * add Restrictions: allow-stderr to paraview-batch, since the tests
+    emit progress INFO to stderr
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 30 Jan 2026 12:24:57 +0100
+
 paraview (6.0.1+dfsg1-4) unstable; urgency=medium
 
   * Team upload.
