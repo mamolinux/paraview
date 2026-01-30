@@ -5,6 +5,10 @@ set -e
 # pvbatch is similar to `pvpython --force-offscreen-rendering`
 # i.e. offline without image window pop-ups
 
+# but we actually want "headless" not "offscreen"
+# to avoid warnings about DISPLAY= sent to stderr "bad X server connection. DISPLAY="
+export VTK_DEFAULT_OPENGL_WINDOW=vtkEGLRenderWindow
+
 # test default mode (paraview is build with MPI support)
 pvbatch -m paraview.tests
 

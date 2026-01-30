@@ -3,6 +3,9 @@ paraview (6.0.1+dfsg1-4) UNRELEASED; urgency=medium
   * python3-paraview Depends: python3-vtk9
   * debian/tests/paraview-batch run explicit MPI test with mpirun -n 4
     MCA env variables are intended to avoid warnings (e.g. oversubscribe)
+  * configure to enable headless batch processing with -DVTK_OPENGL_HAS_EGL=YES
+    and use headless tests in debian/tests/paraview-batch with
+    VTK_DEFAULT_OPENGL_WINDOW=vtkEGLRenderWindow
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 30 Jan 2026 04:51:04 +0100
 
