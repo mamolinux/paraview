@@ -1,3 +1,10 @@
+paraview (6.0.1+dfsg1-6) UNRELEASED; urgency=medium
+
+  * skip paraview-batch tests on s390x, for the same reason as skipping
+    paraviewtest.py, Bug#1071518
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 30 Jan 2026 20:08:25 +0100
+
 paraview (6.0.1+dfsg1-5) unstable; urgency=medium
 
   * Team upload.

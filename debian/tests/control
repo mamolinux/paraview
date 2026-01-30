@@ -1,3 +1,5 @@
+# for bigendian (s390x) errors, see Bug#1071518 (upstream #22620)
+
 Tests: paraviewtest.py
 Depends: python3-paraview
 Architecture: !s390x
@@ -5,3 +7,4 @@ Architecture: !s390x
 Tests: paraview-batch
 Depends: python3-paraview
 Restrictions: allow-stderr
+Architecture: !s390x
