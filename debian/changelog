@@ -1,3 +1,9 @@
+paraview (6.0.1+dfsg1-4) UNRELEASED; urgency=medium
+
+  * python3-paraview Depends: python3-vtk9
+
+ -- Drew Parsons <dparsons@debian.org>  Fri, 30 Jan 2026 04:51:04 +0100
+
 paraview (6.0.1+dfsg1-3) unstable; urgency=medium
 
   * Team upload.

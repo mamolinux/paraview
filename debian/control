@@ -152,6 +152,7 @@ Package: python3-paraview
 Architecture: any
 Section: python
 Depends: paraview (= ${binary:Version}),
+         python3-vtk9,
          ${python3:Depends},
          ${misc:Depends},
          ${shlibs:Depends}
