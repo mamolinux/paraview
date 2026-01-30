@@ -12,4 +12,11 @@ pvbatch -m paraview.tests
 pvbatch --no-mpi -m paraview.tests
 
 # test explicit MPI mode
-pvbatch --mpi -m paraview.tests
+
+# avoid oversubscribe and other warnings
+export PRTE_MCA_plm_ssh_agent=/bin/false
+export PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe
+export OMPI_MCA_btl_base_warn_component_unused=0
+export OMPI_MCA_btl_tcp_if_include=lo
+
+mpirun -n 4 pvbatch --mpi -m paraview.tests
