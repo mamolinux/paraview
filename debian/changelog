@@ -7,6 +7,7 @@ paraview (6.0.1+dfsg1-7) UNRELEASED; urgency=medium
   [ Drew Parsons ]
   * debian patch fix-ftbfs-qt6.10-cast-qttesting-MR90.patch fixes
     FTBFS with Qt 6.10 by applying upstream thirdparty qttesting MR#90
+  * use help2man to generate man page for paraview-config.1 (paraview-dev)
 
  -- Valentin Haudiquet <valentin.haudiquet@canonical.com>  Tue, 17 Mar 2026 15:25:04 +0100
 
