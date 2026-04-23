@@ -108,6 +108,8 @@ Depends: qttools5-dev-tools,
          paraview (= ${binary:Version}),
          libeigen3-dev,
          libgdal-dev
+Conflicts: python3-paraview (<< 6.0.1+dfsg1-1~)
+Replaces: python3-paraview (<< 6.0.1+dfsg1-1~)
 Description: Parallel Visualization Application. Development header files
  ParaView is an open-source, multi-platform application designed to
  visualize data sets of size varying from small to very large. The
