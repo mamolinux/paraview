@@ -3,6 +3,7 @@ paraview (6.0.1+dfsg1-8) UNRELEASED; urgency=medium
   * paraview-dev Conflicts: python3-paraview (<< 6.0.1+dfsg1-1~),
     and Replaces. /usr/lib/*/vtk (/hierarchy/ParaView) was previously
     provided by python3-paraview 5.13. Closes: #1133252
+  * Standards-Version: 4.7.4
 
  -- Drew Parsons <dparsons@debian.org>  Fri, 24 Apr 2026 01:46:44 +0200
 
