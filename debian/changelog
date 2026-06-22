@@ -1,6 +1,8 @@
 paraview (6.1.1+dfsg1-1) UNRELEASED; urgency=medium
 
   * New upstream release
+    - applies debian patches fix-ftbfs-qt6.10-cast-qttesting-MR90.patch
+      and fix-ftbfs-qt6.10-cast-MR7598.patch
   * debian/README.source: give more detail on manually removing
     excluded submodules (VTK) to enable build with external VTK
 
