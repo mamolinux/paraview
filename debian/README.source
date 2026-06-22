@@ -28,6 +28,7 @@ The steps are
 1) Clone the upstream repository
 2) Checkout the desired tag (to obtain a specific release version)
 3) Pull the submodules.
+   3b)  manually remove excluded submodules and commit locally
 4) Generate a tarball including submodule source.
 
 For instance, to obtain v5.11.2 source including submodules as
@@ -38,6 +39,7 @@ git clone https://gitlab.kitware.com/paraview/paraview.git
 cd paraview
 git checkout ${UPSTREAM_TAG}
 git submodule update --init --recursive
+# manually remove excluded submodules: e.g. rm -r VTK; git commit -a -m "remove VTK to enable external build"
 git ls-files --recurse-submodules | tar caf ../paraview-${UPSTREAM_TAG}+dfsg.tar.gz -T-
 
 In some cases, including VTK, the paraview build can access the
