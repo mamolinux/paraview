@@ -1,5 +1,6 @@
-paraview (6.1.1+dfsg1-1) UNRELEASED; urgency=medium
+paraview (6.1.1+dfsg1-1exp1) experimental; urgency=medium
 
+  * Team upload.
   * New upstream release
     - update versioned Build-Depends: libvtk9-qt-dev (>= 9.6.1~)
     - applies debian patches fix-ftbfs-qt6.10-cast-qttesting-MR90.patch
@@ -12,7 +13,7 @@ paraview (6.1.1+dfsg1-1) UNRELEASED; urgency=medium
     from paraview.lintian-overrides
   * drop paraview-dev Depends: qttools5-dev-tools (now uses Qt6)
 
- -- Drew Parsons <dparsons@debian.org>  Mon, 22 Jun 2026 20:01:12 +0200
+ -- Drew Parsons <dparsons@debian.org>  Mon, 22 Jun 2026 21:28:04 +0200
 
 paraview (6.0.1+dfsg1-8) unstable; urgency=medium
 
