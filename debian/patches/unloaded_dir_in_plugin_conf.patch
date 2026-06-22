@@ -1,7 +1,7 @@
 Index: paraview/CMake/ParaViewClient.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewClient.cmake	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/CMake/ParaViewClient.cmake	2026-01-25 20:40:46.645929672 +0100
+--- paraview.orig/CMake/ParaViewClient.cmake	2026-06-22 20:21:51.372148531 +0200
++++ paraview/CMake/ParaViewClient.cmake	2026-06-22 20:21:51.367158558 +0200
 @@ -22,6 +22,7 @@
    [PLUGINS_TARGETS  <target>...]
    [REQUIRED_PLUGINS <plugin>...]
@@ -37,8 +37,8 @@ Index: paraview/CMake/ParaViewClient.cmake
  
 Index: paraview/CMake/ParaViewPlugin.cmake
 ===================================================================
---- paraview.orig/CMake/ParaViewPlugin.cmake	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/CMake/ParaViewPlugin.cmake	2026-01-25 20:39:45.813030886 +0100
+--- paraview.orig/CMake/ParaViewPlugin.cmake	2026-06-22 20:21:51.372148531 +0200
++++ paraview/CMake/ParaViewPlugin.cmake	2026-06-22 20:21:51.367922945 +0200
 @@ -833,6 +833,7 @@
    BUILD_DESTINATION <destination>
  
@@ -91,8 +91,8 @@ Index: paraview/CMake/ParaViewPlugin.cmake
      CONTENT "${_paraview_plugin_conf_build_contents}")
 Index: paraview/Clients/CommandLineExecutables/CMakeLists.txt
 ===================================================================
---- paraview.orig/Clients/CommandLineExecutables/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Clients/CommandLineExecutables/CMakeLists.txt	2026-01-25 20:39:45.813309118 +0100
+--- paraview.orig/Clients/CommandLineExecutables/CMakeLists.txt	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Clients/CommandLineExecutables/CMakeLists.txt	2026-06-22 20:21:51.368341652 +0200
 @@ -29,6 +29,7 @@
      PLUGINS_TARGETS ParaView::paraview_plugins
      BUILD_DESTINATION "${CMAKE_INSTALL_BINDIR}"
@@ -103,8 +103,8 @@ Index: paraview/Clients/CommandLineExecutables/CMakeLists.txt
  
 Index: paraview/Clients/ParaView/CMakeLists.txt
 ===================================================================
---- paraview.orig/Clients/ParaView/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Clients/ParaView/CMakeLists.txt	2026-01-25 20:39:45.813435853 +0100
+--- paraview.orig/Clients/ParaView/CMakeLists.txt	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Clients/ParaView/CMakeLists.txt	2026-06-22 20:21:51.368561119 +0200
 @@ -81,6 +81,7 @@
    APPLICATION_ICON  "${CMAKE_CURRENT_SOURCE_DIR}/pvIcon.ico"
    SOURCES           ${sources}
@@ -115,9 +115,9 @@ Index: paraview/Clients/ParaView/CMakeLists.txt
  
 Index: paraview/Documentation/dev/build.md
 ===================================================================
---- paraview.orig/Documentation/dev/build.md	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Documentation/dev/build.md	2026-01-25 20:39:45.813611969 +0100
-@@ -631,6 +631,23 @@
+--- paraview.orig/Documentation/dev/build.md	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Documentation/dev/build.md	2026-06-22 20:21:51.368792078 +0200
+@@ -640,6 +640,23 @@
  
    * `paraview_all_python_modules`
  
@@ -144,7 +144,7 @@ Index: paraview/Documentation/dev/build.md
 Index: paraview/Documentation/release/dev/plugin-path-no-autoload.md
 ===================================================================
 --- /dev/null	1970-01-01 00:00:00.000000000 +0000
-+++ paraview/Documentation/release/dev/plugin-path-no-autoload.md	2026-01-25 20:39:45.813794544 +0100
++++ paraview/Documentation/release/dev/plugin-path-no-autoload.md	2026-06-22 20:21:51.369042977 +0200
 @@ -0,0 +1,11 @@
 +## plugin-path-no-autoload
 +
@@ -159,8 +159,8 @@ Index: paraview/Documentation/release/dev/plugin-path-no-autoload.md
 +```
 Index: paraview/Remoting/Core/CMakeLists.txt
 ===================================================================
---- paraview.orig/Remoting/Core/CMakeLists.txt	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Remoting/Core/CMakeLists.txt	2026-01-25 20:39:45.813941173 +0100
+--- paraview.orig/Remoting/Core/CMakeLists.txt	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Remoting/Core/CMakeLists.txt	2026-06-22 20:21:51.369243979 +0200
 @@ -117,7 +117,7 @@
      COMPILE_DEFINITIONS "${vtkPVOptions_defines}")
  
@@ -172,8 +172,8 @@ Index: paraview/Remoting/Core/CMakeLists.txt
    set_property(SOURCE vtkPVPluginLoader.cxx APPEND
 Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2026-01-25 20:39:45.814103240 +0100
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.cxx	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Remoting/Core/vtkPVPluginTracker.cxx	2026-06-22 20:21:51.369481081 +0200
 @@ -5,6 +5,7 @@
  #include "vtkClientServerInterpreterInitializer.h"
  #include "vtkCommand.h"
@@ -182,7 +182,7 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
  #include "vtkPResourceFileLocator.h"
  #include "vtkPSystemTools.h"
  #include "vtkPVDynamicInitializerPluginInterface.h"
-@@ -351,7 +352,15 @@
+@@ -371,7 +372,15 @@
        line = std::string(exe_dir).append("/").append(line);
      }
  
@@ -199,7 +199,7 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    }
  }
  
-@@ -613,6 +622,84 @@
+@@ -633,6 +642,84 @@
  }
  
  //----------------------------------------------------------------------------
@@ -286,8 +286,8 @@ Index: paraview/Remoting/Core/vtkPVPluginTracker.cxx
    std::string defaultname = vtkGetPluginNameFromFileName(filename);
 Index: paraview/Remoting/Core/vtkPVPluginTracker.h
 ===================================================================
---- paraview.orig/Remoting/Core/vtkPVPluginTracker.h	2026-01-25 20:39:45.814284080 +0100
-+++ paraview/Remoting/Core/vtkPVPluginTracker.h	2026-01-25 20:39:45.814273020 +0100
+--- paraview.orig/Remoting/Core/vtkPVPluginTracker.h	2026-06-22 20:21:51.372148531 +0200
++++ paraview/Remoting/Core/vtkPVPluginTracker.h	2026-06-22 20:21:51.369699244 +0200
 @@ -56,6 +56,15 @@
    void RegisterPlugin(vtkPVPlugin*);
  
