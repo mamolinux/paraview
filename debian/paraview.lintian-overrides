@@ -2,6 +2,3 @@
 # The code is incompatible with repo-versions.
 paraview: embedded-library usr/lib/paraview/libvtkftgl.so.1: ftgl
 paraview: binary-or-shlib-defines-rpath 
-
-# Seems this issue due to --as-needed flag
-paraview: library-not-linked-against-libc

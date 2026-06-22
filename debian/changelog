@@ -8,6 +8,8 @@ paraview (6.1.1+dfsg1-1) UNRELEASED; urgency=medium
     excluded submodules (VTK) to enable build with external VTK
   * drop all SQL Build-Dependencies. These were required to build SQL
     support in VTK, not needed directly by paraview. Closes: #1137787
+  * drop redundant lintian tag library-not-linked-against-libc
+    from paraview.lintian-overrides
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 22 Jun 2026 20:01:12 +0200
 
