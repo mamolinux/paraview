@@ -10,6 +10,7 @@ paraview (6.1.1+dfsg1-1) UNRELEASED; urgency=medium
     support in VTK, not needed directly by paraview. Closes: #1137787
   * drop redundant lintian tag library-not-linked-against-libc
     from paraview.lintian-overrides
+  * drop paraview-dev Depends: qttools5-dev-tools (now uses Qt6)
 
  -- Drew Parsons <dparsons@debian.org>  Mon, 22 Jun 2026 20:01:12 +0200
 

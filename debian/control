@@ -96,8 +96,7 @@ Description: Parallel Visualization Application
 Package: paraview-dev
 Architecture: any
 Section: libdevel
-Depends: qttools5-dev-tools,
-         ${shlibs:Depends},
+Depends: ${shlibs:Depends},
          ${misc:Depends},
          python3:any,
          paraview (= ${binary:Version}),
