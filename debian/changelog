@@ -1,11 +1,12 @@
-paraview (6.1.1+dfsg1-1exp2) UNRELEASED; urgency=medium
+paraview (6.1.1+dfsg1-1exp2) experimental; urgency=medium
 
+  * Team upload.
   * debian patch vtkIdType_32bit_cast.patch casts index datatypes
     (64-bit or unsigned char) to vtkIdType to enable build on
     32-bit systems, following changes in MR!7290 and MR!7648
     (upstream Work item #23313). Closes: #1140610
 
- -- Drew Parsons <dparsons@debian.org>  Wed, 24 Jun 2026 18:42:49 +0200
+ -- Drew Parsons <dparsons@debian.org>  Wed, 24 Jun 2026 18:51:56 +0200
 
 paraview (6.1.1+dfsg1-1exp1) experimental; urgency=medium
 
