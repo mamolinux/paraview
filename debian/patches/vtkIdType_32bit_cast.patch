@@ -1,0 +1,44 @@
+Index: paraview-6.1.1+dfsg1/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
+===================================================================
+--- paraview-6.1.1+dfsg1.orig/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
++++ paraview-6.1.1+dfsg1/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
+@@ -2504,7 +2504,7 @@ void vtkPEnSightReader::InsertNextCellAn
+         const vtkIdType faceSize = inOffsets->GetValue(i + 1) - inOffsets->GetValue(i);
+         auto inFace = inCon->GetPointer(inOffsets->GetValue(i));
+         auto outFace = outCon->GetPointer(inOffsets->GetValue(i));
+-        this->MapToGlobalIds(inFace, faceSize, partId, outFace);
++        this->MapToGlobalIds(reinterpret_cast<vtkIdType*>(inFace), faceSize, partId, reinterpret_cast<vtkIdType*>(outFace));
+       }
+       cellId = output->InsertNextCell(vtkCellType, numPoints, newPoints, newFaces);
+     }
+Index: paraview-6.1.1+dfsg1/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
+===================================================================
+--- paraview-6.1.1+dfsg1.orig/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
++++ paraview-6.1.1+dfsg1/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
+@@ -1013,7 +1013,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+           higherResIndexX = static_cast<vtkIdType>((point[0] - this->Bounds[0]) /
+             (this->Bounds[1] - this->Bounds[0]) * this->CellDims[0] * this->MaxResolutionPerTree);
+           higherResIndexX =
+-            std::min(higherResIndexX, this->MaxResolutionPerTree * this->CellDims[0] - 1);
++            std::min(higherResIndexX, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[0] - 1));
+         }
+ 
+         vtkIdType higherResIndexY = 0;
+@@ -1022,7 +1022,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+           higherResIndexY = static_cast<vtkIdType>((point[1] - this->Bounds[2]) /
+             (this->Bounds[3] - this->Bounds[2]) * this->CellDims[1] * this->MaxResolutionPerTree);
+           higherResIndexY =
+-            std::min(higherResIndexY, this->MaxResolutionPerTree * this->CellDims[1] - 1);
++            std::min(higherResIndexY, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[1] - 1));
+         }
+ 
+         vtkIdType higherResIndexZ = 0;
+@@ -1031,7 +1031,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+           higherResIndexZ = static_cast<vtkIdType>((point[2] - this->Bounds[4]) /
+             (this->Bounds[5] - this->Bounds[4]) * this->CellDims[2] * this->MaxResolutionPerTree);
+           higherResIndexZ =
+-            std::min(higherResIndexZ, this->MaxResolutionPerTree * this->CellDims[2] - 1);
++            std::min(higherResIndexZ, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[2] - 1));
+         }
+ 
+         // We bijectively convert the local coordinates within a hyper tree grid to an integer to
