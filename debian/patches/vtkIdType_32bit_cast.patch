@@ -1,44 +1,75 @@
-Index: paraview-6.1.1+dfsg1/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
+From ee32ee718f0523d7359fc653b111b8d79d712aa4 Mon Sep 17 00:00:00 2001
+From: Spiros Tsalikis <spiros.tsalikis@kitware.com>
+Date: Thu, 25 Jun 2026 12:19:26 -0400
+Subject: [PATCH] Fix compilation with 32-bit
+
+---
+ .../HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx     | 6 +++---
+ VTKExtensions/IOCGNS/Testing/Cxx/TestCellAndPointData.cxx   | 2 +-
+ VTKExtensions/IOEnSight/vtkPEnSightReader.cxx               | 6 ++++++
+ 3 files changed, 10 insertions(+), 4 deletions(-)
+
+Index: paraview/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
 ===================================================================
---- paraview-6.1.1+dfsg1.orig/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
-+++ paraview-6.1.1+dfsg1/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
-@@ -2504,7 +2504,7 @@ void vtkPEnSightReader::InsertNextCellAn
-         const vtkIdType faceSize = inOffsets->GetValue(i + 1) - inOffsets->GetValue(i);
-         auto inFace = inCon->GetPointer(inOffsets->GetValue(i));
-         auto outFace = outCon->GetPointer(inOffsets->GetValue(i));
--        this->MapToGlobalIds(inFace, faceSize, partId, outFace);
-+        this->MapToGlobalIds(reinterpret_cast<vtkIdType*>(inFace), faceSize, partId, reinterpret_cast<vtkIdType*>(outFace));
-       }
-       cellId = output->InsertNextCell(vtkCellType, numPoints, newPoints, newFaces);
-     }
-Index: paraview-6.1.1+dfsg1/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
-===================================================================
---- paraview-6.1.1+dfsg1.orig/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
-+++ paraview-6.1.1+dfsg1/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx
-@@ -1013,7 +1013,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+--- paraview.orig/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx	2026-06-27 14:51:41.612859192 +0200
++++ paraview/Plugins/HyperTreeGridADR/HyperTreeGridFilters/vtkResampleToHyperTreeGrid.cxx	2026-06-27 14:52:23.656926055 +0200
+@@ -1013,7 +1013,7 @@
            higherResIndexX = static_cast<vtkIdType>((point[0] - this->Bounds[0]) /
              (this->Bounds[1] - this->Bounds[0]) * this->CellDims[0] * this->MaxResolutionPerTree);
            higherResIndexX =
 -            std::min(higherResIndexX, this->MaxResolutionPerTree * this->CellDims[0] - 1);
-+            std::min(higherResIndexX, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[0] - 1));
++            std::min<vtkIdType>(higherResIndexX, this->MaxResolutionPerTree * this->CellDims[0] - 1);
          }
  
          vtkIdType higherResIndexY = 0;
-@@ -1022,7 +1022,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+@@ -1022,7 +1022,7 @@
            higherResIndexY = static_cast<vtkIdType>((point[1] - this->Bounds[2]) /
              (this->Bounds[3] - this->Bounds[2]) * this->CellDims[1] * this->MaxResolutionPerTree);
            higherResIndexY =
 -            std::min(higherResIndexY, this->MaxResolutionPerTree * this->CellDims[1] - 1);
-+            std::min(higherResIndexY, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[1] - 1));
++            std::min<vtkIdType>(higherResIndexY, this->MaxResolutionPerTree * this->CellDims[1] - 1);
          }
  
          vtkIdType higherResIndexZ = 0;
-@@ -1031,7 +1031,7 @@ void vtkResampleToHyperTreeGrid::CreateG
+@@ -1031,7 +1031,7 @@
            higherResIndexZ = static_cast<vtkIdType>((point[2] - this->Bounds[4]) /
              (this->Bounds[5] - this->Bounds[4]) * this->CellDims[2] * this->MaxResolutionPerTree);
            higherResIndexZ =
 -            std::min(higherResIndexZ, this->MaxResolutionPerTree * this->CellDims[2] - 1);
-+            std::min(higherResIndexZ, static_cast<vtkIdType>(this->MaxResolutionPerTree * this->CellDims[2] - 1));
++            std::min<vtkIdType>(higherResIndexZ, this->MaxResolutionPerTree * this->CellDims[2] - 1);
          }
  
          // We bijectively convert the local coordinates within a hyper tree grid to an integer to
+Index: paraview/VTKExtensions/IOCGNS/Testing/Cxx/TestCellAndPointData.cxx
+===================================================================
+--- paraview.orig/VTKExtensions/IOCGNS/Testing/Cxx/TestCellAndPointData.cxx	2026-06-27 14:51:41.612859192 +0200
++++ paraview/VTKExtensions/IOCGNS/Testing/Cxx/TestCellAndPointData.cxx	2026-06-27 14:51:41.611137577 +0200
+@@ -120,7 +120,7 @@
+     phase, cellData->GetNumberOfArrays());
+ 
+   const vtkIdType nPoints = N * N * N;
+-  N = std::max(1LL, N - 1);
++  N = std::max<vtkIdType>(1LL, N - 1);
+   const vtkIdType nCells = N * N * N;
+ 
+   for (size_t i = 0; i < 2; ++i)
+Index: paraview/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx
+===================================================================
+--- paraview.orig/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx	2026-06-27 14:51:41.612859192 +0200
++++ paraview/VTKExtensions/IOEnSight/vtkPEnSightReader.cxx	2026-06-27 14:51:41.611245336 +0200
+@@ -2495,9 +2495,15 @@
+       assert(faces != nullptr && faces->IsStorage64Bit());
+       vtkNew<vtkCellArray> newFaces;
+       newFaces->DeepCopy(faces);
++#ifdef VTK_USE_64BIT_IDS
+       const auto inOffsets = faces->GetOffsetsAOSArray64();
+       const auto inCon = faces->GetConnectivityAOSArray64();
+       auto outCon = newFaces->GetConnectivityAOSArray64();
++#else
++      const auto inOffsets = faces->GetOffsetsAOSArray32();
++      const auto inCon = faces->GetConnectivityAOSArray32();
++      auto outCon = newFaces->GetConnectivityAOSArray32();
++#endif
+       // faces is sizeOfFace0, pt0, ... ptn, sizeOfFace1, pts...
+       for (vtkIdType i = 0; i < faces->GetNumberOfCells(); ++i)
+       {
